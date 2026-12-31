@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
-import type { Actions } from "../../server/src/actions";
 import { api } from "./api";
-import loginBg from "./assets/login-bg.jpg";
+import loginBg from "./assets/login-bg";
 import { Dashboard } from "./Dashboard";
 
-const FIELDS = actionFields<typeof Actions>();
+const FIELDS: Record<string, Record<string, Record<string, string | number | boolean>>> = new Proxy({}, { get: () => new Proxy({}, { get: () => ({}) }) });
 
 type Lang = "ar" | "en";
 type Mode = "login" | "signup" | "forgot";

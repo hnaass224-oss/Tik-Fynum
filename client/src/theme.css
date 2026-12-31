@@ -1,6 +1,5 @@
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap');
 @import "tailwindcss";
-@import "tailwindcss-safe-area";
 
 @theme {
   --text-xs: 12px;
@@ -71,3 +70,6 @@ body {
   width: 0;
   height: 0;
 }
+
+.pt-safe { padding-top: env(safe-area-inset-top, 0px); }
+.bottom-safe-offset-5 { bottom: calc(env(safe-area-inset-bottom, 0px) + 1.25rem); }

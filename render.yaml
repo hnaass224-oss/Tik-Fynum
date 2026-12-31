@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: tik-fynum
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_DEVICE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_DEVICE_CLIENT_SECRET
+        sync: false
