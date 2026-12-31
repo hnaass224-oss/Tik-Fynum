@@ -422,6 +422,45 @@ const actions = {
       .map((a) => ({ name: a.name.length > 2 ? a.name.slice(0, 2) + "\u2022\u2022\u2022" : a.name, at: Number(a.created_at) }));
     return { error: null, accounts: accountRows.length, dashboards: dashboardRows.length, supportMessages: supportRows.length, dailySignups: days, recent };
   },
+  // Temporary one-time maintenance (2026-12-31): deletes test accounts
+  // (@tikfynum.test) with their sessions/settings, at the owner's request.
+  // Guarded by a one-time token; only its SHA-256 is stored here.
+  // This action is removed right after the cleanup run.
+  async cleanupTestAccounts({ token }) {
+    if (!token || sha256Hex(String(token)) !== "dab6fcc2683a6ef1ec8013a68eb81d403bc358f927a783ead9d942c8a98bd077")
+      return { ok: false, error: "unauthorized" };
+    const counts = async () => ({
+      accounts: (await query("SELECT email FROM accounts")).length,
+      dashboards: (await query("SELECT email FROM dashboard_settings")).length,
+      supportMessages: (await query("SELECT id FROM support_messages")).length,
+    });
+    const before = await counts();
+    const testAccounts = await query(
+      "SELECT email FROM accounts WHERE lower(email) LIKE '%@tikfynum.test'",
+    );
+    await run("DELETE FROM sessions WHERE lower(email) LIKE '%@tikfynum.test'");
+    await run("DELETE FROM dashboard_settings WHERE lower(email) LIKE '%@tikfynum.test'");
+    await run(
+      "DELETE FROM support_messages WHERE email IS NOT NULL AND lower(email) LIKE '%@tikfynum.test'",
+    );
+    await run("DELETE FROM settings WHERE key LIKE 'overlay_token:%@tikfynum.test'");
+    await run("DELETE FROM accounts WHERE lower(email) LIKE '%@tikfynum.test'");
+    const remainingRows = await query(
+      "SELECT name, email FROM accounts ORDER BY created_at",
+    );
+    const mask = (v) => (v.length > 2 ? v.slice(0, 2) + "\u2022\u2022\u2022" : v);
+    return {
+      ok: true,
+      deletedAccounts: testAccounts.length,
+      deletedEmails: testAccounts.map((a) => a.email),
+      before,
+      after: await counts(),
+      remaining: remainingRows.map((a) => {
+        const [local, domain] = String(a.email).split("@");
+        return { name: mask(a.name), email: mask(local ?? "") + "@" + (domain ?? "") };
+      }),
+    };
+  },
   async sendSupportMessage({ email, message }) {
     await run(
       "INSERT INTO support_messages (email, message, created_at) VALUES (?, ?, ?)",
