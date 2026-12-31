@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api } from "./api";
-const FIELDS: any = new Proxy({}, { get: () => new Proxy({}, { get: () => ({}) }) });
 
+const FIELDS: any = new Proxy({}, { get: () => new Proxy({}, { get: () => ({}) }) });
 
 export type Lang = "ar" | "en";
 export type Session = { name: string; email: string; token: string };
@@ -1178,9 +1178,14 @@ export function Dashboard({
                 >
                   ● {channelCheck?.tiktok?.status === "ok" || channelCheck?.kick?.status === "ok" ? t.connected : t.notConnected}
                 </span>
-                <span className="rounded-full border border-white/12 px-3 py-1.5 text-[12px] font-semibold text-[#d6d6d9]">
-                  {lang === "ar" ? "AR عربي" : "EN English"}
-                </span>
+                <button
+                  type="button"
+                  onClick={onSwitchLang}
+                  aria-label={lang === "ar" ? "English" : "العربية"}
+                  className="rounded-full border border-white/12 px-3 py-1.5 text-[12px] font-semibold text-[#d6d6d9] transition hover:bg-white/8"
+                >
+                  🌐 {lang === "ar" ? "AR عربي" : "EN English"}
+                </button>
               </div>
 
               <section
@@ -1323,19 +1328,19 @@ export function Dashboard({
                 </div>
                 <p className="mt-4 text-[13px] text-[#9a9aa0]">{t.registeredAccounts}</p>
                 <p className="text-[44px] font-black leading-none text-[#bfff3c]" dir="ltr">
-                  {(statsQuery.data?.accounts ?? 0).toLocaleString()}
+                  {statsQuery.data ? statsQuery.data.accounts.toLocaleString() : "—"}
                 </p>
                 <div className="mt-5 grid grid-cols-3 gap-3 text-center">
                   <div className="rounded-2xl bg-white/[0.04] p-3.5">
-                    <p className="text-[20px] font-black" dir="ltr">{(statsQuery.data?.accounts ?? 0).toLocaleString()}</p>
+                    <p className="text-[20px] font-black" dir="ltr">{statsQuery.data ? statsQuery.data.accounts.toLocaleString() : "—"}</p>
                     <p className="mt-1 text-[11px] text-[#9a9aa0]">{t.registeredAccounts}</p>
                   </div>
                   <div className="rounded-2xl bg-white/[0.04] p-3.5">
-                    <p className="text-[20px] font-black" dir="ltr">{(statsQuery.data?.dashboards ?? 0).toLocaleString()}</p>
+                    <p className="text-[20px] font-black" dir="ltr">{statsQuery.data ? statsQuery.data.dashboards.toLocaleString() : "—"}</p>
                     <p className="mt-1 text-[11px] text-[#9a9aa0]">{t.configuredDashboards}</p>
                   </div>
                   <div className="rounded-2xl bg-white/[0.04] p-3.5">
-                    <p className="text-[20px] font-black" dir="ltr">{(statsQuery.data?.supportMessages ?? 0).toLocaleString()}</p>
+                    <p className="text-[20px] font-black" dir="ltr">{statsQuery.data ? statsQuery.data.supportMessages.toLocaleString() : "—"}</p>
                     <p className="mt-1 text-[11px] text-[#9a9aa0]">{t.supportMsgs}</p>
                   </div>
                 </div>
