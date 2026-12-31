@@ -267,51 +267,94 @@ export function SupportersPodium({
 
 const HEART_COLORS = ["#fb7185", "#f43f5e", "#ec4899", "#f472b6", "#ef4444", "#fda4af", "#e879f9"];
 
+function GlossyHeart({ size, color, id }: { size: number; color: string; id: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true" style={{ filter: `drop-shadow(0 0 ${size / 3}px ${color}) drop-shadow(0 6px 10px rgba(0,0,0,0.45))` }}>
+      <defs>
+        <radialGradient id={id} cx="35%" cy="28%" r="85%">
+          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.95" />
+          <stop offset="28%" stopColor={color} />
+          <stop offset="78%" stopColor={color} />
+          <stop offset="100%" stopColor="#000000" stopOpacity="0.55" />
+        </radialGradient>
+      </defs>
+      <path d="M50 88 C20 64 6 46 6 29 C6 14 17 5 29 5 C39 5 47 11 50 19 C53 11 61 5 71 5 C83 5 94 14 94 29 C94 46 80 64 50 88 Z" fill={`url(#${id})`} stroke="rgba(255,255,255,0.55)" strokeWidth="2" />
+      <ellipse cx="32" cy="24" rx="11" ry="7" fill="#ffffff" opacity="0.75" transform="rotate(-24 32 24)" />
+      <circle cx="68" cy="34" r="3.4" fill="#ffffff" opacity="0.8" />
+    </svg>
+  );
+}
+
 export function HeartsCrater({ lang, likes, demo, variant }: { lang: "ar" | "en"; likes: number; demo: boolean; variant?: string }) {
   const palette = HEART_STYLES.find((x) => x.key === variant)?.colors ?? HEART_COLORS;
-  const hearts = Array.from({ length: 30 }, (_, i) => {
+  const main = palette[1 % palette.length]!;
+  const hearts = Array.from({ length: 26 }, (_, i) => {
     const seed = (i * 137) % 100;
     return {
-      left: 6 + ((i * 29) % 88),
-      size: 16 + (seed % 26),
+      left: 8 + ((i * 29) % 84),
+      size: 22 + (seed % 34),
       color: palette[i % palette.length]!,
       delay: (seed % 40) / 10,
-      dur: 3.4 + (seed % 24) / 10,
-      sway: (seed % 2 === 0 ? 1 : -1) * (12 + (seed % 30)),
+      dur: 3.6 + (seed % 24) / 10,
+      sway: (seed % 2 === 0 ? 1 : -1) * (18 + (seed % 38)),
     };
   });
+  const sparkles = Array.from({ length: 16 }, (_, i) => ({
+    left: 4 + ((i * 41) % 92),
+    top: 6 + ((i * 53) % 62),
+    size: 10 + ((i * 17) % 14),
+    delay: (i % 8) * 0.35,
+    color: palette[i % palette.length]!,
+  }));
   return (
-    <div className="relative h-[400px] w-full max-w-[640px] overflow-hidden sm:h-[480px]" dir={lang === "ar" ? "rtl" : "ltr"}>
-      <div aria-hidden="true" className="absolute inset-0" style={{ background: "radial-gradient(60% 55% at 50% 88%, rgba(244,63,94,0.28), transparent 70%)" }} />
+    <div className="relative h-[420px] w-full max-w-[680px] overflow-hidden rounded-[24px] sm:h-[500px]" dir={lang === "ar" ? "rtl" : "ltr"}
+      style={{ background: `radial-gradient(75% 62% at 50% 92%, ${main}40, transparent 68%), radial-gradient(55% 45% at 82% 8%, ${palette[0]}2e, transparent 70%), radial-gradient(45% 40% at 12% 22%, ${palette[palette.length - 1]}26, transparent 70%), linear-gradient(180deg,#0d0714,#070409 70%)` }}>
+      {sparkles.map((sp, i) => (
+        <span key={i} aria-hidden="true" className="sparkle-twinkle absolute leading-none"
+          style={{ left: `${sp.left}%`, top: `${sp.top}%`, fontSize: sp.size, color: sp.color, textShadow: `0 0 12px ${sp.color}`, animationDelay: `${sp.delay}s` }}>✦</span>
+      ))}
       {hearts.map((h, i) => (
-        <span
-          key={i}
-          aria-hidden="true"
-          className="heart-particle absolute bottom-8 leading-none"
-          style={{
-            left: `${h.left}%`, fontSize: h.size, color: h.color,
-            textShadow: `0 0 14px ${h.color}, 0 0 30px ${h.color}88`,
-            ["--sway" as string]: `${h.sway}px`,
-            ["--dur" as string]: `${h.dur}s`,
-            animationDelay: `-${h.delay}s`,
-          }}
-        >
-          ♥
+        <span key={i} aria-hidden="true" className="heart-particle absolute bottom-16 leading-none"
+          style={{ left: `${h.left}%`, ["--sway" as string]: `${h.sway}px`, ["--dur" as string]: `${h.dur}s`, animationDelay: `-${h.delay}s` }}>
+          <span className="heart-pulse block" style={{ animationDelay: `${(i % 6) * 0.35}s` }}>
+            <GlossyHeart size={h.size} color={h.color} id={`hg-${variant ?? "pink"}-${i}`} />
+          </span>
         </span>
       ))}
-      <div className="absolute inset-x-0 bottom-16 flex flex-col items-center">
-        <p className="text-[30px] font-black text-white drop-shadow-[0_4px_18px_rgba(244,63,94,0.8)] sm:text-[36px]">
+      <div className="absolute inset-x-0 bottom-24 flex flex-col items-center">
+        <p className="text-[32px] font-black text-white sm:text-[40px]" style={{ textShadow: `0 4px 26px ${main}, 0 0 44px ${main}88` }}>
           {lang === "ar" ? "فوهة القلوب" : "Hearts crater"}
         </p>
-        <p className="mt-2 flex items-center gap-2 rounded-full border border-rose-400/50 bg-black/55 px-5 py-1.5 text-[16px] font-black text-rose-300 backdrop-blur-sm">
+        <p className="mt-2.5 flex items-center gap-2 rounded-full border bg-black/55 px-5 py-1.5 text-[16px] font-black backdrop-blur-sm"
+          style={{ borderColor: `${main}88`, color: palette[0], boxShadow: `0 0 24px ${main}55` }}>
           <span aria-hidden="true">♥</span>
           <span dir="ltr">{(demo ? 12540 : likes).toLocaleString()}</span>
-          <span className="text-[13px] font-semibold text-white/80">{lang === "ar" ? "نقطة تفاعل" : "interaction points"}</span>
+          <span className="text-[13px] font-semibold text-white/85">{lang === "ar" ? "نقطة تفاعل" : "interaction points"}</span>
         </p>
       </div>
-      <div aria-hidden="true" className="pool-glow absolute bottom-2 left-1/2 h-10 w-[72%] -translate-x-1/2 rounded-[100%] blur-md"
-        style={{ background: "radial-gradient(50% 50% at 50% 50%, rgba(244,63,94,0.85), rgba(236,72,153,0.25) 70%, transparent)" }} />
-      <div aria-hidden="true" className="absolute bottom-4 left-1/2 h-5 w-[46%] -translate-x-1/2 rounded-[100%] border-t-4 border-rose-300/80 bg-gradient-to-b from-rose-500/70 to-transparent" />
+      {[0, 1, 2].map((r) => (
+        <span key={r} aria-hidden="true" className="ring-expand absolute bottom-9 left-1/2 h-12 w-[62%] rounded-[100%] border-2"
+          style={{ borderColor: `${main}aa`, boxShadow: `0 0 26px ${main}66, inset 0 0 26px ${main}44`, animationDelay: `${r * 0.95}s` }} />
+      ))}
+      <div aria-hidden="true" className="absolute bottom-0 left-1/2 w-[78%] max-w-[480px] -translate-x-1/2">
+        <svg viewBox="0 0 480 96" className="w-full" aria-hidden="true">
+          <defs>
+            <linearGradient id="crater-gold" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#fde68a" /><stop offset="45%" stopColor="#f59e0b" /><stop offset="100%" stopColor="#92400e" />
+            </linearGradient>
+            <radialGradient id="crater-lava" cx="50%" cy="42%" r="65%">
+              <stop offset="0%" stopColor="#ffffff" /><stop offset="35%" stopColor={palette[0]} /><stop offset="75%" stopColor={main} /><stop offset="100%" stopColor="#000000" stopOpacity="0.4" />
+            </radialGradient>
+          </defs>
+          <polygon points="52,96 78,38 104,96" fill="#e0f2fe" opacity="0.85" />
+          <polygon points="376,96 402,34 428,96" fill="#e0f2fe" opacity="0.85" />
+          <polygon points="88,96 104,56 122,96" fill="#bae6fd" opacity="0.7" />
+          <polygon points="358,96 376,52 394,96" fill="#bae6fd" opacity="0.7" />
+          <path d="M30 96 L92 34 Q240 8 388 34 L450 96 Z" fill="#1a0f1e" stroke="url(#crater-gold)" strokeWidth="4" />
+          <ellipse cx="240" cy="38" rx="150" ry="24" fill="url(#crater-lava)" stroke="url(#crater-gold)" strokeWidth="5" />
+          <ellipse cx="240" cy="36" rx="104" ry="15" fill="#ffffff" opacity="0.35" />
+        </svg>
+      </div>
     </div>
   );
 }
@@ -320,49 +363,84 @@ const FOUNTAIN_COLORS = ["#22d3ee", "#38bdf8", "#a78bfa", "#f472b6", "#bfff3c", 
 
 export function LightFountains({ lang, variant }: { lang: "ar" | "en"; variant?: string }) {
   const palette = FOUNTAIN_STYLES.find((x) => x.key === variant)?.colors ?? FOUNTAIN_COLORS;
+  const main = palette[0]!;
   const jets = [
-    { left: 22, peak: -300, color: palette[0]! },
-    { left: 50, peak: -380, color: palette[1 % palette.length]! },
-    { left: 78, peak: -300, color: palette[2 % palette.length]! },
+    { left: 22, peak: -310, color: palette[0]! },
+    { left: 50, peak: -395, color: palette[1 % palette.length]! },
+    { left: 78, peak: -310, color: palette[2 % palette.length]! },
   ];
   return (
-    <div className="relative h-[400px] w-full max-w-[640px] overflow-hidden sm:h-[480px]" dir={lang === "ar" ? "rtl" : "ltr"}>
-      <div aria-hidden="true" className="absolute inset-0" style={{ background: "radial-gradient(65% 55% at 50% 92%, rgba(56,189,248,0.22), transparent 72%)" }} />
+    <div className="relative h-[420px] w-full max-w-[680px] overflow-hidden rounded-[24px] sm:h-[500px]" dir={lang === "ar" ? "rtl" : "ltr"}
+      style={{ background: `radial-gradient(75% 60% at 50% 96%, ${main}3d, transparent 68%), radial-gradient(50% 42% at 85% 6%, ${palette[1 % palette.length]}2b, transparent 70%), radial-gradient(45% 40% at 10% 18%, ${palette[palette.length - 1]}24, transparent 70%), linear-gradient(180deg,#050b16,#04060c 72%)` }}>
+      <svg aria-hidden="true" className="absolute inset-x-0 bottom-16 h-[380px] w-full" viewBox="0 0 680 380" preserveAspectRatio="none">
+        {jets.map((jet, ji) => {
+          const cx = (jet.left / 100) * 680;
+          const top = 380 + jet.peak + 40;
+          return (
+            <g key={ji}>
+              <path d={`M ${cx - 118} 380 Q ${cx} ${top - 60} ${cx + 118} 380`} fill="none" stroke={jet.color} strokeWidth="2.4" strokeDasharray="7 9" opacity="0.55" className="arc-flow" />
+              <path d={`M ${cx - 74} 380 Q ${cx} ${top - 26} ${cx + 74} 380`} fill="none" stroke={jet.color} strokeWidth="1.8" strokeDasharray="5 8" opacity="0.4" className="arc-flow" />
+            </g>
+          );
+        })}
+      </svg>
       {jets.map((jet, ji) => (
-        <div key={ji} aria-hidden="true" className="absolute bottom-10" style={{ left: `${jet.left}%` }}>
-          <span className="absolute bottom-0 left-1/2 w-10 -translate-x-1/2 rounded-full blur-lg"
-            style={{ height: Math.abs(jet.peak) * 0.92, background: `linear-gradient(to top, ${jet.color}55, ${jet.color}18 55%, transparent)` }} />
-          {Array.from({ length: 36 }, (_, i) => {
+        <div key={ji} aria-hidden="true" className="absolute bottom-16" style={{ left: `${jet.left}%` }}>
+          <span className="absolute bottom-0 left-1/2 w-12 -translate-x-1/2 rounded-full blur-lg"
+            style={{ height: Math.abs(jet.peak) * 0.94, background: `linear-gradient(to top, ${jet.color}66, ${jet.color}1f 55%, transparent)` }} />
+          {Array.from({ length: 38 }, (_, i) => {
             const seed = (i * 173 + ji * 61) % 100;
-            const dx = (seed - 50) * 1.5;
+            const dx = (seed - 50) * 1.7;
+            const c = palette[(i + ji * 2) % palette.length]!;
+            const sz = 6 + (seed % 8);
             return (
-              <span
-                key={i}
-                className="fountain-drop absolute bottom-0 rounded-full"
+              <span key={i} className="fountain-drop absolute bottom-0 rounded-full"
                 style={{
-                  width: 5 + (seed % 6), height: 5 + (seed % 6),
-                  backgroundColor: palette[(i + ji * 2) % palette.length],
-                  boxShadow: `0 0 12px ${palette[(i + ji * 2) % palette.length]}, 0 0 24px ${jet.color}88`,
+                  width: sz, height: sz * 1.25,
+                  background: `radial-gradient(circle at 32% 26%, #ffffff 0%, ${c} 42%, ${c}55 78%, transparent 100%)`,
+                  boxShadow: `0 0 14px ${c}, 0 0 28px ${jet.color}77`,
                   ["--dx" as string]: `${dx}px`,
-                  ["--peak" as string]: `${jet.peak + (seed % 44)}px`,
+                  ["--peak" as string]: `${jet.peak + (seed % 46)}px`,
                   ["--dur" as string]: `${2.2 + (seed % 16) / 10}s`,
                   animationDelay: `-${(seed % 30) / 10}s`,
-                }}
-              />
+                }} />
             );
           })}
-          <span className="pool-glow absolute -bottom-3 left-1/2 h-7 w-36 -translate-x-1/2 rounded-[100%] blur-md"
-            style={{ background: `radial-gradient(50% 50% at 50% 50%, ${jet.color}cc, transparent 72%)`, animationDelay: `${ji * 0.7}s` }} />
-          <span className="absolute -bottom-1 left-1/2 h-3.5 w-16 -translate-x-1/2 rounded-[100%] border-t-[3px] bg-gradient-to-b from-white/25 to-transparent"
-            style={{ borderColor: jet.color }} />
         </div>
       ))}
-      <p className="absolute inset-x-0 top-8 text-center text-[30px] font-black text-white drop-shadow-[0_4px_20px_rgba(56,189,248,0.85)] sm:text-[36px]">
+      <p className="absolute inset-x-0 top-7 text-center text-[32px] font-black text-white sm:text-[40px]"
+        style={{ textShadow: `0 4px 28px ${main}, 0 0 48px ${main}88` }}>
         {lang === "ar" ? "نوافير الضوء" : "Light fountains"}
       </p>
+      {[0, 1, 2].map((r) => (
+        <span key={r} aria-hidden="true" className="ripple-ring absolute bottom-9 left-1/2 h-10 w-[74%] rounded-[100%] border-2"
+          style={{ borderColor: `${main}99`, boxShadow: `0 0 24px ${main}55`, animationDelay: `${r * 1.05}s` }} />
+      ))}
+      <div aria-hidden="true" className="absolute bottom-0 left-1/2 w-[88%] max-w-[560px] -translate-x-1/2">
+        <svg viewBox="0 0 560 92" className="w-full" aria-hidden="true">
+          <defs>
+            <linearGradient id="basin-gold" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#fde68a" /><stop offset="45%" stopColor="#f59e0b" /><stop offset="100%" stopColor="#92400e" />
+            </linearGradient>
+            <radialGradient id="basin-water" cx="50%" cy="40%" r="68%">
+              <stop offset="0%" stopColor="#ffffff" stopOpacity="0.9" />
+              <stop offset="38%" stopColor={palette[0]} />
+              <stop offset="78%" stopColor={palette[1 % palette.length]} />
+              <stop offset="100%" stopColor="#020617" />
+            </radialGradient>
+          </defs>
+          <path d="M16 92 L64 34 Q280 8 496 34 L544 92 Z" fill="#0a1220" stroke="url(#basin-gold)" strokeWidth="4" />
+          <ellipse cx="280" cy="36" rx="218" ry="27" fill="url(#basin-water)" stroke="url(#basin-gold)" strokeWidth="5" />
+          <ellipse cx="280" cy="34" rx="150" ry="17" fill="#ffffff" opacity="0.28" />
+          {[150, 280, 410].map((x) => (
+            <rect key={x} x={x - 5} y="44" width="10" height="40" rx="5" fill={main} opacity="0.35" />
+          ))}
+        </svg>
+      </div>
     </div>
   );
 }
+
 
 export function WidgetPreview({
   widget,
