@@ -74,6 +74,26 @@ const dashboardDataSchema = z.object({
     .record(z.string().max(60), z.string().max(300))
     .refine((v) => Object.keys(v).length <= 40)
     .optional(),
+  social: z
+    .object({
+      design: z.enum(["spin", "halo", "fire"]),
+      fontSize: z.number().int().min(13).max(26),
+      speed: z.number().int().min(2).max(12),
+      style: z.enum(["glass", "dark", "light", "neon"]),
+      bgColor: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+      borderColor: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+      textColor: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+      accounts: z
+        .record(
+          z.string().max(30),
+          z.object({
+            username: z.string().trim().max(60),
+            enabled: z.boolean(),
+          }),
+        )
+        .refine((v) => Object.keys(v).length <= 12),
+    })
+    .optional(),
   bio: z.object({
     username: z.string().trim().max(40),
     displayName: z.string().trim().max(60),
@@ -857,6 +877,21 @@ export const Actions = {
           kickLive: z
             .object({ live: z.boolean(), viewers: z.number().nullable() })
             .nullable(),
+          social: z
+            .object({
+              design: z.enum(["spin", "halo", "fire"]),
+              fontSize: z.number(),
+              speed: z.number(),
+              style: z.enum(["glass", "dark", "light", "neon"]),
+              bgColor: z.string(),
+              borderColor: z.string(),
+              textColor: z.string(),
+              accounts: z.record(
+                z.string(),
+                z.object({ username: z.string(), enabled: z.boolean() }),
+              ),
+            })
+            .nullable(),
         })
         .nullable(),
     }),
@@ -908,6 +943,7 @@ export const Actions = {
         error: null,
         state: {
           kickLive,
+          social: data?.social ?? null,
           displayName: data?.bio.displayName ?? "",
           tiktokUsername: data?.tiktokUsername ?? "",
           kickUsername: data?.kickUsername ?? "",

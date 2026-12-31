@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import type { Actions } from "../../server/src/actions";
 import { api } from "./api";
 
-const FIELDS: Record<string, Record<string, Record<string, string | number | boolean>>> = new Proxy({}, { get: () => new Proxy({}, { get: () => ({}) }) });
+const FIELDS: any = new Proxy({}, { get: () => new Proxy({}, { get: () => ({}) }) });
 
 export type Lang = "ar" | "en";
 export type Session = { name: string; email: string; token: string };
@@ -32,6 +33,43 @@ type DashboardData = {
   tools: Record<string, boolean>;
   toolTexts: Record<string, string>;
   bio: { username: string; displayName: string; bio: string; links: { title: string; url: string }[] };
+  social: SocialSettings;
+};
+
+export type SocialDesign = "spin" | "halo" | "fire";
+export type SocialSettings = {
+  design: SocialDesign;
+  fontSize: number;
+  speed: number;
+  style: "glass" | "dark" | "light" | "neon";
+  bgColor: string;
+  borderColor: string;
+  textColor: string;
+  accounts: Record<string, { username: string; enabled: boolean }>;
+};
+
+export const SOCIAL_PLATFORMS = [
+  { key: "tiktok", nameAr: "تيك توك", nameEn: "TikTok", color: "#25f4ee", glyph: "♪" },
+  { key: "instagram", nameAr: "إنستغرام", nameEn: "Instagram", color: "#e1306c", glyph: "◎" },
+  { key: "youtube", nameAr: "يوتيوب", nameEn: "YouTube", color: "#ff0033", glyph: "▶" },
+  { key: "twitch", nameAr: "تويتش", nameEn: "Twitch", color: "#9146ff", glyph: "▣" },
+  { key: "kick", nameAr: "كيك", nameEn: "Kick", color: "#53fc18", glyph: "K" },
+  { key: "snapchat", nameAr: "سناب شات", nameEn: "Snapchat", color: "#fffc00", glyph: "👻" },
+  { key: "x", nameAr: "إكس", nameEn: "X", color: "#ffffff", glyph: "𝕏" },
+  { key: "discord", nameAr: "ديسكورد", nameEn: "Discord", color: "#5865f2", glyph: "◉" },
+] as const;
+
+const SOCIAL_DEFAULTS: SocialSettings = {
+  design: "spin",
+  fontSize: 17,
+  speed: 4,
+  style: "glass",
+  bgColor: "#101013",
+  borderColor: "#bfff3c",
+  textColor: "#ffffff",
+  accounts: Object.fromEntries(
+    SOCIAL_PLATFORMS.map((pl) => [pl.key, { username: "", enabled: pl.key === "tiktok" || pl.key === "kick" }]),
+  ),
 };
 
 const DEFAULTS: DashboardData = {
@@ -49,6 +87,7 @@ const DEFAULTS: DashboardData = {
   tools: {},
   toolTexts: {},
   bio: { username: "", displayName: "", bio: "", links: [] },
+  social: SOCIAL_DEFAULTS,
 };
 
 const ACCENTS = { lime: "#bfff3c", cyan: "#22d3ee", violet: "#a78bfa", pink: "#f472b6" } as const;
@@ -192,6 +231,25 @@ const STRINGS = {
     frequencyHint: "من 1 (نادراً) إلى 10 (باستمرار)",
     testVoice: "تجربة الصوت",
     testPhrase: "يا سلام! وصلت هدية جديدة، شكراً لدعمكم!",
+    socialTitle: "شارات سوشل ميديا",
+    socialSub: "شارات متحركة بحساباتك بتتبدّل على البث، بتصاميم Tik Fynum الأصلية. خصّصها وانسخ رابط OBS.",
+    designSpin: "شارة دوّارة",
+    designHalo: "هالة متوهجة",
+    designFire: "ناري",
+    customize: "تخصيص الشارة",
+    socialAccounts: "حساباتك",
+    fontSizeLabel: "حجم النص",
+    speedLabel: "سرعة التبديل (ثواني)",
+    styleLabel: "النمط",
+    styleGlass: "زجاجي",
+    styleDark: "غامق",
+    styleLight: "فاتح",
+    badgeStyleNeon: "نيون",
+    bgColorLabel: "لون الخلفية",
+    borderColorLabel: "لون الإطار",
+    textColorLabel: "لون النص",
+    obsLinkLabel: "رابط OBS",
+    socialEmpty: "فعّل حساباً واحداً على الأقل واكتب اسم المستخدم لتشوف المعاينة.",
     bioTitle: "صفحة الروابط",
     bioSub: "صفحتك الشخصية اللي بتحط رابطها بملفك على TikTok.",
     bioUsername: "اسم المستخدم",
@@ -348,6 +406,25 @@ const STRINGS = {
     frequencyHint: "From 1 (rarely) to 10 (constantly)",
     testVoice: "Test voice",
     testPhrase: "Wow! A new gift just arrived, thank you for your support!",
+    socialTitle: "Social media badges",
+    socialSub: "Animated badges rotating your accounts on stream, in original Tik Fynum designs. Customize and copy the OBS link.",
+    designSpin: "Rotating badge",
+    designHalo: "Glowing halo",
+    designFire: "Fiery",
+    customize: "Customize badge",
+    socialAccounts: "Your accounts",
+    fontSizeLabel: "Text size",
+    speedLabel: "Rotation speed (seconds)",
+    styleLabel: "Style",
+    styleGlass: "Glass",
+    styleDark: "Dark",
+    styleLight: "Light",
+    badgeStyleNeon: "Neon",
+    bgColorLabel: "Background color",
+    borderColorLabel: "Border color",
+    textColorLabel: "Text color",
+    obsLinkLabel: "OBS link",
+    socialEmpty: "Enable at least one account and enter its username to see the preview.",
     bioTitle: "Link in bio",
     bioSub: "Your personal page to link from your TikTok profile.",
     bioUsername: "Username",
@@ -545,6 +622,11 @@ export function Dashboard({
               tools: saved.tools ?? {},
               toolTexts: saved.toolTexts ?? {},
               bio: { ...DEFAULTS.bio, ...saved.bio, displayName: saved.bio.displayName || session.name },
+              social: {
+                ...SOCIAL_DEFAULTS,
+                ...(saved.social ?? {}),
+                accounts: { ...SOCIAL_DEFAULTS.accounts, ...(saved.social?.accounts ?? {}) },
+              },
             }
           : { ...DEFAULTS, bio: { ...DEFAULTS.bio, displayName: session.name } },
       );
@@ -571,9 +653,10 @@ export function Dashboard({
   const overlayTokenQuery = useQuery({
     queryKey: ["overlay-token", session.token],
     queryFn: () => api.getOverlayToken({ sessionToken: session.token }),
-    enabled: section === "overlays",
+    enabled: section === "overlays" || section === "bio",
   });
   const [linkCopied, setLinkCopied] = useState(false);
+  const [badgeCopied, setBadgeCopied] = useState<string | null>(null);
   const overlayToken = overlayTokenQuery.data?.token ?? null;
   const inFrame = window.self !== window.top;
   const overlayLink = overlayToken
@@ -1224,6 +1307,228 @@ export function Dashboard({
           ) : section === "bio" ? (
             <main className="card-in space-y-4 pt-1">
               <div>
+                <h1 className="text-[24px] font-bold sm:text-[28px]">{t.socialTitle}</h1>
+                <p className="mt-1 text-[15px] text-[#b8b8bc]">{t.socialSub}</p>
+              </div>
+              <div className="grid gap-4 lg:grid-cols-3">
+                {(
+                  [
+                    ["spin", t.designSpin],
+                    ["halo", t.designHalo],
+                    ["fire", t.designFire],
+                  ] as const
+                ).map(([design, label]) => {
+                  const badgeLink = overlayToken
+                    ? `${window.location.origin}${window.location.pathname}#overlay=${overlayToken}&badge=${design}`
+                    : null;
+                  const hasActive = SOCIAL_PLATFORMS.some((pl) => {
+                    const acc = data.social.accounts[pl.key];
+                    return acc?.enabled && acc.username.trim();
+                  });
+                  return (
+                    <section
+                      key={design}
+                      className={`${cardClass} ${data.social.design === design ? "!border-[#bfff3c]/60" : ""}`}
+                      aria-label={label}
+                    >
+                      <button
+                        type="button"
+                        aria-pressed={data.social.design === design}
+                        onClick={() => patch({ social: { ...data.social, design } })}
+                        className="w-full text-start"
+                      >
+                        <h2 className="text-[16px] font-semibold">{label}</h2>
+                      </button>
+                      <div className="mt-4 flex min-h-[84px] items-center justify-center rounded-2xl bg-[#0a0618] p-4">
+                        {hasActive ? (
+                          <SocialBadge social={data.social} design={design} lang={lang} />
+                        ) : (
+                          <p className="text-center text-[13px] leading-relaxed text-[#9a9aa0]">{t.socialEmpty}</p>
+                        )}
+                      </div>
+                      <p className="mb-1.5 mt-4 text-[13px] font-medium text-[#9a9aa0]">{t.obsLinkLabel}</p>
+                      {!overlayToken ? (
+                        <p className="text-sm text-[#9a9aa0]">{t.overlayLoading}</p>
+                      ) : inFrame ? (
+                        <div>
+                          <p className="break-all text-[13px] leading-relaxed text-[#d6d6d9]">
+                            {t.overlayInApp}{" "}
+                            <span dir="ltr" className="font-mono text-[#bfff3c]">
+                              #overlay={overlayToken}&badge={design}
+                            </span>
+                          </p>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                await navigator.clipboard.writeText(
+                                  `https://tik-fynum.onrender.com/#overlay=${overlayToken}&badge=${design}`,
+                                );
+                                setBadgeCopied(design);
+                                setTimeout(() => setBadgeCopied(null), 2000);
+                              } catch { /* clipboard unavailable */ }
+                            }}
+                            className="mt-2.5 h-11 rounded-xl bg-[#bfff3c] px-4 text-[14px] font-bold text-black transition hover:brightness-110"
+                          >
+                            {badgeCopied === design ? t.copied : t.copyLink}
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex gap-2">
+                          <input
+                            readOnly
+                            dir="ltr"
+                            aria-label={`${t.obsLinkLabel} ${label}`}
+                            value={badgeLink ?? ""}
+                            className="h-11 min-w-0 flex-1 rounded-xl border border-white/10 bg-white/5 px-3 font-mono text-[12px] text-[#d6d6d9]"
+                          />
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (!badgeLink) return;
+                              try {
+                                await navigator.clipboard.writeText(badgeLink);
+                                setBadgeCopied(design);
+                                setTimeout(() => setBadgeCopied(null), 2000);
+                              } catch { /* clipboard unavailable */ }
+                            }}
+                            className="h-11 shrink-0 rounded-xl bg-[#bfff3c] px-4 text-[14px] font-bold text-black transition hover:brightness-110"
+                          >
+                            {badgeCopied === design ? t.copied : t.copyLink}
+                          </button>
+                        </div>
+                      )}
+                    </section>
+                  );
+                })}
+              </div>
+              <section className={cardClass} aria-label={t.customize}>
+                <h2 className="text-[17px] font-semibold">{t.customize}</h2>
+                <h3 className="mb-2 mt-5 text-[15px] font-semibold">{t.socialAccounts}</h3>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {SOCIAL_PLATFORMS.map((pl) => {
+                    const acc = data.social.accounts[pl.key] ?? { username: "", enabled: false };
+                    const setAcc = (next: { username: string; enabled: boolean }) =>
+                      patch({
+                        social: {
+                          ...data.social,
+                          accounts: { ...data.social.accounts, [pl.key]: next },
+                        },
+                      });
+                    return (
+                      <div key={pl.key} className="flex items-center gap-2.5">
+                        <span
+                          aria-hidden="true"
+                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[15px] font-black"
+                          style={{ backgroundColor: pl.color, color: pl.key === "snapchat" ? "#111" : "#fff" }}
+                        >
+                          {pl.glyph}
+                        </span>
+                        <input
+                          aria-label={lang === "ar" ? pl.nameAr : pl.nameEn}
+                          dir="ltr"
+                          placeholder={lang === "ar" ? pl.nameAr : pl.nameEn}
+                          value={acc.username}
+                          onChange={(e) =>
+                            setAcc({ ...acc, username: e.target.value.replace(/^@/, "").replace(/\s/g, "") })
+                          }
+                          className={inputClass}
+                        />
+                        <Toggle
+                          label={lang === "ar" ? pl.nameAr : pl.nameEn}
+                          on={acc.enabled}
+                          onChange={(v) => setAcc({ ...acc, enabled: v })}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="mt-6 grid gap-5 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="social-font" className={labelClass}>
+                      {t.fontSizeLabel}: {data.social.fontSize}
+                    </label>
+                    <input
+                      id="social-font"
+                      aria-label={t.fontSizeLabel}
+                      type="range"
+                      min={13}
+                      max={26}
+                      step={1}
+                      value={data.social.fontSize}
+                      onChange={(e) => patch({ social: { ...data.social, fontSize: Number(e.target.value) } })}
+                      className="w-full accent-[#bfff3c]"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="social-speed" className={labelClass}>
+                      {t.speedLabel}: {data.social.speed}
+                    </label>
+                    <input
+                      id="social-speed"
+                      aria-label={t.speedLabel}
+                      type="range"
+                      min={2}
+                      max={12}
+                      step={1}
+                      value={data.social.speed}
+                      onChange={(e) => patch({ social: { ...data.social, speed: Number(e.target.value) } })}
+                      className="w-full accent-[#bfff3c]"
+                    />
+                  </div>
+                </div>
+                <p className="mb-2 mt-6 text-sm font-medium text-[#e8e8ea]">{t.styleLabel}</p>
+                <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t.styleLabel}>
+                  {(
+                    [
+                      ["glass", t.styleGlass],
+                      ["dark", t.styleDark],
+                      ["light", t.styleLight],
+                      ["neon", t.badgeStyleNeon],
+                    ] as const
+                  ).map(([style, label]) => (
+                    <button
+                      key={style}
+                      type="button"
+                      role="radio"
+                      aria-checked={data.social.style === style}
+                      onClick={() => patch({ social: { ...data.social, style } })}
+                      className={`h-11 rounded-full px-5 text-[14px] font-semibold transition ${
+                        data.social.style === style
+                          ? "bg-[#bfff3c] text-black"
+                          : "border border-white/15 bg-white/[0.04] text-white hover:bg-white/[0.08]"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-6 grid gap-4 sm:grid-cols-3">
+                  {(
+                    [
+                      ["bgColor", t.bgColorLabel],
+                      ["borderColor", t.borderColorLabel],
+                      ["textColor", t.textColorLabel],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <div key={key}>
+                      <label htmlFor={`social-${key}`} className={labelClass}>{label}</label>
+                      <div className="flex items-center gap-2.5">
+                        <input
+                          id={`social-${key}`}
+                          aria-label={label}
+                          type="color"
+                          value={data.social[key]}
+                          onChange={(e) => patch({ social: { ...data.social, [key]: e.target.value } })}
+                          className="h-11 w-14 shrink-0 cursor-pointer rounded-xl border border-white/15 bg-transparent p-1"
+                        />
+                        <span dir="ltr" className="font-mono text-[13px] text-[#d6d6d9]">{data.social[key]}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+              <div>
                 <h1 className="text-[24px] font-bold sm:text-[28px]">{t.bioTitle}</h1>
                 <p className="mt-1 text-[15px] text-[#b8b8bc]">{t.bioSub}</p>
               </div>
@@ -1568,13 +1873,110 @@ export function Dashboard({
 }
 
 
-export function OverlayPage({ token }: { token: string }) {
+
+/** Animated social badge (Tik Fynum original designs) rotating enabled accounts. */
+export function SocialBadge({
+  social,
+  design,
+  lang,
+}: {
+  social: SocialSettings;
+  design: SocialDesign;
+  lang: Lang;
+}) {
+  const active = SOCIAL_PLATFORMS.filter((pl) => {
+    const acc = social.accounts[pl.key];
+    return acc?.enabled && acc.username.trim();
+  });
+  const [index, setIndex] = useState(0);
+  useEffect(() => {
+    if (active.length <= 1) return;
+    const timer = window.setInterval(
+      () => setIndex((i) => (i + 1) % active.length),
+      Math.max(2, social.speed) * 1000,
+    );
+    return () => window.clearInterval(timer);
+  }, [active.length, social.speed]);
+  if (active.length === 0) return null;
+  const platform = active[index % active.length] ?? active[0];
+  if (!platform) return null;
+  const username = social.accounts[platform.key]?.username.trim() ?? "";
+  const styleBase: React.CSSProperties =
+    social.style === "light"
+      ? { backgroundColor: "#ffffff", color: "#111111", borderColor: social.borderColor }
+      : social.style === "neon"
+        ? {
+            backgroundColor: "#050505",
+            color: social.textColor,
+            borderColor: social.borderColor,
+            boxShadow: `0 0 22px ${social.borderColor}88, inset 0 0 14px ${social.borderColor}33`,
+          }
+        : social.style === "dark"
+          ? { backgroundColor: social.bgColor, color: social.textColor, borderColor: social.borderColor }
+          : {
+              backgroundColor: `${social.bgColor}b8`,
+              color: social.textColor,
+              borderColor: social.borderColor,
+              backdropFilter: "blur(10px)",
+            };
+  return (
+    <div
+      key={`${platform.key}-${index}`}
+      dir="ltr"
+      className={`badge-in inline-flex items-center gap-3 rounded-full border-2 py-2.5 pe-6 ps-3 ${
+        design === "halo" ? "badge-halo" : design === "fire" ? "badge-fire" : ""
+      }`}
+      style={{
+        ...styleBase,
+        borderColor: design === "fire" ? "#ff6a00" : styleBase.borderColor,
+        fontSize: social.fontSize,
+      }}
+    >
+      <span className="relative flex h-10 w-10 shrink-0 items-center justify-center">
+        {design === "spin" && (
+          <span
+            aria-hidden="true"
+            className="badge-spin-ring absolute inset-0 rounded-full"
+            style={{
+              background: `conic-gradient(from 0deg, transparent 0 25%, ${platform.color} 50%, transparent 75% 100%)`,
+              mask: "radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px))",
+              WebkitMask:
+                "radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px))",
+            }}
+          />
+        )}
+        <span
+          className="flex h-9 w-9 items-center justify-center rounded-full text-[17px] font-black"
+          style={{ backgroundColor: platform.color, color: platform.key === "snapchat" ? "#111" : "#fff" }}
+        >
+          {platform.glyph}
+        </span>
+      </span>
+      <span className="leading-tight">
+        <span className="block text-[0.72em] font-medium opacity-75">
+          {lang === "ar" ? platform.nameAr : platform.nameEn}
+        </span>
+        <span className="block font-bold">@{username.replace(/^@/, "")}</span>
+      </span>
+      {design === "fire" && <span aria-hidden="true" className="text-[1.1em]">🔥</span>}
+    </div>
+  );
+}
+
+export function OverlayPage({ token, badge }: { token: string; badge?: SocialDesign | null }) {
   const query = useQuery({
     queryKey: ["overlay-state", token],
     queryFn: () => api.getOverlayState({ token }),
     refetchInterval: 5000,
   });
   const state = query.data?.state ?? null;
+  if (badge) {
+    return (
+      <div dir="ltr" className="flex min-h-dvh items-end justify-start p-8">
+        {state?.social ? <SocialBadge social={state.social} design={badge} lang="ar" /> : null}
+      </div>
+    );
+  }
   const accent = state ? ACCENTS[state.overlays.accent] : "#bfff3c";
   const pct = state && state.goal.target > 0
     ? Math.min(100, Math.round((state.goal.current / state.goal.target) * 100))

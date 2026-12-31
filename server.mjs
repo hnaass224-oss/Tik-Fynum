@@ -381,6 +381,7 @@ const actions = {
       error: null,
       state: {
         kickLive,
+        social: data?.social ?? null,
         displayName: data?.bio?.displayName ?? "",
         tiktokUsername: data?.tiktokUsername ?? "",
         kickUsername: data?.kickUsername ?? "",

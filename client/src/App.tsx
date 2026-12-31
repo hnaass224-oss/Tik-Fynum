@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { Actions } from "../../server/src/actions";
 import { api } from "./api";
 import loginBg from "./assets/login-bg";
 import { Dashboard, OverlayPage } from "./Dashboard";
 
-const FIELDS: Record<string, Record<string, Record<string, string | number | boolean>>> = new Proxy({}, { get: () => new Proxy({}, { get: () => ({}) }) });
+const FIELDS: any = new Proxy({}, { get: () => new Proxy({}, { get: () => ({}) }) });
 
 type Lang = "ar" | "en";
 type Mode = "login" | "signup" | "forgot";
@@ -286,8 +287,15 @@ function loadGoogleIdentity(): Promise<GoogleOAuth2Api> {
 }
 
 export function App() {
-  const overlayMatch = window.location.hash.match(/^#overlay=([A-Za-z0-9_-]+)$/);
-  if (overlayMatch?.[1]) return <OverlayPage token={overlayMatch[1]} />;
+  const overlayMatch = window.location.hash.match(/^#overlay=([A-Za-z0-9_-]+)(?:&badge=(spin|halo|fire))?$/);
+  if (overlayMatch?.[1]) {
+    return (
+      <OverlayPage
+        token={overlayMatch[1]}
+        badge={(overlayMatch[2] as "spin" | "halo" | "fire" | undefined) ?? null}
+      />
+    );
+  }
   return <MainApp />;
 }
 
