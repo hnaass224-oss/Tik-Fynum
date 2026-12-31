@@ -5,7 +5,7 @@ import kingImg from "./assets/king";
 
 export type WidgetKey =
   | "podium" | "top3" | "goldhall" | "giftcounter" | "frame" | "waiting" | "hearts"
-  | "goalbar" | "chatbox" | "follower" | "viewers" | "socialbadge" | "wheel" | "fountains";
+  | "goalbar" | "chatbox" | "follower" | "viewers" | "socialbadge" | "wheel";
 
 export type WidgetTab = { key: WidgetKey | "all"; ar: string; en: string };
 
@@ -17,7 +17,7 @@ export const WIDGET_GROUP_1: WidgetTab[] = [
   { key: "giftcounter", ar: "عدّاد الهدايا", en: "Gift counter" },
   { key: "frame", ar: "إطار البث", en: "Stream frame" },
   { key: "waiting", ar: "شاشة الانتظار", en: "Waiting screen" },
-  { key: "hearts", ar: "فوهة القلوب", en: "Hearts crater" },
+  { key: "hearts", ar: "قلوب شفافة", en: "Transparent hearts" },
 ];
 
 export const WIDGET_GROUP_2: WidgetTab[] = [
@@ -28,7 +28,6 @@ export const WIDGET_GROUP_2: WidgetTab[] = [
   { key: "viewers", ar: "عدّاد المشاهدين", en: "Viewer counter" },
   { key: "socialbadge", ar: "شارة السوشل", en: "Social badge" },
   { key: "wheel", ar: "عجلة الحظ", en: "Lucky wheel" },
-  { key: "fountains", ar: "النوافير", en: "Fountains" },
 ];
 
 export const HEART_STYLES: { key: string; ar: string; en: string; colors: string[] }[] = [
@@ -36,13 +35,6 @@ export const HEART_STYLES: { key: string; ar: string; en: string; colors: string
   { key: "red", ar: "أحمر", en: "Red", colors: ["#ef4444", "#dc2626", "#f87171", "#b91c1c", "#fca5a5"] },
   { key: "gold", ar: "ذهبي", en: "Gold", colors: ["#fbbf24", "#f59e0b", "#fde68a", "#facc15", "#d97706"] },
   { key: "rainbow", ar: "قوس قزح", en: "Rainbow", colors: ["#fb7185", "#facc15", "#4ade80", "#22d3ee", "#a78bfa", "#f472b6"] },
-];
-
-export const FOUNTAIN_STYLES: { key: string; ar: string; en: string; colors: string[] }[] = [
-  { key: "cyan", ar: "سماوي", en: "Cyan", colors: ["#22d3ee", "#38bdf8", "#67e8f9", "#0ea5e9"] },
-  { key: "violet", ar: "بنفسجي", en: "Violet", colors: ["#a78bfa", "#8b5cf6", "#c4b5fd", "#e879f9"] },
-  { key: "gold", ar: "ذهبي", en: "Gold", colors: ["#fbbf24", "#f59e0b", "#fde68a", "#facc15"] },
-  { key: "multi", ar: "متعدد", en: "Multi", colors: ["#22d3ee", "#38bdf8", "#a78bfa", "#f472b6", "#bfff3c", "#facc15"] },
 ];
 
 export const WIDGET_NAMES: Record<WidgetKey, { ar: string; en: string }> = {
@@ -58,8 +50,7 @@ export const WIDGET_NAMES: Record<WidgetKey, { ar: string; en: string }> = {
   viewers: { ar: "عدّاد المشاهدين", en: "Viewer counter" },
   socialbadge: { ar: "شارة السوشل المتحركة", en: "Animated social badge" },
   wheel: { ar: "عجلة الحظ", en: "Lucky wheel" },
-  hearts: { ar: "فوهة القلوب", en: "Hearts crater" },
-  fountains: { ar: "نوافير الضوء", en: "Light fountains" },
+  hearts: { ar: "قلوب شفافة للبث", en: "Transparent hearts" },
 };
 
 export type Supporter = { name: string; points: number };
@@ -285,158 +276,41 @@ function GlossyHeart({ size, color, id }: { size: number; color: string; id: str
   );
 }
 
-export function HeartsCrater({ lang, likes, demo, variant }: { lang: "ar" | "en"; likes: number; demo: boolean; variant?: string }) {
+/** Transparent hearts only — no base, no background; ready to sit over a live stream. */
+export function HeartsCrater({ lang, variant, preview }: { lang: "ar" | "en"; variant?: string; preview?: boolean }) {
   const palette = HEART_STYLES.find((x) => x.key === variant)?.colors ?? HEART_COLORS;
-  const main = palette[1 % palette.length]!;
-  const hearts = Array.from({ length: 26 }, (_, i) => {
+  const hearts = Array.from({ length: 30 }, (_, i) => {
     const seed = (i * 137) % 100;
     return {
-      left: 8 + ((i * 29) % 84),
-      size: 22 + (seed % 34),
+      left: 4 + ((i * 29) % 90),
+      size: 24 + (seed % 38),
       color: palette[i % palette.length]!,
       delay: (seed % 40) / 10,
       dur: 3.6 + (seed % 24) / 10,
       sway: (seed % 2 === 0 ? 1 : -1) * (18 + (seed % 38)),
     };
   });
-  const sparkles = Array.from({ length: 16 }, (_, i) => ({
-    left: 4 + ((i * 41) % 92),
-    top: 6 + ((i * 53) % 62),
-    size: 10 + ((i * 17) % 14),
-    delay: (i % 8) * 0.35,
-    color: palette[i % palette.length]!,
-  }));
   return (
     <div className="relative h-[420px] w-full max-w-[680px] overflow-hidden rounded-[24px] sm:h-[500px]" dir={lang === "ar" ? "rtl" : "ltr"}
-      style={{ background: `radial-gradient(75% 62% at 50% 92%, ${main}40, transparent 68%), radial-gradient(55% 45% at 82% 8%, ${palette[0]}2e, transparent 70%), radial-gradient(45% 40% at 12% 22%, ${palette[palette.length - 1]}26, transparent 70%), linear-gradient(180deg,#0d0714,#070409 70%)` }}>
-      {sparkles.map((sp, i) => (
-        <span key={i} aria-hidden="true" className="sparkle-twinkle absolute leading-none"
-          style={{ left: `${sp.left}%`, top: `${sp.top}%`, fontSize: sp.size, color: sp.color, textShadow: `0 0 12px ${sp.color}`, animationDelay: `${sp.delay}s` }}>✦</span>
-      ))}
+      style={preview ? {
+        backgroundColor: "#18181b",
+        backgroundImage: "linear-gradient(45deg,#232327 25%,transparent 25%),linear-gradient(-45deg,#232327 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#232327 75%),linear-gradient(-45deg,transparent 75%,#232327 75%)",
+        backgroundSize: "28px 28px",
+        backgroundPosition: "0 0,0 14px,14px -14px,-14px 0",
+      } : { background: "transparent" }}>
       {hearts.map((h, i) => (
-        <span key={i} aria-hidden="true" className="heart-particle absolute bottom-16 leading-none"
+        <span key={i} aria-hidden="true" className="heart-particle absolute bottom-2 leading-none"
           style={{ left: `${h.left}%`, ["--sway" as string]: `${h.sway}px`, ["--dur" as string]: `${h.dur}s`, animationDelay: `-${h.delay}s` }}>
           <span className="heart-pulse block" style={{ animationDelay: `${(i % 6) * 0.35}s` }}>
             <GlossyHeart size={h.size} color={h.color} id={`hg-${variant ?? "pink"}-${i}`} />
           </span>
         </span>
       ))}
-      <div className="absolute inset-x-0 bottom-24 flex flex-col items-center">
-        <p className="text-[32px] font-black text-white sm:text-[40px]" style={{ textShadow: `0 4px 26px ${main}, 0 0 44px ${main}88` }}>
-          {lang === "ar" ? "فوهة القلوب" : "Hearts crater"}
-        </p>
-        <p className="mt-2.5 flex items-center gap-2 rounded-full border bg-black/55 px-5 py-1.5 text-[16px] font-black backdrop-blur-sm"
-          style={{ borderColor: `${main}88`, color: palette[0], boxShadow: `0 0 24px ${main}55` }}>
-          <span aria-hidden="true">♥</span>
-          <span dir="ltr">{(demo ? 12540 : likes).toLocaleString()}</span>
-          <span className="text-[13px] font-semibold text-white/85">{lang === "ar" ? "نقطة تفاعل" : "interaction points"}</span>
-        </p>
-      </div>
-      {[0, 1, 2].map((r) => (
-        <span key={r} aria-hidden="true" className="ring-expand absolute bottom-9 left-1/2 h-12 w-[62%] rounded-[100%] border-2"
-          style={{ borderColor: `${main}aa`, boxShadow: `0 0 26px ${main}66, inset 0 0 26px ${main}44`, animationDelay: `${r * 0.95}s` }} />
-      ))}
-      <div aria-hidden="true" className="absolute bottom-0 left-1/2 w-[78%] max-w-[480px] -translate-x-1/2">
-        <svg viewBox="0 0 480 96" className="w-full" aria-hidden="true">
-          <defs>
-            <linearGradient id="crater-gold" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#fde68a" /><stop offset="45%" stopColor="#f59e0b" /><stop offset="100%" stopColor="#92400e" />
-            </linearGradient>
-            <radialGradient id="crater-lava" cx="50%" cy="42%" r="65%">
-              <stop offset="0%" stopColor="#ffffff" /><stop offset="35%" stopColor={palette[0]} /><stop offset="75%" stopColor={main} /><stop offset="100%" stopColor="#000000" stopOpacity="0.4" />
-            </radialGradient>
-          </defs>
-          <polygon points="52,96 78,38 104,96" fill="#e0f2fe" opacity="0.85" />
-          <polygon points="376,96 402,34 428,96" fill="#e0f2fe" opacity="0.85" />
-          <polygon points="88,96 104,56 122,96" fill="#bae6fd" opacity="0.7" />
-          <polygon points="358,96 376,52 394,96" fill="#bae6fd" opacity="0.7" />
-          <path d="M30 96 L92 34 Q240 8 388 34 L450 96 Z" fill="#1a0f1e" stroke="url(#crater-gold)" strokeWidth="4" />
-          <ellipse cx="240" cy="38" rx="150" ry="24" fill="url(#crater-lava)" stroke="url(#crater-gold)" strokeWidth="5" />
-          <ellipse cx="240" cy="36" rx="104" ry="15" fill="#ffffff" opacity="0.35" />
-        </svg>
-      </div>
-    </div>
-  );
-}
-
-const FOUNTAIN_COLORS = ["#22d3ee", "#38bdf8", "#a78bfa", "#f472b6", "#bfff3c", "#facc15"];
-
-export function LightFountains({ lang, variant }: { lang: "ar" | "en"; variant?: string }) {
-  const palette = FOUNTAIN_STYLES.find((x) => x.key === variant)?.colors ?? FOUNTAIN_COLORS;
-  const main = palette[0]!;
-  const jets = [
-    { left: 22, peak: -310, color: palette[0]! },
-    { left: 50, peak: -395, color: palette[1 % palette.length]! },
-    { left: 78, peak: -310, color: palette[2 % palette.length]! },
-  ];
-  return (
-    <div className="relative h-[420px] w-full max-w-[680px] overflow-hidden rounded-[24px] sm:h-[500px]" dir={lang === "ar" ? "rtl" : "ltr"}
-      style={{ background: `radial-gradient(75% 60% at 50% 96%, ${main}3d, transparent 68%), radial-gradient(50% 42% at 85% 6%, ${palette[1 % palette.length]}2b, transparent 70%), radial-gradient(45% 40% at 10% 18%, ${palette[palette.length - 1]}24, transparent 70%), linear-gradient(180deg,#050b16,#04060c 72%)` }}>
-      <svg aria-hidden="true" className="absolute inset-x-0 bottom-16 h-[380px] w-full" viewBox="0 0 680 380" preserveAspectRatio="none">
-        {jets.map((jet, ji) => {
-          const cx = (jet.left / 100) * 680;
-          const top = 380 + jet.peak + 40;
-          return (
-            <g key={ji}>
-              <path d={`M ${cx - 118} 380 Q ${cx} ${top - 60} ${cx + 118} 380`} fill="none" stroke={jet.color} strokeWidth="2.4" strokeDasharray="7 9" opacity="0.55" className="arc-flow" />
-              <path d={`M ${cx - 74} 380 Q ${cx} ${top - 26} ${cx + 74} 380`} fill="none" stroke={jet.color} strokeWidth="1.8" strokeDasharray="5 8" opacity="0.4" className="arc-flow" />
-            </g>
-          );
-        })}
-      </svg>
-      {jets.map((jet, ji) => (
-        <div key={ji} aria-hidden="true" className="absolute bottom-16" style={{ left: `${jet.left}%` }}>
-          <span className="absolute bottom-0 left-1/2 w-12 -translate-x-1/2 rounded-full blur-lg"
-            style={{ height: Math.abs(jet.peak) * 0.94, background: `linear-gradient(to top, ${jet.color}66, ${jet.color}1f 55%, transparent)` }} />
-          {Array.from({ length: 38 }, (_, i) => {
-            const seed = (i * 173 + ji * 61) % 100;
-            const dx = (seed - 50) * 1.7;
-            const c = palette[(i + ji * 2) % palette.length]!;
-            const sz = 6 + (seed % 8);
-            return (
-              <span key={i} className="fountain-drop absolute bottom-0 rounded-full"
-                style={{
-                  width: sz, height: sz * 1.25,
-                  background: `radial-gradient(circle at 32% 26%, #ffffff 0%, ${c} 42%, ${c}55 78%, transparent 100%)`,
-                  boxShadow: `0 0 14px ${c}, 0 0 28px ${jet.color}77`,
-                  ["--dx" as string]: `${dx}px`,
-                  ["--peak" as string]: `${jet.peak + (seed % 46)}px`,
-                  ["--dur" as string]: `${2.2 + (seed % 16) / 10}s`,
-                  animationDelay: `-${(seed % 30) / 10}s`,
-                }} />
-            );
-          })}
-        </div>
-      ))}
-      <p className="absolute inset-x-0 top-7 text-center text-[32px] font-black text-white sm:text-[40px]"
-        style={{ textShadow: `0 4px 28px ${main}, 0 0 48px ${main}88` }}>
-        {lang === "ar" ? "نوافير الضوء" : "Light fountains"}
-      </p>
-      {[0, 1, 2].map((r) => (
-        <span key={r} aria-hidden="true" className="ripple-ring absolute bottom-9 left-1/2 h-10 w-[74%] rounded-[100%] border-2"
-          style={{ borderColor: `${main}99`, boxShadow: `0 0 24px ${main}55`, animationDelay: `${r * 1.05}s` }} />
-      ))}
-      <div aria-hidden="true" className="absolute bottom-0 left-1/2 w-[88%] max-w-[560px] -translate-x-1/2">
-        <svg viewBox="0 0 560 92" className="w-full" aria-hidden="true">
-          <defs>
-            <linearGradient id="basin-gold" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#fde68a" /><stop offset="45%" stopColor="#f59e0b" /><stop offset="100%" stopColor="#92400e" />
-            </linearGradient>
-            <radialGradient id="basin-water" cx="50%" cy="40%" r="68%">
-              <stop offset="0%" stopColor="#ffffff" stopOpacity="0.9" />
-              <stop offset="38%" stopColor={palette[0]} />
-              <stop offset="78%" stopColor={palette[1 % palette.length]} />
-              <stop offset="100%" stopColor="#020617" />
-            </radialGradient>
-          </defs>
-          <path d="M16 92 L64 34 Q280 8 496 34 L544 92 Z" fill="#0a1220" stroke="url(#basin-gold)" strokeWidth="4" />
-          <ellipse cx="280" cy="36" rx="218" ry="27" fill="url(#basin-water)" stroke="url(#basin-gold)" strokeWidth="5" />
-          <ellipse cx="280" cy="34" rx="150" ry="17" fill="#ffffff" opacity="0.28" />
-          {[150, 280, 410].map((x) => (
-            <rect key={x} x={x - 5} y="44" width="10" height="40" rx="5" fill={main} opacity="0.35" />
-          ))}
-        </svg>
-      </div>
+      {preview && (
+        <span className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full border border-white/25 bg-black/60 px-4 py-1 text-[13px] font-bold text-white backdrop-blur-sm">
+          {lang === "ar" ? "شفاف للبث — القلوب لحالها فوق بثك" : "Transparent for stream — hearts only over your live"}
+        </span>
+      )}
     </div>
   );
 }
@@ -452,6 +326,7 @@ export function WidgetPreview({
   displayName,
   accent = "#bfff3c",
   variant,
+  forOverlay,
 }: {
   widget: WidgetKey;
   lang: "ar" | "en";
@@ -462,6 +337,7 @@ export function WidgetPreview({
   displayName: string;
   accent?: string;
   variant?: string;
+  forOverlay?: boolean;
 }) {
   const ar = lang === "ar";
   if (widget === "podium") return <SupportersPodium lang={lang} supporters={supporters} demo={demo} replayKey={replayKey} />;
@@ -608,18 +484,7 @@ export function WidgetPreview({
     case "hearts":
       return (
         <div key={replayKey} className="widget-rise relative flex w-full flex-col items-center">
-          <HeartsCrater lang={lang} likes={rows.reduce((sum, r) => sum + r.points, 0)} demo={demo} variant={variant} />
-          {demo && (
-            <span className="mt-1 rounded-full bg-[#bfff3c]/15 px-3 py-0.5 text-[11px] font-bold text-[#bfff3c]">
-              {ar ? "معاينة تجريبية" : "Demo preview"}
-            </span>
-          )}
-        </div>
-      );
-    case "fountains":
-      return (
-        <div key={replayKey} className="widget-rise relative flex w-full flex-col items-center">
-          <LightFountains lang={lang} variant={variant} />
+          <HeartsCrater lang={lang} variant={variant} preview={!forOverlay} />
           {demo && (
             <span className="mt-1 rounded-full bg-[#bfff3c]/15 px-3 py-0.5 text-[11px] font-bold text-[#bfff3c]">
               {ar ? "معاينة تجريبية" : "Demo preview"}

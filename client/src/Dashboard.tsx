@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api } from "./api";
 import {
-  FOUNTAIN_STYLES, HEART_STYLES, WIDGET_GROUP_1, WIDGET_GROUP_2, WIDGET_NAMES, WidgetPreview, WidgetStageCard,
+  HEART_STYLES, WIDGET_GROUP_1, WIDGET_GROUP_2, WIDGET_NAMES, WidgetPreview, WidgetStageCard,
   playWidgetChime, supportersFromEvents, type WidgetKey,
 } from "./widgets";
 
@@ -952,11 +952,8 @@ export function Dashboard({
   const [widgetSound, setWidgetSound] = useState(true);
   const [widgetCopied, setWidgetCopied] = useState<string | null>(null);
   const [heartsStyle, setHeartsStyle] = useState("pink");
-  const [fountainsStyle, setFountainsStyle] = useState("multi");
   const [widgetTest3, setWidgetTest3] = useState(0);
-  const [widgetTest4, setWidgetTest4] = useState(0);
   const [widgetDemo3, setWidgetDemo3] = useState(false);
-  const [widgetDemo4, setWidgetDemo4] = useState(false);
   const statsQuery = useQuery({
     queryKey: ["platform-stats", session.token],
     queryFn: () => api.platformStats({ sessionToken: session.token }),
@@ -2112,24 +2109,6 @@ export function Dashboard({
                       labels={stageLabels}
                     >
                       <WidgetPreview widget="hearts" lang={lang} supporters={supporters} demo={widgetDemo3} replayKey={widgetTest3} goal={data.goal} displayName={data.bio.displayName} accent={ACCENTS[data.overlays.accent]} variant={heartsStyle} />
-                    </WidgetStageCard>
-                    <WidgetStageCard
-                      lang={lang}
-                      tabs={FOUNTAIN_STYLES}
-                      active={fountainsStyle}
-                      onTab={(key) => { setFountainsStyle(key); setWidgetDemo4(false); }}
-                      designName={WIDGET_NAMES.fountains[lang]}
-                      link={linkFor("fountains", fountainsStyle)}
-                      copied={widgetCopied === `fountains-${fountainsStyle}`}
-                      onCopy={() => void copyWidget("fountains", fountainsStyle)}
-                      onTest={() => { setWidgetDemo4(true); setWidgetTest4((n) => n + 1); if (widgetSound) playWidgetChime(); }}
-                      soundOn={widgetSound}
-                      onToggleSound={() => setWidgetSound((v) => !v)}
-                      revealed
-                      onReveal={() => {}}
-                      labels={stageLabels}
-                    >
-                      <WidgetPreview widget="fountains" lang={lang} supporters={supporters} demo={widgetDemo4} replayKey={widgetTest4} goal={data.goal} displayName={data.bio.displayName} accent={ACCENTS[data.overlays.accent]} variant={fountainsStyle} />
                     </WidgetStageCard>
                   </>
                 );
@@ -3439,6 +3418,7 @@ export function OverlayPage({ token, badge, widget, style }: { token: string; ba
             displayName={state.displayName}
             accent={ACCENTS[state.overlays.accent]}
             variant={style ?? undefined}
+            forOverlay
           />
         ) : (
           <p className="text-[15px] text-white/70">{query.isLoading ? "…" : "رابط الأوفرلاي غير صالح"}</p>
