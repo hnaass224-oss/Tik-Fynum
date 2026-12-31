@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import kingImg from "./assets/king";
 
 /* Interaction-link widgets (all artwork drawn in code, original to Tik Fynum). */
 
@@ -137,10 +138,10 @@ function Cloud({ className = "", delay = "0s" }: { className?: string; delay?: s
 }
 
 const MEDAL_LOOKS = [
-  { ring: "#fbbf24", from: "#f59e0b", to: "#b45309", size: 92 },
-  { ring: "#e5e7eb", from: "#dc2626", to: "#7f1d1d", size: 80 },
-  { ring: "#fca5a5", from: "#b91c1c", to: "#450a0a", size: 80 },
-  { ring: "#fdba74", from: "#9a3412", to: "#431407", size: 74 },
+  { ring: "#fbbf24", from: "#f59e0b", to: "#b45309", size: 108 },
+  { ring: "#e5e7eb", from: "#dc2626", to: "#7f1d1d", size: 96 },
+  { ring: "#fca5a5", from: "#b91c1c", to: "#450a0a", size: 96 },
+  { ring: "#fdba74", from: "#9a3412", to: "#431407", size: 90 },
 ];
 
 export function SupportersPodium({
@@ -156,7 +157,7 @@ export function SupportersPodium({
 }) {
   const rows = demo ? DEMO_SUPPORTERS : supporters;
   return (
-    <div key={replayKey} className="relative mx-auto w-full max-w-[560px] px-2 py-3 text-center" dir={lang === "ar" ? "rtl" : "ltr"}>
+    <div key={replayKey} className="relative mx-auto w-full max-w-[680px] px-2 py-2 text-center" dir={lang === "ar" ? "rtl" : "ltr"}>
       <div aria-hidden="true" className="absolute inset-0 rounded-[28px]" style={{ background: "radial-gradient(55% 60% at 50% 38%, rgba(251,191,36,0.22), transparent 70%)" }} />
       <Coin size={38} className="start-[6%] top-[16%]" />
       <Coin size={28} className="end-[8%] top-[10%]" delay="0.7s" />
@@ -169,26 +170,27 @@ export function SupportersPodium({
       <Cloud className="end-[2%] top-[34%]" delay="1.4s" />
 
       <div className="widget-rise relative flex flex-col items-center">
-        <div className="widget-floaty relative z-10 -mb-3">
-          <Crown size={76} />
-        </div>
-        <div
-          className="relative z-10 flex h-[74px] w-[74px] items-center justify-center rounded-full border-[3px] border-[#fbbf24]"
-          style={{ background: "radial-gradient(circle at 35% 30%, #3a2a05, #120c02 75%)", boxShadow: "0 0 34px rgba(251,191,36,0.55), inset 0 0 18px rgba(251,191,36,0.35)" }}
-        >
-          <span aria-hidden="true" className="ms-1 text-[30px] text-[#bfff3c] drop-shadow-[0_0_10px_rgba(191,255,60,0.9)]">▶</span>
-        </div>
+        <img
+          src={kingImg}
+          alt={lang === "ar" ? "ملك Tik Fynum" : "Tik Fynum king"}
+          className="widget-floaty relative z-0 -mb-14 h-[290px] w-auto max-w-full object-cover object-top sm:h-[360px]"
+          style={{
+            maskImage: "radial-gradient(64% 74% at 50% 40%, black 50%, transparent 96%)",
+            WebkitMaskImage: "radial-gradient(64% 74% at 50% 40%, black 50%, transparent 96%)",
+            filter: "drop-shadow(0 18px 34px rgba(245,158,11,0.35))",
+          }}
+        />
         <div className="relative z-10 -mt-4 flex items-center">
-          <span aria-hidden="true" className="h-0 w-0 border-y-[15px] border-e-[26px] border-y-transparent border-e-[#b45309]" />
+          <span aria-hidden="true" className="text-[30px] leading-none text-[#f59e0b] drop-shadow-[0_4px_10px_rgba(245,158,11,0.7)]">🪽</span>
           <div
-            className="rounded-2xl border-2 border-[#fbbf24] px-8 py-2.5"
+            className="rounded-2xl border-2 border-[#fbbf24] px-10 py-3 sm:px-16"
             style={{ background: "linear-gradient(180deg,#292006,#120c02)", boxShadow: "0 12px 30px rgba(0,0,0,0.65), 0 0 26px rgba(251,191,36,0.4)" }}
           >
-            <p className="text-[22px] font-black leading-tight text-[#fde68a] sm:text-[26px]">
+            <p className="text-[24px] font-black leading-tight text-[#fde68a] sm:text-[30px]">
               {lang === "ar" ? "أعلى الداعمين" : "Top supporters"}
             </p>
           </div>
-          <span aria-hidden="true" className="h-0 w-0 border-y-[15px] border-s-[26px] border-y-transparent border-s-[#b45309]" />
+          <span aria-hidden="true" className="-scale-x-100 text-[30px] leading-none text-[#f59e0b] drop-shadow-[0_4px_10px_rgba(245,158,11,0.7)]">🪽</span>
         </div>
         {demo && (
           <span className="mt-2 rounded-full bg-[#bfff3c]/15 px-3 py-0.5 text-[11px] font-bold text-[#bfff3c]">
@@ -451,7 +453,7 @@ export function WidgetStageCard({
       style={{ background: "linear-gradient(170deg,#17181d,#0c0d10 60%)", boxShadow: "0 26px 60px -24px rgba(0,0,0,0.85), inset 0 1px 0 rgba(255,255,255,0.06)" }}
       aria-label={designName}
     >
-      <div className="flex gap-1.5 overflow-x-auto bg-black/45 px-3 py-2.5" role="radiogroup" aria-label={designName}>
+      <div className="px-3 pt-3"><div className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-full border border-white/10 bg-black/75 p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]" role="radiogroup" aria-label={designName}>
         {tabs.map((tab) => {
           const isActive = active === tab.key;
           return (
@@ -461,7 +463,7 @@ export function WidgetStageCard({
               role="radio"
               aria-checked={isActive}
               onClick={() => onTab(tab.key)}
-              className={`h-10 shrink-0 rounded-full px-4 text-[13px] font-bold transition ${
+              className={`h-9 shrink-0 rounded-full px-3.5 text-[12.5px] font-bold transition ${
                 isActive
                   ? "bg-[#facc15] text-black shadow-[0_6px_20px_rgba(250,204,21,0.45)]"
                   : "text-white/85 hover:bg-white/10 hover:text-white"
@@ -471,9 +473,9 @@ export function WidgetStageCard({
             </button>
           );
         })}
-      </div>
+      </div></div>
       <div
-        className="relative flex min-h-[340px] items-center justify-center px-3 py-6 sm:min-h-[400px]"
+        className="relative flex min-h-[420px] items-center justify-center px-3 py-5 sm:min-h-[540px]"
         style={{ background: "radial-gradient(70% 90% at 50% 0%, #1e2026 0%, #0a0b0e 72%)" }}
       >
         {revealed ? (
@@ -497,8 +499,14 @@ export function WidgetStageCard({
           type="button"
           onClick={onCopy}
           disabled={!link}
-          className="h-10 rounded-full border border-white/20 px-4 text-[13px] font-bold text-white transition hover:bg-white/10 disabled:opacity-45"
+          aria-live="polite"
+          className={`flex h-11 shrink-0 items-center gap-2 rounded-full px-6 text-[15px] font-black transition disabled:opacity-45 ${
+            copied
+              ? "bg-emerald-400 text-black shadow-[0_8px_24px_rgba(52,211,153,0.55)]"
+              : "bg-[#facc15] text-black shadow-[0_8px_24px_rgba(250,204,21,0.5)] hover:brightness-110 active:scale-[0.98]"
+          }`}
         >
+          {!copied && <span aria-hidden="true">🔗</span>}
           {copied ? labels.copied : labels.copy}
         </button>
         <button

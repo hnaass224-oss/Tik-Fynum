@@ -942,10 +942,6 @@ export function Dashboard({
   const [gallerySearch, setGallerySearch] = useState("");
   const [previewTpl, setPreviewTpl] = useState<string | null>(null);
   const [previewReplay, setPreviewReplay] = useState(0);
-  const [ovFilter, setOvFilter] = useState<"all" | "popular" | "favorites" | "new">("all");
-  const [ovCategory, setOvCategory] = useState<string>("all");
-  const [ovSearch, setOvSearch] = useState("");
-  const [ovPreview, setOvPreview] = useState<string | null>(null);
   const [widgetTab1, setWidgetTab1] = useState<WidgetKey | "all">("all");
   const [widgetTab2, setWidgetTab2] = useState<WidgetKey | "all">("all");
   const [widgetRevealed2, setWidgetRevealed2] = useState(false);
@@ -2035,11 +2031,24 @@ export function Dashboard({
                 const copyWidget = async (key: WidgetKey) => {
                   const link = linkFor(key);
                   if (!link) return;
+                  let copiedOk = false;
                   try {
                     await navigator.clipboard.writeText(link);
+                    copiedOk = true;
+                  } catch {
+                    const ta = document.createElement("textarea");
+                    ta.value = link;
+                    ta.style.position = "fixed";
+                    ta.style.opacity = "0";
+                    document.body.appendChild(ta);
+                    ta.select();
+                    try { copiedOk = document.execCommand("copy"); } catch { copiedOk = false; }
+                    ta.remove();
+                  }
+                  if (copiedOk) {
                     setWidgetCopied(key);
-                    setTimeout(() => setWidgetCopied(null), 2000);
-                  } catch { /* clipboard unavailable */ }
+                    setTimeout(() => setWidgetCopied(null), 2500);
+                  }
                 };
                 const stageLabels = { test: t.widgetTest, sound: t.widgetSound, copy: t.copyLink, copied: t.copied, peek: t.widgetPeek, loading: t.overlayLoading };
                 return (
@@ -2083,288 +2092,6 @@ export function Dashboard({
                   </>
                 );
               })()}
-              <section className={cardClass}>
-                {([["chat", t.ovChat], ["goals", t.ovGoals], ["followers", t.ovFollowers]] as const).map(([key, label]) => (
-                  <div key={key} className="flex items-center justify-between gap-3 border-b border-white/5 py-3.5 last:border-0">
-                    <span className="text-[15px] font-medium">{label}</span>
-                    <Toggle label={label} on={data.overlays[key]} onChange={(v) => patch({ overlays: { ...data.overlays, [key]: v } })} />
-                  </div>
-                ))}
-                <p className="mb-2 mt-4 text-sm font-medium text-[#e8e8ea]">{t.accent}</p>
-                <div className="flex gap-3" role="radiogroup" aria-label={t.accent}>
-                  {(Object.keys(ACCENTS) as (keyof typeof ACCENTS)[]).map((accent) => (
-                    <button key={accent} type="button" role="radio" aria-checked={data.overlays.accent === accent} aria-label={accent}
-                      onClick={() => patch({ overlays: { ...data.overlays, accent } })}
-                      className={`h-11 w-11 rounded-full transition ${data.overlays.accent === accent ? "ring-2 ring-white ring-offset-2 ring-offset-[#101013]" : ""}`}
-                      style={{ backgroundColor: ACCENTS[accent] }} />
-                  ))}
-                </div>
-              </section>
-              {(() => {
-                const query = ovSearch.trim().toLowerCase();
-                const visible = OVERLAY_DESIGNS.filter((d) => {
-                  if (ovFilter === "popular" && !d.popular) return false;
-                  if (ovFilter === "new" && !d.isNew) return false;
-                  if (ovFilter === "favorites" && !data.overlays.favorites.includes(d.id)) return false;
-                  if (ovCategory !== "all" && d.category !== ovCategory) return false;
-                  if (query) {
-                    const cat = OVERLAY_CATEGORIES.find((x) => x.key === d.category);
-                    const th = OVERLAY_THEMES.find((x) => x.key === d.theme);
-                    const hay = `${cat?.ar} ${cat?.en} ${th?.ar} ${th?.en} ${th?.nameAr} ${th?.nameEn}`.toLowerCase();
-                    if (!hay.includes(query)) return false;
-                  }
-                  return true;
-                });
-                const chip = (active: boolean) =>
-                  `h-10 shrink-0 rounded-full px-4 text-[13px] font-semibold transition ${
-                    active ? "bg-[#bfff3c] text-black" : "border border-white/15 bg-white/[0.04] text-white hover:bg-white/[0.08]"
-                  }`;
-                const previewDesign = ovPreview ? overlayDesignById(ovPreview) : overlayDesignById(data.overlays.design);
-                return (
-                  <>
-                    <section className={cardClass} aria-label={t.overlayGalleryTitle}>
-                      <div className="flex flex-wrap items-end justify-between gap-2">
-                        <div>
-                          <h2 className="text-[20px] font-bold">{t.overlayGalleryTitle}</h2>
-                          <p className="mt-1 text-[14px] text-[#b8b8bc]">{t.overlayGallerySub}</p>
-                        </div>
-                        <span className="rounded-full bg-[#bfff3c]/12 px-3 py-1 text-[13px] font-bold text-[#bfff3c]">
-                          {OVERLAY_DESIGNS.length} {t.designsCount}
-                        </span>
-                      </div>
-                      <input
-                        aria-label={t.searchDesigns}
-                        placeholder={t.searchDesigns}
-                        value={ovSearch}
-                        onChange={(e) => setOvSearch(e.target.value)}
-                        className={`${inputClass} mt-4`}
-                      />
-                      <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label={t.filterAll}>
-                        {(
-                          [
-                            ["all", t.filterAll],
-                            ["popular", t.filterPopular],
-                            ["favorites", t.tabFavorites],
-                            ["new", t.filterNew],
-                          ] as const
-                        ).map(([filter, label]) => (
-                          <button key={filter} type="button" role="radio" aria-checked={ovFilter === filter} onClick={() => setOvFilter(filter)} className={chip(ovFilter === filter)}>
-                            {label}
-                          </button>
-                        ))}
-                      </div>
-                      <div className="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label={t.overlayGalleryTitle}>
-                        <button type="button" role="radio" aria-checked={ovCategory === "all"} onClick={() => setOvCategory("all")} className={chip(ovCategory === "all")}>
-                          {t.filterAll}
-                        </button>
-                        {OVERLAY_CATEGORIES.map((cat) => (
-                          <button key={cat.key} type="button" role="radio" aria-checked={ovCategory === cat.key} onClick={() => setOvCategory(cat.key)} className={chip(ovCategory === cat.key)}>
-                            {lang === "ar" ? cat.ar : cat.en}
-                          </button>
-                        ))}
-                      </div>
-                      {previewDesign && (
-                        <div className="mt-5 rounded-2xl bg-[#0a0618] p-4" aria-label={t.preview}>
-                          <div
-                            className={`flex ${data.overlays.position === "top" ? "items-start" : data.overlays.position === "bottom" ? "items-end" : "items-center"} min-h-[150px]`}
-                          >
-                            <div className={`w-full max-w-[420px] ${data.overlays.position === "end" ? "ms-auto" : data.overlays.position === "start" ? "me-auto" : "mx-auto"}`}>
-                              <OverlayDesignPreview design={previewDesign} lang={lang} colorOverride={data.overlays.color} scale={data.overlays.size / 100} />
-                            </div>
-                          </div>
-                        </div>
-                      )}
-                      {visible.length === 0 ? (
-                        <p className="mt-6 text-center text-[14px] text-[#9a9aa0]">{t.noDesigns}</p>
-                      ) : (
-                        <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                          {visible.map((d) => {
-                            const cat = OVERLAY_CATEGORIES.find((x) => x.key === d.category)!;
-                            const th = OVERLAY_THEMES.find((x) => x.key === d.theme)!;
-                            const isFav = data.overlays.favorites.includes(d.id);
-                            const isUsed = data.overlays.design === d.id;
-                            const name = lang === "ar" ? `${th.nameAr} — ${cat.ar}` : `${th.nameEn} — ${cat.en}`;
-                            return (
-                              <article key={d.id} className={`rounded-2xl border bg-white/[0.03] p-3.5 ${isUsed ? "border-[#bfff3c]/70" : "border-white/10"}`} aria-label={name}>
-                                <OverlayDesignPreview design={d} lang={lang} />
-                                <div className="mt-3 flex items-start justify-between gap-2">
-                                  <h3 className="text-[14px] font-bold leading-snug">{name}</h3>
-                                  <button
-                                    type="button"
-                                    aria-label={`${t.favorite} ${name}`}
-                                    aria-pressed={isFav}
-                                    onClick={() =>
-                                      patch({
-                                        overlays: {
-                                          ...data.overlays,
-                                          favorites: isFav
-                                            ? data.overlays.favorites.filter((f) => f !== d.id)
-                                            : [...data.overlays.favorites, d.id],
-                                        },
-                                      })
-                                    }
-                                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[16px] transition ${
-                                      isFav ? "bg-rose-500/20 text-rose-400" : "bg-white/5 text-[#9a9aa0] hover:text-rose-400"
-                                    }`}
-                                  >
-                                    {isFav ? "♥" : "♡"}
-                                  </button>
-                                </div>
-                                <div className="mt-1.5 flex flex-wrap gap-1.5 text-[11px] font-semibold">
-                                  <span className="rounded-full bg-white/8 px-2.5 py-0.5 text-[#d6d6d9]">{lang === "ar" ? cat.ar : cat.en}</span>
-                                  <span className="rounded-full px-2.5 py-0.5" style={{ backgroundColor: `${th.color}22`, color: th.color }}>
-                                    {lang === "ar" ? th.ar : th.en}
-                                  </span>
-                                  {d.isNew && <span className="rounded-full bg-violet-500/25 px-2.5 py-0.5 text-violet-300">{t.filterNew}</span>}
-                                  {d.popular && <span className="rounded-full bg-amber-500/20 px-2.5 py-0.5 text-amber-300">★ {t.filterPopular}</span>}
-                                </div>
-                                <div className="mt-3 flex gap-2">
-                                  <button
-                                    type="button"
-                                    aria-label={`${t.previewTemplate} ${name}`}
-                                    onClick={() => setOvPreview(d.id)}
-                                    className="h-10 flex-1 rounded-xl border border-white/15 text-[13px] font-semibold transition hover:bg-white/8"
-                                  >
-                                    ▶ {t.previewTemplate}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    aria-label={`${t.useTemplate} ${name}`}
-                                    disabled={isUsed}
-                                    onClick={() => {
-                                      setOvPreview(d.id);
-                                      patch({ overlays: { ...data.overlays, design: d.id, color: th.color } });
-                                    }}
-                                    className={`h-10 flex-1 rounded-xl text-[13px] font-bold transition ${
-                                      isUsed ? "bg-[#bfff3c]/15 text-[#bfff3c]" : "bg-[#bfff3c] text-black hover:brightness-110"
-                                    }`}
-                                  >
-                                    {isUsed ? t.inUse : t.useTemplate}
-                                  </button>
-                                </div>
-                              </article>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </section>
-                    <section className={cardClass} aria-label={t.customizeOverlay}>
-                      <h2 className="text-[17px] font-semibold">{t.customizeOverlay}</h2>
-                      <div className="mt-4 grid gap-5 sm:grid-cols-3">
-                        <div>
-                          <label htmlFor="ov-color" className={labelClass}>{t.overlayColor}</label>
-                          <div className="flex items-center gap-2.5">
-                            <input
-                              id="ov-color"
-                              aria-label={t.overlayColor}
-                              type="color"
-                              value={data.overlays.color}
-                              onChange={(e) => patch({ overlays: { ...data.overlays, color: e.target.value } })}
-                              className="h-11 w-14 shrink-0 cursor-pointer rounded-xl border border-white/15 bg-transparent p-1"
-                            />
-                            <span dir="ltr" className="font-mono text-[13px] text-[#d6d6d9]">{data.overlays.color}</span>
-                          </div>
-                        </div>
-                        <div>
-                          <label htmlFor="ov-size" className={labelClass}>{t.overlaySize}: {data.overlays.size}%</label>
-                          <input
-                            id="ov-size"
-                            aria-label={t.overlaySize}
-                            type="range"
-                            min={60}
-                            max={140}
-                            step={5}
-                            value={data.overlays.size}
-                            onChange={(e) => patch({ overlays: { ...data.overlays, size: Number(e.target.value) } })}
-                            className="w-full accent-[#bfff3c]"
-                          />
-                        </div>
-                        <div>
-                          <p className="mb-2 text-sm font-medium text-[#e8e8ea]">{t.overlayPosition}</p>
-                          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t.overlayPosition}>
-                            {(
-                              [
-                                ["top", t.posTop],
-                                ["bottom", t.posBottom],
-                                ["start", t.posStart],
-                                ["end", t.posEnd],
-                              ] as const
-                            ).map(([pos, label]) => (
-                              <button
-                                key={pos}
-                                type="button"
-                                role="radio"
-                                aria-checked={data.overlays.position === pos}
-                                onClick={() => patch({ overlays: { ...data.overlays, position: pos } })}
-                                className={`h-10 rounded-full px-4 text-[13px] font-semibold transition ${
-                                  data.overlays.position === pos
-                                    ? "bg-[#bfff3c] text-black"
-                                    : "border border-white/15 bg-white/[0.04] text-white hover:bg-white/[0.08]"
-                                }`}
-                              >
-                                {label}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      </div>
-                    </section>
-                  </>
-                );
-              })()}
-              <section className={cardClass} aria-label={t.preview}>
-                <h2 className="text-[16px] font-semibold">{t.preview}</h2>
-                <div className="relative mt-4 min-h-[190px] overflow-hidden rounded-2xl bg-[#0a0618] p-4">
-                  {data.overlays.goals && (
-                    <div className="absolute inset-x-4 top-4">
-                      <div className="flex justify-between text-[13px] font-medium">
-                        <span>{data.goal.title || t.goalsTitle}</span>
-                        <span dir="ltr">{data.goal.current}/{data.goal.target}</span>
-                      </div>
-                      <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-white/15">
-                        <div className="h-full rounded-full transition-all" style={{ width: `${goalPct}%`, backgroundColor: ACCENTS[data.overlays.accent] }} />
-                      </div>
-                    </div>
-                  )}
-                  {data.overlays.chat && (
-                    <div className="absolute bottom-4 start-4 space-y-1.5 text-[13px]">
-                      <p className="rounded-lg bg-black/55 px-2.5 py-1.5"><span style={{ color: ACCENTS[data.overlays.accent] }} className="font-semibold">viewer</span> 🔥🔥</p>
-                      <p className="rounded-lg bg-black/55 px-2.5 py-1.5"><span style={{ color: ACCENTS[data.overlays.accent] }} className="font-semibold">fan</span> 🌹</p>
-                    </div>
-                  )}
-                  {data.overlays.followers && (
-                    <p className="absolute bottom-4 end-4 rounded-lg bg-black/55 px-2.5 py-1.5 text-[13px]">
-                      {t.ovFollowers}: <span className="font-semibold" style={{ color: ACCENTS[data.overlays.accent] }}>new_fan</span>
-                    </p>
-                  )}
-                </div>
-                <div className="mt-4 border-t border-white/5 pt-4">
-                  <h3 className="text-[15px] font-semibold">{t.overlayLinkTitle}</h3>
-                  <p className="mt-1 text-sm leading-relaxed text-[#9a9aa0]">{t.overlayNote}</p>
-                  <p className="mt-1.5 text-sm leading-relaxed text-[#9a9aa0]">{t.overlayLimits}</p>
-                  {!overlayToken ? (
-                    <p className="mt-2 text-sm text-[#9a9aa0]">{t.overlayLoading}</p>
-                  ) : inFrame ? (
-                    <p className="mt-2 break-all text-sm text-[#d6d6d9]">
-                      {t.overlayInApp}{" "}
-                      <span dir="ltr" className="font-mono text-[#bfff3c]">#overlay={overlayToken}</span>
-                    </p>
-                  ) : (
-                    <div className="mt-2.5 flex flex-col gap-2 sm:flex-row">
-                      <input readOnly dir="ltr" aria-label={t.overlayLinkTitle} value={overlayLink ?? ""}
-                        className="h-11 min-w-0 flex-1 rounded-xl border border-white/10 bg-white/5 px-3 font-mono text-[13px] text-[#d6d6d9]" />
-                      <button type="button"
-                        onClick={async () => {
-                          if (!overlayLink) return;
-                          try { await navigator.clipboard.writeText(overlayLink); setLinkCopied(true); setTimeout(() => setLinkCopied(false), 2000); } catch { /* clipboard unavailable */ }
-                        }}
-                        className="h-11 shrink-0 rounded-xl bg-[#bfff3c] px-5 text-[15px] font-bold text-black transition hover:brightness-110">
-                        {linkCopied ? t.copied : t.copyLink}
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </section>
             </main>
           ) : section === "goals" ? (
             <main className="card-in space-y-4 pt-1">
