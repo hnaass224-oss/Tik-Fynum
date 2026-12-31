@@ -246,33 +246,34 @@ function GoogleG() {
 }
 
 /* ---------- Google Identity Services ---------- */
-type GoogleIdApi = {
-  initialize: (config: {
+type GoogleTokenResponse = { access_token?: string; error?: string };
+type GoogleOAuth2Api = {
+  initTokenClient: (config: {
     client_id: string;
-    callback: (response: { credential?: string }) => void;
+    scope: string;
+    prompt?: string;
+    callback: (response: GoogleTokenResponse) => void;
     error_callback?: (error: { type?: string }) => void;
-    ux_mode?: string;
-    auto_select?: boolean;
-    cancel_on_tap_outside?: boolean;
-  }) => void;
-  renderButton: (parent: HTMLElement, options: Record<string, unknown>) => void;
+  }) => { requestAccessToken: (options?: { prompt?: string }) => void };
 };
 
 declare global {
   interface Window {
-    google?: { accounts: { id: GoogleIdApi } };
+    google?: { accounts: { oauth2: GoogleOAuth2Api } };
   }
 }
 
-let gisPromise: Promise<GoogleIdApi> | null = null;
-function loadGoogleIdentity(): Promise<GoogleIdApi> {
-  if (window.google?.accounts?.id) return Promise.resolve(window.google.accounts.id);
+let gisPromise: Promise<GoogleOAuth2Api> | null = null;
+function loadGoogleIdentity(): Promise<GoogleOAuth2Api> {
+  if (window.google?.accounts?.oauth2) return Promise.resolve(window.google.accounts.oauth2);
   gisPromise ??= new Promise((resolve, reject) => {
     const script = document.createElement("script");
     script.src = "https://accounts.google.com/gsi/client";
     script.async = true;
     script.onload = () =>
-      window.google?.accounts?.id ? resolve(window.google.accounts.id) : reject(new Error("gis_load"));
+      window.google?.accounts?.oauth2
+        ? resolve(window.google.accounts.oauth2)
+        : reject(new Error("gis_load"));
     script.onerror = () => {
       // Let the next tap retry instead of caching a dead promise forever.
       gisPromise = null;
@@ -306,13 +307,10 @@ function MainApp() {
   const [supportOpen, setSupportOpen] = useState(false);
   const [googleSetupOpen, setGoogleSetupOpen] = useState(false);
   const [clientIdDraft, setClientIdDraft] = useState("");
-  const [googleButtonReady, setGoogleButtonReady] = useState(false);
   const [googleLoadFailed, setGoogleLoadFailed] = useState(false);
-  const [googleRetry, setGoogleRetry] = useState(0);
   const [googleError, setGoogleError] = useState("");
   const [originCopied, setOriginCopied] = useState(false);
   const siteOrigin = window.location.origin;
-  const gisButtonRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
 
   const googleConfig = useQuery({
@@ -371,7 +369,7 @@ function MainApp() {
   });
 
   const googleSignIn = useMutation({
-    mutationFn: (credential: string) => api.googleSignIn({ credential }),
+    mutationFn: (accessToken: string) => api.googleAccessTokenSignIn({ accessToken }),
     onSuccess: (res) => {
       if (!res.ok || !res.account || !res.sessionToken) {
         const s = stringsRef.current;
@@ -392,8 +390,6 @@ function MainApp() {
     },
     onError: () => setGoogleError(stringsRef.current.googleVerifyFailed),
   });
-  const googleSignInRef = useRef<(credential: string) => void>(() => {});
-  googleSignInRef.current = (credential) => googleSignIn.mutate(credential);
 
   const saveGoogleClientId = useMutation({
     mutationFn: () => api.setGoogleClientId({ clientId: clientIdDraft.trim() }),
@@ -411,59 +407,22 @@ function MainApp() {
     onError: () => setGoogleError(t.googleInvalidId),
   });
 
-  // Render Google's official button directly in the card. The previous
-  // flow (custom button -> async script load -> One Tap prompt()) failed
-  // inside the app's embedded frame: One Tap is suppressed there
-  // (FedCM/third-party-cookie rules), so the tap produced only the
-  // generic error and no account picker. The official button opens
-  // Google's popup straight from the user's tap, which is the flow
-  // Google supports in embedded contexts.
+  // Custom Google button (world-class apps style): our own full-width
+  // button opens Google's account picker through the GIS OAuth2 token
+  // client with prompt=select_account, so the person always chooses the
+  // email. The server verifies the access token was issued for this
+  // app's client ID and reads the verified profile before signing in.
+  const [googleOpening, setGoogleOpening] = useState(false);
+
+  // Preload Google's script so the tap opens the picker instantly; if it
+  // cannot load here (the app's embedded frame blocks it), show the hint
+  // to use the live site instead.
   useEffect(() => {
     if (!googleClientId || session) return;
     let cancelled = false;
-    setGoogleButtonReady(false);
-    setGoogleLoadFailed(false);
-    // Refresh the server's copy of Google's public signing keys from this
-    // browser (owner-only on the server; ignored for everyone else), so
-    // token verification has keys even if the server cannot fetch them.
-    fetch("https://www.googleapis.com/oauth2/v3/certs")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((jwks) => {
-        if (jwks) return api.reportGoogleJwks({ jwks: JSON.stringify(jwks) });
-        return null;
-      })
-      .catch(() => {});
     loadGoogleIdentity()
-      .then((gis) => {
-        if (cancelled) return;
-        gis.initialize({
-          client_id: googleClientId,
-          ux_mode: "popup",
-          auto_select: false,
-          cancel_on_tap_outside: true,
-          callback: (response) => {
-            if (response.credential) {
-              setGoogleError("");
-              googleSignInRef.current(response.credential);
-            } else {
-              setGoogleError(stringsRef.current.googlePopupClosed);
-            }
-          },
-          error_callback: () => setGoogleError(stringsRef.current.googlePopupClosed),
-        });
-        const host = gisButtonRef.current;
-        if (!host) return;
-        host.innerHTML = "";
-        gis.renderButton(host, {
-          theme: "filled_black",
-          size: "large",
-          shape: "pill",
-          text: "continue_with",
-          logo_alignment: "left",
-          width: Math.min(Math.max(host.offsetWidth || 320, 240), 400),
-          locale: lang,
-        });
-        setGoogleButtonReady(true);
+      .then(() => {
+        if (!cancelled) setGoogleLoadFailed(false);
       })
       .catch(() => {
         if (cancelled) return;
@@ -473,9 +432,9 @@ function MainApp() {
     return () => {
       cancelled = true;
     };
-  }, [googleClientId, lang, session, googleRetry]);
+  }, [googleClientId, session]);
 
-  function onGoogleFallbackClick() {
+  async function onGoogleClick() {
     setError("");
     setNotice("");
     if (!googleClientId) {
@@ -483,10 +442,33 @@ function MainApp() {
       setGoogleSetupOpen(true);
       return;
     }
-    // GIS script failed to load: bump the retry counter so the effect
-    // above runs again and re-renders Google's button.
     setGoogleError("");
-    setGoogleRetry((n) => n + 1);
+    setGoogleOpening(true);
+    try {
+      const oauth2 = await loadGoogleIdentity();
+      const client = oauth2.initTokenClient({
+        client_id: googleClientId,
+        scope: "openid email profile",
+        prompt: "select_account",
+        callback: (response) => {
+          setGoogleOpening(false);
+          if (response.access_token) {
+            googleSignIn.mutate(response.access_token);
+          } else {
+            setGoogleError(stringsRef.current.googlePopupClosed);
+          }
+        },
+        error_callback: () => {
+          setGoogleOpening(false);
+          setGoogleError(stringsRef.current.googlePopupClosed);
+        },
+      });
+      client.requestAccessToken({ prompt: "select_account" });
+    } catch {
+      setGoogleOpening(false);
+      setGoogleLoadFailed(true);
+      setGoogleError(stringsRef.current.googleLoadFailed);
+    }
   }
 
   function switchMode(next: Mode) {
@@ -718,43 +700,19 @@ function MainApp() {
                 <span className="h-px flex-1 bg-[#2c2c30]" />
               </div>
 
-              {/* Google's official button renders into this host. Until it
-                  is ready (or if its script cannot load, or no Client ID
-                  is saved yet) the fallback button below holds the spot. */}
-              <div
-                className={
-                  googleButtonReady && !googleSignIn.isPending
-                    ? "group flex h-[52px] w-full items-center justify-center overflow-hidden rounded-xl border border-white/15 bg-white/[0.04] shadow-[0_10px_30px_rgba(0,0,0,0.45),0_0_0_1px_rgba(191,255,60,0.06),0_0_24px_rgba(191,255,60,0.07)] transition duration-300 hover:border-[#bfff3c]/40 hover:bg-white/[0.07] hover:shadow-[0_12px_34px_rgba(0,0,0,0.5),0_0_28px_rgba(191,255,60,0.14)] active:scale-[0.99]"
-                    : "hidden"
-                }
+              {/* Custom Google button in the style of world-class apps:
+                  full width like Continue, clean white, official G logo.
+                  Tapping opens Google's account picker. */}
+              <button
+                type="button"
+                onClick={() => void onGoogleClick()}
+                disabled={googleConfig.isPending || googleOpening || googleSignIn.isPending}
+                aria-label={t.google}
+                className="flex h-[54px] w-full items-center justify-center gap-3 rounded-xl bg-white text-[16px] font-semibold text-[#1f1f1f] shadow-[0_10px_30px_rgba(0,0,0,0.45)] transition duration-300 hover:bg-[#f2f2f2] hover:shadow-[0_14px_36px_rgba(0,0,0,0.55),0_0_24px_rgba(255,255,255,0.12)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#bfff3c] focus-visible:ring-offset-2 focus-visible:ring-offset-black active:scale-[0.99] disabled:opacity-70"
               >
-                <div
-                  ref={gisButtonRef}
-                  aria-label={t.google}
-                  className="flex w-full justify-center transition duration-300 group-hover:brightness-110 [&_iframe]:max-w-full"
-                />
-              </div>
-              {googleSignIn.isPending ? (
-                <div
-                  role="status"
-                  className="flex h-[52px] w-full items-center justify-center gap-3 rounded-xl border border-white/15 bg-white/[0.04] text-[15px] font-medium text-white shadow-[0_10px_30px_rgba(0,0,0,0.45),0_0_24px_rgba(191,255,60,0.07)]"
-                >
-                  {t.googleLoading}
-                  <GoogleG />
-                </div>
-              ) : (
-                !googleButtonReady && (
-                  <button
-                    type="button"
-                    onClick={onGoogleFallbackClick}
-                    disabled={googleConfig.isPending || (Boolean(googleClientId) && !googleLoadFailed)}
-                    className="flex h-[52px] w-full items-center justify-center gap-3 rounded-xl border border-white/15 bg-white/[0.04] text-[15px] font-semibold text-white shadow-[0_10px_30px_rgba(0,0,0,0.45),0_0_0_1px_rgba(191,255,60,0.06),0_0_24px_rgba(191,255,60,0.07)] transition duration-300 hover:border-[#bfff3c]/40 hover:bg-white/[0.07] hover:shadow-[0_12px_34px_rgba(0,0,0,0.5),0_0_28px_rgba(191,255,60,0.14)] active:scale-[0.99] disabled:opacity-60"
-                  >
-                    {googleClientId && !googleLoadFailed ? t.googleLoading : t.google}
-                    <GoogleG />
-                  </button>
-                )
-              )}
+                <GoogleG />
+                {googleOpening || googleSignIn.isPending ? t.googleLoading : t.google}
+              </button>
               {!googleClientId && (
                 <div className="mt-2 text-center">
                   <button

@@ -608,6 +608,66 @@ export const Actions = {
     },
   }),
 
+  googleAccessTokenSignIn: defineAction({
+    description:
+      "Signs in after the custom Google button's account picker: verifies the OAuth access token was issued for this app's client ID (Google tokeninfo), reads the verified profile (userinfo), and creates or links the local account.",
+    request: z.object({ accessToken: z.string().min(10).max(4096) }),
+    response: accountResponse,
+    async handler(ctx, args): Promise<z.infer<typeof accountResponse>> {
+      const db = ctx.db<typeof schema>();
+      const rows = await db.select().from(schema.settings);
+      const byKey = new Map(rows.map((r) => [r.key, r.value]));
+      const clientId = byKey.get(GOOGLE_CLIENT_ID_KEY);
+      if (!clientId) return { ok: false, error: "not_configured", sessionToken: null, account: null };
+      try {
+        const infoRes = await fetch("https://oauth2.googleapis.com/tokeninfo", {
+            method: "POST",
+            headers: { "content-type": "application/x-www-form-urlencoded" },
+            body: new URLSearchParams({ access_token: args.accessToken }),
+            signal: AbortSignal.timeout(8000),
+          });
+        if (!infoRes.ok) return { ok: false, error: "invalid_token", sessionToken: null, account: null };
+        const info = (await infoRes.json()) as {
+          aud?: string;
+          audience?: string;
+          email?: string;
+          email_verified?: boolean | string;
+          expires_in?: number | string;
+        };
+        if ((info.aud ?? info.audience) !== clientId)
+          return { ok: false, error: "aud_mismatch", sessionToken: null, account: null };
+        if (info.email_verified !== true && info.email_verified !== "true")
+          return { ok: false, error: "email_unverified", sessionToken: null, account: null };
+        const userRes = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+          headers: { authorization: `Bearer ${args.accessToken}` },
+          signal: AbortSignal.timeout(8000),
+        });
+        if (!userRes.ok) return { ok: false, error: "verify_unavailable", sessionToken: null, account: null };
+        const user = (await userRes.json()) as {
+          sub?: string;
+          email?: string;
+          email_verified?: boolean | string;
+          name?: string;
+        };
+        if (!user.sub || !user.email)
+          return { ok: false, error: "missing_claims", sessionToken: null, account: null };
+        if (user.email_verified !== true && user.email_verified !== "true")
+          return { ok: false, error: "email_unverified", sessionToken: null, account: null };
+        return signInWithGoogleClaims(ctx, {
+          iss: "https://accounts.google.com",
+          aud: clientId,
+          sub: user.sub,
+          email: user.email,
+          email_verified: true,
+          name: user.name,
+          exp: Math.floor(Date.now() / 1000) + 3600,
+        });
+      } catch {
+        return { ok: false, error: "verify_unavailable", sessionToken: null, account: null };
+      }
+    },
+  }),
+
   getDashboardSettings: defineAction({
     description: "Returns the signed-in account's saved dashboard tool settings, or null if none saved yet.",
     request: z.object({ sessionToken: z.string().min(32).max(128) }),

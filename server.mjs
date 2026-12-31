@@ -228,6 +228,39 @@ const actions = {
     // so no cached signing keys are needed on the public deployment.
     return { ok: true };
   },
+  async googleAccessTokenSignIn({ accessToken }) {
+    const clientId = await getSetting("google_client_id");
+    if (!clientId) return fail("not_configured");
+    try {
+      const infoRes = await fetch("https://oauth2.googleapis.com/tokeninfo", {
+          method: "POST",
+          headers: { "content-type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({ access_token: accessToken }),
+          signal: AbortSignal.timeout(8000),
+        });
+      if (!infoRes.ok) return fail("invalid_token");
+      const info = await infoRes.json();
+      if ((info.aud ?? info.audience) !== clientId) return fail("aud_mismatch");
+      if (info.email_verified !== true && info.email_verified !== "true")
+        return fail("email_unverified");
+      const userRes = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+        headers: { authorization: `Bearer ${accessToken}` },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!userRes.ok) return fail("verify_unavailable");
+      const user = await userRes.json();
+      if (!user.sub || !user.email) return fail("missing_claims");
+      if (user.email_verified !== true && user.email_verified !== "true")
+        return fail("email_unverified");
+      return signInWithGoogleClaims({
+        sub: user.sub,
+        email: user.email,
+        name: user.name,
+      });
+    } catch {
+      return fail("verify_unavailable");
+    }
+  },
   async getDashboardSettings({ sessionToken }) {
     const email = await resolveSession(sessionToken);
     if (!email) return { data: null, error: "unauthorized" };
