@@ -492,6 +492,7 @@ export const Actions = {
       jwksReachable: z.boolean(),
       jwksStatus: z.number().nullable(),
       jwksCached: z.boolean(),
+      dataLayer: z.string(),
     }),
     async handler(ctx) {
       const db = ctx.db<typeof schema>();
@@ -514,6 +515,7 @@ export const Actions = {
         jwksReachable,
         jwksStatus,
         jwksCached: Boolean(byKey.get(GOOGLE_JWKS_KEY)),
+        dataLayer: "artifact",
       };
     },
   }),

@@ -208,6 +208,7 @@ const actions = {
       jwksReachable,
       jwksStatus,
       jwksCached: Boolean(await getSetting("google_jwks")),
+      dataLayer: pgPool ? "postgres" : "sqlite",
     };
   },
   // Owner-only setup actions are disabled on the public deployment;
