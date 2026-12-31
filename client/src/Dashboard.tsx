@@ -1339,7 +1339,7 @@ export function Dashboard({
                           const ev = TEMPLATE_EVENTS.find((x) => x.key === tpl.event)!;
                           const isFav = data.alerts.favorites.includes(tpl.id);
                           const isUsed = data.alerts.template === tpl.id;
-                          const name = lang === "ar" ? `${st.nameAr} — ${ev.ar}` : `${st.nameEn} — ${ev.en}`;
+                          const name = (lang === "ar" ? `${st.nameAr} — ${ev.ar}` : `${st.nameEn} — ${ev.en}`) + (tpl.special ? (lang === "ar" ? " · إصدار خاص" : " · Special edition") : "");
                           return (
                             <article
                               key={tpl.id}
@@ -2169,7 +2169,9 @@ export function Dashboard({
 export type TemplateEvent = "gift" | "follow" | "like" | "comment" | "share" | "join" | "subscribe" | "welcome";
 export type TemplateStyle =
   | "gaming" | "cinematic" | "horror" | "classic" | "pink" | "fire"
-  | "ice" | "gold" | "cyberpunk" | "anime" | "luxury" | "royal";
+  | "ice" | "gold" | "cyberpunk" | "anime" | "luxury" | "royal"
+  | "space" | "ocean" | "forest" | "desert" | "crystal" | "neonNight"
+  | "pastel" | "retro" | "arabesque";
 
 export const TEMPLATE_EVENTS: { key: TemplateEvent; ar: string; en: string; icon: string; sampleAr: string; sampleEn: string }[] = [
   { key: "gift", ar: "هدية", en: "Gift", icon: "🎁", sampleAr: "وردة ×10", sampleEn: "Rose ×10" },
@@ -2198,6 +2200,15 @@ export const TEMPLATE_STYLES: {
   { key: "anime", ar: "أنمي", en: "Anime", nameAr: "نجمة الأنمي", nameEn: "Anime Star", from: "#160b2e", to: "#312e81", accent: "#a78bfa", text: "#ede9fe", anim: "tpl-pop", shape: "orb" },
   { key: "luxury", ar: "فاخر", en: "Luxury", nameAr: "الحرير الأسود", nameEn: "Black Silk", from: "#000000", to: "#1a1a1a", accent: "#d4af37", text: "#f5f0e1", anim: "tpl-slide", shape: "banner" },
   { key: "royal", ar: "ملكي", en: "Royal", nameAr: "تاج الملك", nameEn: "Royal Crown", from: "#12071f", to: "#2e1065", accent: "#c084fc", text: "#f3e8ff", anim: "tpl-glow", shape: "pill" },
+  { key: "space", ar: "فضائي", en: "Space", nameAr: "مدار النجوم", nameEn: "Star Orbit", from: "#020617", to: "#1e1b4b", accent: "#818cf8", text: "#e0e7ff", anim: "tpl-float", shape: "orb" },
+  { key: "ocean", ar: "بحري", en: "Ocean", nameAr: "موجة الأعماق", nameEn: "Deep Wave", from: "#022c3a", to: "#075985", accent: "#38bdf8", text: "#e0f2fe", anim: "tpl-slide", shape: "pill" },
+  { key: "forest", ar: "غابة", en: "Forest", nameAr: "ظل الغابة", nameEn: "Forest Shade", from: "#052e16", to: "#14532d", accent: "#4ade80", text: "#dcfce7", anim: "tpl-float", shape: "card" },
+  { key: "desert", ar: "صحراوي", en: "Desert", nameAr: "رمال الغروب", nameEn: "Sunset Sands", from: "#2a1503", to: "#7c2d12", accent: "#f59e0b", text: "#fef3c7", anim: "tpl-slide", shape: "banner" },
+  { key: "crystal", ar: "كريستال", en: "Crystal", nameAr: "لمعان الكريستال", nameEn: "Crystal Gleam", from: "#0f172a", to: "#164e63", accent: "#a5f3fc", text: "#ecfeff", anim: "tpl-glow", shape: "orb" },
+  { key: "neonNight", ar: "نيون ليلي", en: "Neon Night", nameAr: "أضواء الليل", nameEn: "Night Lights", from: "#090014", to: "#1e0033", accent: "#22d3ee", text: "#cffafe", anim: "tpl-pop", shape: "pill" },
+  { key: "pastel", ar: "باستيل", en: "Pastel", nameAr: "حلوى الباستيل", nameEn: "Pastel Candy", from: "#2e1065", to: "#701a3d", accent: "#f9a8d4", text: "#fdf2f8", anim: "tpl-float", shape: "pill" },
+  { key: "retro", ar: "ريترو", en: "Retro", nameAr: "شريط الثمانينات", nameEn: "Eighties Tape", from: "#1a0b2e", to: "#4a1042", accent: "#fb7185", text: "#ffe4e6", anim: "tpl-shake", shape: "card" },
+  { key: "arabesque", ar: "عربي مزخرف", en: "Arabesque", nameAr: "زخرفة الشرق", nameEn: "Eastern Ornament", from: "#0c1a12", to: "#134e2e", accent: "#d4af37", text: "#fef9e7", anim: "tpl-glow", shape: "banner" },
 ];
 
 export type AlertTemplate = {
@@ -2206,17 +2217,25 @@ export type AlertTemplate = {
   style: TemplateStyle;
   popular: boolean;
   isNew: boolean;
+  special?: boolean;
 };
 
-export const ALERT_TEMPLATES: AlertTemplate[] = TEMPLATE_STYLES.flatMap((style, si) =>
-  TEMPLATE_EVENTS.map((event, ei) => ({
-    id: `${style.key}-${event.key}`,
-    event: event.key,
-    style: style.key,
-    popular: (si * 3 + ei) % 5 === 0,
-    isNew: (si + ei * 2) % 7 === 0,
-  })),
-);
+export const ALERT_TEMPLATES: AlertTemplate[] = [
+  ...TEMPLATE_STYLES.flatMap((style, si) =>
+    TEMPLATE_EVENTS.map((event, ei) => ({
+      id: `${style.key}-${event.key}`,
+      event: event.key,
+      style: style.key,
+      popular: (si * 3 + ei) % 5 === 0,
+      isNew: (si + ei * 2) % 7 === 0,
+    })),
+  ),
+  // 4 special-edition originals (21 styles x 8 events = 168, +4 = 172)
+  { id: "special-gaming-gift", event: "gift" as TemplateEvent, style: "gaming" as TemplateStyle, popular: true, isNew: true, special: true },
+  { id: "special-gold-subscribe", event: "subscribe" as TemplateEvent, style: "gold" as TemplateStyle, popular: true, isNew: true, special: true },
+  { id: "special-arabesque-welcome", event: "welcome" as TemplateEvent, style: "arabesque" as TemplateStyle, popular: false, isNew: true, special: true },
+  { id: "special-space-follow", event: "follow" as TemplateEvent, style: "space" as TemplateStyle, popular: false, isNew: true, special: true },
+];
 
 export function templateById(id: string | null | undefined): AlertTemplate | null {
   return ALERT_TEMPLATES.find((tpl) => tpl.id === id) ?? null;
@@ -2234,25 +2253,35 @@ export function AlertTemplatePreview({
   replayKey?: number;
 }) {
   const style = TEMPLATE_STYLES.find((s) => s.key === template.style) ?? TEMPLATE_STYLES[0]!;
+  const SPECIAL_LOOKS: Record<string, { from: string; to: string; accent: string; anim: string; shape: "pill" | "card" | "banner" | "orb" }> = {
+    "special-gaming-gift": { from: "#101a00", to: "#365314", accent: "#d9f99d", anim: "tpl-glow", shape: "orb" },
+    "special-gold-subscribe": { from: "#291a00", to: "#713f12", accent: "#fde68a", anim: "tpl-pop", shape: "pill" },
+    "special-arabesque-welcome": { from: "#1a0f00", to: "#14532d", accent: "#fbbf24", anim: "tpl-float", shape: "card" },
+    "special-space-follow": { from: "#0b0620", to: "#312e81", accent: "#c4b5fd", anim: "tpl-shake", shape: "banner" },
+  };
+  const specialLook = template.special ? SPECIAL_LOOKS[template.id] : undefined;
+  const look = specialLook ? { ...style, ...specialLook } : style;
   const event = TEMPLATE_EVENTS.find((e) => e.key === template.event) ?? TEMPLATE_EVENTS[0]!;
   const radius =
-    style.shape === "pill" ? "999px" : style.shape === "orb" ? "28px" : style.shape === "banner" ? "10px" : "18px";
+    look.shape === "pill" ? "999px" : look.shape === "orb" ? "28px" : look.shape === "banner" ? "10px" : "18px";
   return (
     <div
       key={replayKey}
-      className={`${style.anim} flex items-center gap-3 border-2 ${big ? "px-7 py-5" : "px-4 py-3"}`}
+      className={`${look.anim} flex items-center gap-3 border-2 ${big ? "px-7 py-5" : "px-4 py-3"}`}
       style={{
-        background: `linear-gradient(135deg, ${style.from}, ${style.to})`,
-        borderColor: style.accent,
+        background: `linear-gradient(135deg, ${look.from}, ${look.to})`,
+        borderColor: look.accent,
         borderRadius: radius,
-        color: style.text,
-        boxShadow: `0 0 ${big ? 42 : 24}px ${style.accent}55`,
+        color: look.text,
+        boxShadow: template.special
+          ? `0 0 ${big ? 56 : 34}px ${look.accent}99, inset 0 0 18px ${look.accent}44`
+          : `0 0 ${big ? 42 : 24}px ${look.accent}55`,
       }}
     >
       <span
         aria-hidden="true"
         className={`flex shrink-0 items-center justify-center rounded-full ${big ? "h-14 w-14 text-[28px]" : "h-10 w-10 text-[19px]"}`}
-        style={{ backgroundColor: `${style.accent}2e`, border: `2px solid ${style.accent}` }}
+        style={{ backgroundColor: `${look.accent}2e`, border: `2px solid ${look.accent}` }}
       >
         {event.icon}
       </span>
