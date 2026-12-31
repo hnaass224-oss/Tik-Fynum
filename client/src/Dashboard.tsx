@@ -1181,7 +1181,7 @@ export function Dashboard({
                   <input
                     aria-label={t.tiktokUser}
                     dir="ltr"
-                    placeholder={t.tiktokUser}
+                    placeholder="TikTok"
                     value={data.tiktokUsername}
                     {...FIELDS.checkChannels.tiktokUsername}
                     onChange={(e) => patch({ tiktokUsername: e.target.value.replace(/^@/, "").replace(/\s/g, "") })}
