@@ -457,7 +457,7 @@ function MainApp() {
         gis.renderButton(host, {
           theme: "filled_black",
           size: "large",
-          shape: "rectangular",
+          shape: "pill",
           text: "continue_with",
           logo_alignment: "left",
           width: Math.min(Math.max(host.offsetWidth || 320, 240), 400),
@@ -722,18 +722,22 @@ function MainApp() {
                   is ready (or if its script cannot load, or no Client ID
                   is saved yet) the fallback button below holds the spot. */}
               <div
-                ref={gisButtonRef}
-                aria-label={t.google}
                 className={
                   googleButtonReady && !googleSignIn.isPending
-                    ? "flex min-h-[44px] w-full justify-center [&_iframe]:max-w-full"
+                    ? "group flex h-[52px] w-full items-center justify-center overflow-hidden rounded-xl border border-white/15 bg-white/[0.04] shadow-[0_10px_30px_rgba(0,0,0,0.45),0_0_0_1px_rgba(191,255,60,0.06),0_0_24px_rgba(191,255,60,0.07)] transition duration-300 hover:border-[#bfff3c]/40 hover:bg-white/[0.07] hover:shadow-[0_12px_34px_rgba(0,0,0,0.5),0_0_28px_rgba(191,255,60,0.14)] active:scale-[0.99]"
                     : "hidden"
                 }
-              />
+              >
+                <div
+                  ref={gisButtonRef}
+                  aria-label={t.google}
+                  className="flex w-full justify-center transition duration-300 group-hover:brightness-110 [&_iframe]:max-w-full"
+                />
+              </div>
               {googleSignIn.isPending ? (
                 <div
                   role="status"
-                  className="flex h-[52px] w-full items-center justify-center gap-3 rounded-xl border border-[#3a3a3f] text-[15px] font-medium text-white"
+                  className="flex h-[52px] w-full items-center justify-center gap-3 rounded-xl border border-white/15 bg-white/[0.04] text-[15px] font-medium text-white shadow-[0_10px_30px_rgba(0,0,0,0.45),0_0_24px_rgba(191,255,60,0.07)]"
                 >
                   {t.googleLoading}
                   <GoogleG />
@@ -744,7 +748,7 @@ function MainApp() {
                     type="button"
                     onClick={onGoogleFallbackClick}
                     disabled={googleConfig.isPending || (Boolean(googleClientId) && !googleLoadFailed)}
-                    className="flex h-[52px] w-full items-center justify-center gap-3 rounded-xl border border-[#3a3a3f] bg-transparent text-[15px] font-medium text-white transition hover:bg-white/5 active:scale-[0.99] disabled:opacity-60"
+                    className="flex h-[52px] w-full items-center justify-center gap-3 rounded-xl border border-white/15 bg-white/[0.04] text-[15px] font-semibold text-white shadow-[0_10px_30px_rgba(0,0,0,0.45),0_0_0_1px_rgba(191,255,60,0.06),0_0_24px_rgba(191,255,60,0.07)] transition duration-300 hover:border-[#bfff3c]/40 hover:bg-white/[0.07] hover:shadow-[0_12px_34px_rgba(0,0,0,0.5),0_0_28px_rgba(191,255,60,0.14)] active:scale-[0.99] disabled:opacity-60"
                   >
                     {googleClientId && !googleLoadFailed ? t.googleLoading : t.google}
                     <GoogleG />
