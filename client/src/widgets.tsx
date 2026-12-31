@@ -948,23 +948,6 @@ export function OverlayCard({
         </button>
       </div>
       <div className="border-t border-white/8 px-5 py-4">
-        <p className="mb-3 text-[13px] font-bold text-[#9fb3c8]">
-          {ar ? "اختر التصميم" : "Choose a design"} <span className="font-medium text-[#64748b]">· {ar ? "المعاينات توضيحية" : "previews are illustrative"}</span>
-        </p>
-        <div className="grid grid-cols-4 gap-2.5" role="radiogroup" aria-label={title}>
-          {designs.map((d) => (
-            <button key={d.key} type="button" role="radio" aria-checked={active === d.key} aria-label={ar ? d.ar : d.en}
-              onClick={() => onSelect(d.key)}
-              className={`flex min-h-[74px] flex-col items-center justify-center gap-1.5 rounded-xl border-2 px-1.5 py-2.5 text-center transition ${
-                active === d.key
-                  ? "border-cyan-300 bg-cyan-400/15 shadow-[0_0_22px_rgba(34,211,238,0.35)]"
-                  : "border-white/10 bg-white/[0.04] hover:border-white/30"
-              }`}>
-              <span aria-hidden="true" className="text-[20px] leading-none">{icon}</span>
-              <span className={`text-[12px] font-bold leading-tight ${active === d.key ? "text-cyan-100" : "text-[#cbd5e1]"}`}>{ar ? d.ar : d.en}</span>
-            </button>
-          ))}
-        </div>
         {note && <p className="mt-3 text-[12.5px] leading-relaxed text-[#94a3b8]">{note}</p>}
         <div className="mt-4 flex items-stretch gap-2">
           <button type="button" onClick={onCopy} disabled={!link}

@@ -2094,7 +2094,7 @@ export function Dashboard({
                     setTimeout(() => setWidgetCopied(null), 2500);
                   }
                 };
-                const styleOf = (key: string, designs: CardDesign[]) => cardStyle[key] ?? designs[0]!.key;
+                const styleOf = (key: string, designs: CardDesign[]) => cardStyle[key] ?? (typeof cardSettings(key).design === "string" ? (cardSettings(key).design as string) : designs[0]!.key);
                 const cards: { key: WidgetKey; icon: string; designs: CardDesign[]; note?: string }[] = [
                   { key: "fireworks", icon: "🎆", designs: FIREWORKS_DESIGNS },
                   { key: "heartsfountain", icon: "💗", designs: FOUNTAIN_DESIGNS, note: lang === "ar" ? "قلوب شفافة لحالها فوق بثك، وبتشتغل مع التكبيس بس يكتمل ربط TikTok الرسمي." : "Transparent hearts only over your stream; reacts to live likes once official TikTok linking completes." },
@@ -2118,6 +2118,14 @@ export function Dashboard({
                       title={settingsCard === "tree" ? (lang === "ar" ? "شجرة الداعمين" : "Supporters tree") : (WIDGET_NAMES[settingsCard as WidgetKey]?.[lang] ?? settingsCard)}
                       fields={CARD_SETTING_FIELDS[settingsCard]!}
                       initial={cardSettings(settingsCard)}
+                      designs={cards.find((c) => c.key === settingsCard)?.designs}
+                      activeDesign={styleOf(settingsCard, cards.find((c) => c.key === settingsCard)?.designs ?? [])}
+                      onSelectDesign={(key) => {
+                        setCardStyle((m) => ({ ...m, [settingsCard]: key }));
+                        setCardDemo((m) => ({ ...m, [settingsCard]: false }));
+                        if (data) patch({ toolTexts: { ...data.toolTexts, [`ovset:${settingsCard}`]: JSON.stringify({ ...cardSettings(settingsCard), design: key }) } });
+                      }}
+                      designIcon={cards.find((c) => c.key === settingsCard)?.icon}
                       onCancel={() => setSettingsCard(null)}
                       onSave={(values) => saveCardSettings(settingsCard, values)}
                     />
@@ -3595,11 +3603,15 @@ export const CARD_SETTING_FIELDS: Record<string, SettingField[]> = {
   ],
 };
 
-function CardSettingsModal({ lang, title, fields, initial, onCancel, onSave }: {
+function CardSettingsModal({ lang, title, fields, initial, onCancel, onSave, designs, activeDesign, onSelectDesign, designIcon }: {
   lang: Lang; title: string; fields: SettingField[];
   initial: Record<string, string | number | boolean>;
   onCancel: () => void;
   onSave: (values: Record<string, string | number | boolean>) => void;
+  designs?: CardDesign[];
+  activeDesign?: string;
+  onSelectDesign?: (key: string) => void;
+  designIcon?: string;
 }) {
   const ar = lang === "ar";
   const [values, setValues] = useState<Record<string, string | number | boolean>>(() => {
@@ -3612,6 +3624,27 @@ function CardSettingsModal({ lang, title, fields, initial, onCancel, onSave }: {
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-0 backdrop-blur-sm sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={title}>
       <div className="max-h-[92dvh] w-full max-w-[560px] overflow-y-auto rounded-t-[24px] border border-white/12 bg-[#111827] p-5 shadow-2xl sm:rounded-[24px]" dir={ar ? "rtl" : "ltr"}>
         <h2 className="text-[19px] font-black text-white">⚙ {ar ? "إعدادات" : "Settings"} · {title}</h2>
+        {designs && designs.length > 0 && (
+          <div className="mt-4">
+            <p className="mb-3 text-[14px] font-black text-white">
+              {ar ? "اختر التصميم" : "Choose a design"} <span className="font-medium text-[#64748b]">· {ar ? "المعاينات توضيحية" : "previews are illustrative"}</span>
+            </p>
+            <div className="grid grid-cols-4 gap-2.5" role="radiogroup" aria-label={title}>
+              {designs.map((des) => (
+                <button key={des.key} type="button" role="radio" aria-checked={activeDesign === des.key} aria-label={ar ? des.ar : des.en}
+                  onClick={() => onSelectDesign?.(des.key)}
+                  className={`flex min-h-[74px] flex-col items-center justify-center gap-1.5 rounded-xl border-2 px-1.5 py-2.5 text-center transition ${
+                    activeDesign === des.key
+                      ? "border-cyan-300 bg-cyan-400/15 shadow-[0_0_22px_rgba(34,211,238,0.35)]"
+                      : "border-white/10 bg-white/[0.04] hover:border-white/30"
+                  }`}>
+                  <span aria-hidden="true" className="text-[20px] leading-none">{designIcon ?? "✦"}</span>
+                  <span className={`text-[12px] font-bold leading-tight ${activeDesign === des.key ? "text-cyan-100" : "text-[#cbd5e1]"}`}>{ar ? des.ar : des.en}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <div className="mt-4 space-y-4">
           {fields.map((f) => (
             <div key={f.key}>
