@@ -1,0 +1,7 @@
+node_modules/
+.space-build/
+app.db
+app.db-*
+blobs/
+audits/
+*.log

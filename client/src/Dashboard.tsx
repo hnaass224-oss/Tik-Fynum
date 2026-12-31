@@ -1,0 +1,1417 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { api } from "./api";
+
+export type Lang = "ar" | "en";
+export type Session = { name: string; email: string; token: string };
+
+type Section =
+  | "overview" | "actions" | "alerts" | "overlays" | "goals" | "commentator" | "tts" | "chat"
+  | "events" | "games" | "streamlabs" | "bio" | "settings"
+  | "kickLink" | "kickAlerts" | "kickOverlays"
+  | "smartAlerts" | "supportFrames" | "idWords" | "waitingScreens" | "backgrounds"
+  | "animations" | "streamEnhance" | "giftStore3d" | "vipEntry" | "giftList"
+  | "wheel" | "livePoll" | "gamesArena" | "smartShot" | "soundEffects"
+  | "liveStudio" | "studioEditor" | "obsLink" | "streamSummary" | "streamDoctor"
+  | "categories" | "viewerLoyalty" | "profile";
+
+type DashboardData = {
+  tiktokUsername: string;
+  kickUsername: string;
+  alerts: { enabled: boolean; style: "neon" | "minimal" | "gold"; sound: boolean; volume: number };
+  overlays: { chat: boolean; goals: boolean; followers: boolean; accent: "lime" | "cyan" | "violet" | "pink" };
+  goal: { title: string; target: number; current: number };
+  commentator: { enabled: boolean; voice: "energetic" | "calm" | "funny"; frequency: number };
+  actions: { giftSound: boolean; followThanks: boolean; likeMilestone: boolean };
+  tts: { rate: number; pitch: number };
+  chat: { fontSize: number; showNames: boolean };
+  streamlabsUsername: string;
+  events: { id: string; label: string; at: number }[];
+  tools: Record<string, boolean>;
+  toolTexts: Record<string, string>;
+  bio: { username: string; displayName: string; bio: string; links: { title: string; url: string }[] };
+};
+
+const DEFAULTS: DashboardData = {
+  tiktokUsername: "",
+  kickUsername: "",
+  alerts: { enabled: true, style: "neon", sound: true, volume: 70 },
+  overlays: { chat: true, goals: true, followers: false, accent: "lime" },
+  goal: { title: "", target: 100, current: 0 },
+  commentator: { enabled: false, voice: "energetic", frequency: 5 },
+  actions: { giftSound: true, followThanks: true, likeMilestone: false },
+  tts: { rate: 1, pitch: 1 },
+  chat: { fontSize: 16, showNames: true },
+  streamlabsUsername: "",
+  events: [],
+  tools: {},
+  toolTexts: {},
+  bio: { username: "", displayName: "", bio: "", links: [] },
+};
+
+const ACCENTS = { lime: "#bfff3c", cyan: "#22d3ee", violet: "#a78bfa", pink: "#f472b6" } as const;
+
+const STRINGS = {
+  ar: {
+    brand: "Tik Fynum",
+    dashboard: "لوحة التحكم",
+    overview: "الرئيسية",
+    actions: "الإجراءات",
+    alerts: "تنبيهات الهدايا",
+    overlays: "المتداخلات",
+    goals: "الأهداف",
+    commentator: "Tik Fynum AI",
+    tts: "القارئ الصوتي",
+    chat: "شاشة التعليقات",
+    events: "أحدث التفاعلات",
+    games: "الألعاب والتحديات",
+    streamlabs: "ستريم لابس (Streamlabs)",
+    bio: "سوشل ميديا",
+    settings: "الإعدادات",
+    kickPlatform: "منصة Kick",
+    appearanceGroup: "المظهر والتنبيهات",
+    voiceGroup: "التفاعل بالصوت",
+    studioGroup: "الاستديو والتصميم",
+    freePlan: "FREE PLAN",
+    exit: "خروج",
+    toolEnabled: "تفعيل الأداة",
+    toolNote: "إعداداتك بتنحفظ هون، والربط المباشر مع المنصة خطوتنا الجاية.",
+    toolTextLabel: "إعداد خاص",
+    menu: "القائمة",
+    flipSidebar: "قلب جهة القائمة",
+    actionsTitle: "الإجراءات",
+    actionsSub: "شو يصير تلقائياً عند أحداث البث.",
+    actGiftSound: "تشغيل صوت عند وصول هدية",
+    actFollowThanks: "شكر صوتي عند متابعة جديدة",
+    actLikeMilestone: "تنبيه عند كل 1000 إعجاب",
+    ttsTitle: "القارئ الصوتي",
+    ttsSub: "اكتب أي نص واسمعه بصوت، لتعليقات المشاهدين أثناء البث.",
+    ttsPlaceholder: "اكتب النص هون…",
+    ttsSpeak: "قراءة النص",
+    ttsRate: "سرعة الصوت",
+    ttsPitch: "حدة الصوت",
+    chatTitle: "شاشة التعليقات",
+    chatSub: "شكل تعليقات المشاهدين فوق البث.",
+    chatFontSize: "حجم الخط",
+    chatShowNames: "إظهار أسماء المشاهدين",
+    eventsTitle: "أحدث التفاعلات",
+    eventsSub: "آخر أحداث بثك بتظهر هون بعد ربط حساب البث مباشرة.",
+    eventsEmpty: "لسا ما في تفاعلات. جرّب حدثاً تجريبياً لتشوف الشكل.",
+    eventsTest: "حدث تجريبي",
+    eventsClear: "مسح الكل",
+    testEventLabel: "هدية تجريبية: وردة ×10",
+    gamesTitle: "الألعاب والتحديات",
+    gamesSub: "عجلة حظ لمشاهديك أثناء البث.",
+    spin: "تدوير العجلة",
+    spinning: "عم تدور…",
+    spinResult: "النتيجة",
+    streamlabsTitle: "ستريم لابس (Streamlabs)",
+    streamlabsSub: "احفظ اسم حسابك في Streamlabs، والربط المباشر خطوة جاية.",
+    streamlabsUser: "اسم مستخدم Streamlabs",
+    welcome: "أهلاً فيك",
+    welcomeSub: "هي لوحة تحكمك في Tik Fynum. جهّز أدوات بثك من هون، وكل تغيير بينحفظ لحاله.",
+    saving: "عم ينحفظ…",
+    saved: "انحفظ ✓",
+    saveFailed: "ما انحفظ. تأكد من اتصالك وغيّر أي شي ليعيد الحفظ.",
+    loading: "عم نحمّل لوحتك…",
+    logout: "تسجيل الخروج",
+    switchLang: "English",
+    setupTitle: "تجهيز حسابك",
+    setupDone: "اكتمل التجهيز الأساسي 🎉",
+    checkChannel: "احفظ اسم قناتك (TikTok أو Kick)",
+    checkAlerts: "فعّل تنبيهات الهدايا واختر ستايلها",
+    checkGoal: "حدّد هدف بث",
+    checkBio: "جهّز صفحة روابطك",
+    channelsTitle: "قنوات البث",
+    channelsSub: "احفظ أسماء قنواتك هلق، والربط المباشر مع المنصات هو خطوتنا الجاية.",
+    tiktokUser: "اسم مستخدم TikTok",
+    kickUser: "اسم مستخدم Kick",
+    usernamePlaceholder: "username",
+    savedChannel: "محفوظ — الربط المباشر قيد التجهيز",
+    notSavedChannel: "مو محفوظ بعد",
+    toolsTitle: "أدواتك",
+    alertsDesc: "تنبيهات فورية عند وصول الهدايا أثناء البث",
+    overlaysDesc: "عناصر تظهر فوق بثك في OBS",
+    goalsDesc: "هدف يظهر للمشاهدين ويتقدم مع الدعم",
+    commentatorDesc: "تعليق صوتي ذكي على أحداث البث",
+    bioDesc: "صفحة واحدة لكل روابطك",
+    open: "فتح",
+    alertsTitle: "تنبيهات الهدايا",
+    alertsSub: "اختر شكل التنبيه اللي بيظهر عند وصول هدية، وجرّبه بالمعاينة.",
+    enabled: "مفعّلة",
+    disabled: "موقوفة",
+    styleNeon: "نيون",
+    styleMinimal: "بسيط",
+    styleGold: "ذهبي",
+    sound: "الصوت",
+    volume: "مستوى الصوت",
+    testAlert: "تجربة تنبيه",
+    preview: "معاينة",
+    giftFrom: "هدية من مشاهد",
+    giftName: "وردة ×10",
+    overlaysTitle: "الأوفرلاي",
+    overlaysSub: "فعّل العناصر اللي بدك ياها تظهر فوق البث، واختر لونها.",
+    ovChat: "دردشة البث",
+    ovGoals: "شريط الهدف",
+    ovFollowers: "أحدث متابع",
+    accent: "لون الأوفرلاي",
+    overlayNote: "رابط الأوفرلاي الخاص فيك بيظهر هون بعد ربط حساب البث مباشرة.",
+    goalsTitle: "هدف البث",
+    goalsSub: "هدف يراه المشاهدون ويتقدم كل ما قربت منه.",
+    goalTitleLabel: "عنوان الهدف",
+    goalTitlePlaceholder: "مثال: 100 متابع جديد",
+    goalTarget: "الهدف الكلي",
+    goalCurrent: "التقدم الحالي",
+    goalAdd: "+1",
+    goalReset: "تصفير",
+    commentatorTitle: "المعلق الذكي",
+    commentatorSub: "صوت يعلّق على الهدايا والأحداث أثناء بثك.",
+    voice: "أسلوب الصوت",
+    voiceEnergetic: "حماسي",
+    voiceCalm: "هادئ",
+    voiceFunny: "مرح",
+    frequency: "كم مرة يعلّق",
+    frequencyHint: "من 1 (نادراً) إلى 10 (باستمرار)",
+    testVoice: "تجربة الصوت",
+    testPhrase: "يا سلام! وصلت هدية جديدة، شكراً لدعمكم!",
+    bioTitle: "صفحة الروابط",
+    bioSub: "صفحتك الشخصية اللي بتحط رابطها بملفك على TikTok.",
+    bioUsername: "اسم المستخدم",
+    bioDisplayName: "الاسم الظاهر",
+    bioText: "نبذة قصيرة",
+    bioTextPlaceholder: "بث مباشر كل يوم…",
+    links: "الروابط",
+    linkTitle: "عنوان الرابط",
+    linkUrl: "الرابط",
+    addLink: "إضافة رابط",
+    removeLink: "حذف",
+    noLinks: "لسا ما في روابط. أضف أول رابط.",
+    settingsTitle: "الإعدادات",
+    account: "الحساب",
+    name: "الاسم",
+    email: "البريد الإلكتروني",
+    language: "اللغة",
+  },
+  en: {
+    brand: "Tik Fynum",
+    dashboard: "Dashboard",
+    overview: "Home",
+    actions: "Actions",
+    alerts: "Gift alerts",
+    overlays: "Overlays",
+    goals: "Goals",
+    commentator: "Tik Fynum AI",
+    tts: "Voice reader",
+    chat: "Chat screen",
+    events: "Recent events",
+    games: "Games & challenges",
+    streamlabs: "Streamlabs",
+    bio: "Social media",
+    settings: "Settings",
+    kickPlatform: "Kick platform",
+    appearanceGroup: "Appearance & alerts",
+    voiceGroup: "Voice interaction",
+    studioGroup: "Studio & design",
+    freePlan: "FREE PLAN",
+    exit: "Sign out",
+    toolEnabled: "Enable tool",
+    toolNote: "Your settings save here; direct platform linking is our next step.",
+    toolTextLabel: "Custom setting",
+    menu: "Menu",
+    flipSidebar: "Flip sidebar side",
+    actionsTitle: "Actions",
+    actionsSub: "What happens automatically on stream events.",
+    actGiftSound: "Play a sound when a gift arrives",
+    actFollowThanks: "Voice thanks on a new follow",
+    actLikeMilestone: "Alert every 1,000 likes",
+    ttsTitle: "Voice reader",
+    ttsSub: "Type any text and hear it spoken, for viewer comments during your stream.",
+    ttsPlaceholder: "Type the text here…",
+    ttsSpeak: "Read text",
+    ttsRate: "Voice speed",
+    ttsPitch: "Voice pitch",
+    chatTitle: "Chat screen",
+    chatSub: "How viewer comments look over your stream.",
+    chatFontSize: "Font size",
+    chatShowNames: "Show viewer names",
+    eventsTitle: "Recent events",
+    eventsSub: "Your latest stream events will appear here once your stream account is linked directly.",
+    eventsEmpty: "No events yet. Try a test event to see the shape.",
+    eventsTest: "Test event",
+    eventsClear: "Clear all",
+    testEventLabel: "Test gift: Rose ×10",
+    gamesTitle: "Games & challenges",
+    gamesSub: "A prize wheel for your viewers during the stream.",
+    spin: "Spin the wheel",
+    spinning: "Spinning…",
+    spinResult: "Result",
+    streamlabsTitle: "Streamlabs",
+    streamlabsSub: "Save your Streamlabs username; direct linking is a next step.",
+    streamlabsUser: "Streamlabs username",
+    welcome: "Welcome",
+    welcomeSub: "This is your Tik Fynum dashboard. Set up your stream tools here — every change saves itself.",
+    saving: "Saving…",
+    saved: "Saved ✓",
+    saveFailed: "Couldn't save. Check your connection and change anything to retry.",
+    loading: "Loading your dashboard…",
+    logout: "Sign out",
+    switchLang: "العربية",
+    setupTitle: "Account setup",
+    setupDone: "Basic setup complete 🎉",
+    checkChannel: "Save your channel name (TikTok or Kick)",
+    checkAlerts: "Enable gift alerts and pick a style",
+    checkGoal: "Set a stream goal",
+    checkBio: "Set up your link page",
+    channelsTitle: "Stream channels",
+    channelsSub: "Save your channel names now; direct platform linking is our next step.",
+    tiktokUser: "TikTok username",
+    kickUser: "Kick username",
+    usernamePlaceholder: "username",
+    savedChannel: "Saved — direct linking in progress",
+    notSavedChannel: "Not saved yet",
+    toolsTitle: "Your tools",
+    alertsDesc: "Instant alerts when gifts arrive during your stream",
+    overlaysDesc: "Elements shown over your stream in OBS",
+    goalsDesc: "A goal viewers see advancing with support",
+    commentatorDesc: "AI voice commentary on stream events",
+    bioDesc: "One page for all your links",
+    open: "Open",
+    alertsTitle: "Gift alerts",
+    alertsSub: "Pick how the alert looks when a gift arrives, and try it in the preview.",
+    enabled: "Enabled",
+    disabled: "Off",
+    styleNeon: "Neon",
+    styleMinimal: "Minimal",
+    styleGold: "Gold",
+    sound: "Sound",
+    volume: "Volume",
+    testAlert: "Test alert",
+    preview: "Preview",
+    giftFrom: "Gift from a viewer",
+    giftName: "Rose ×10",
+    overlaysTitle: "Overlays",
+    overlaysSub: "Turn on the elements you want over your stream, and pick their color.",
+    ovChat: "Stream chat",
+    ovGoals: "Goal bar",
+    ovFollowers: "Latest follower",
+    accent: "Overlay color",
+    overlayNote: "Your personal overlay link will appear here once your stream account is linked directly.",
+    goalsTitle: "Stream goal",
+    goalsSub: "A goal your viewers see advancing as you get closer.",
+    goalTitleLabel: "Goal title",
+    goalTitlePlaceholder: "e.g. 100 new followers",
+    goalTarget: "Total target",
+    goalCurrent: "Current progress",
+    goalAdd: "+1",
+    goalReset: "Reset",
+    commentatorTitle: "AI commentator",
+    commentatorSub: "A voice that comments on gifts and events during your stream.",
+    voice: "Voice style",
+    voiceEnergetic: "Energetic",
+    voiceCalm: "Calm",
+    voiceFunny: "Funny",
+    frequency: "How often it comments",
+    frequencyHint: "From 1 (rarely) to 10 (constantly)",
+    testVoice: "Test voice",
+    testPhrase: "Wow! A new gift just arrived, thank you for your support!",
+    bioTitle: "Link in bio",
+    bioSub: "Your personal page to link from your TikTok profile.",
+    bioUsername: "Username",
+    bioDisplayName: "Display name",
+    bioText: "Short bio",
+    bioTextPlaceholder: "Live every day…",
+    links: "Links",
+    linkTitle: "Link title",
+    linkUrl: "URL",
+    addLink: "Add link",
+    removeLink: "Remove",
+    noLinks: "No links yet. Add your first one.",
+    settingsTitle: "Settings",
+    account: "Account",
+    name: "Name",
+    email: "Email",
+    language: "Language",
+  },
+} as const;
+
+function Icon({ children, className = "h-5 w-5" }: { children: ReactNode; className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {children}
+    </svg>
+  );
+}
+const icons: Record<Section, ReactNode> = {
+  overview: (<><path d="M4 14a8 8 0 1 1 16 0" /><path d="M12 14l4-4" /><circle cx="12" cy="14" r="1.4" fill="currentColor" /><path d="M3 18h18" /></>),
+  alerts: (<><rect x="3" y="8" width="18" height="4" /><path d="M5 12v9h14v-9M12 8v13M12 8s-4 0-4-2.5S12 3 12 8ZM12 8s4 0 4-2.5S12 3 12 8Z" /></>),
+  overlays: (<><path d="m12 3 9 5-9 5-9-5 9-5Z" /><path d="m3 13 9 5 9-5" /></>),
+  goals: (<><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" fill="currentColor" /></>),
+  commentator: (<><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></>),
+  bio: (<><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.7 1.7" /><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1.7-1.7" /></>),
+  actions: (<path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z" />),
+  tts: (<><path d="M4 10v4h3l5 4V6l-5 4H4Z" /><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" /></>),
+  chat: (<path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 4V5Z" />),
+  events: (<><path d="M8 6h13M8 12h13M8 18h13" /><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01" strokeWidth="2.6" /></>),
+  games: (<><path d="M6 9h12a4 4 0 0 1 4 4v2a3 3 0 0 1-5.4 1.8L15 15H9l-1.6 1.8A3 3 0 0 1 2 15v-2a4 4 0 0 1 4-4Z" /><path d="M7 12v3M5.5 13.5h3" /><circle cx="16" cy="12" r="0.6" fill="currentColor" /><circle cx="18" cy="14" r="0.6" fill="currentColor" /></>),
+  streamlabs: (<path d="M3 12h4l2.5-6 4 12L16 12h5" />),
+  kickLink: (<><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.7 1.7" /><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1.7-1.7" /></>),
+  kickAlerts: (<><path d="M18 9a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7" /><path d="M10 20a2 2 0 0 0 4 0" /></>),
+  kickOverlays: (<><path d="m12 3 9 5-9 5-9-5 9-5Z" /><path d="m3 13 9 5 9-5" /></>),
+  smartAlerts: (<><path d="M18 9a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7" /><path d="M10 20a2 2 0 0 0 4 0" /></>),
+  supportFrames: (<><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="12" cy="12" r="3" /></>),
+  idWords: (<><circle cx="12" cy="12" r="9" /><path d="M12 8v8M8.5 10.5h7" /></>),
+  waitingScreens: (<><rect x="3" y="5" width="18" height="12" rx="2" /><path d="M10 9.5v5l4.5-2.5L10 9.5Z" fill="currentColor" stroke="none" /><path d="M8 21h8" /></>),
+  backgrounds: (<><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="9" cy="10" r="1.6" /><path d="m4 18 5-5 3 3 3-3 5 5" /></>),
+  animations: (<path d="M4 18c4-1 3-7 7-8s3-5 7-6M4 21c5-1 5-6 9-7" />),
+  streamEnhance: (<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3ZM19 16l.9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16Z" />),
+  giftStore3d: (<><path d="M12 3 4 7v10l8 4 8-4V7l-8-4Z" /><path d="M4 7l8 4 8-4M12 11v10" /></>),
+  vipEntry: (<path d="m4 18-1.5-9L8 13l4-7 4 7 5.5-4L20 18H4ZM4 21h16" />),
+  giftList: (<><rect x="3" y="8" width="18" height="4" /><path d="M5 12v9h14v-9M12 8v13M12 8s-4 0-4-2.5S12 3 12 8ZM12 8s4 0 4-2.5S12 3 12 8Z" /></>),
+  wheel: (<><circle cx="12" cy="12" r="9" /><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4" /></>),
+  livePoll: (<path d="M5 20V10M12 20V4M19 20v-7" />),
+  gamesArena: (<><path d="M6 9h12a4 4 0 0 1 4 4v2a3 3 0 0 1-5.4 1.8L15 15H9l-1.6 1.8A3 3 0 0 1 2 15v-2a4 4 0 0 1 4-4Z" /><path d="M7 12v3M5.5 13.5h3" /></>),
+  smartShot: (<path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 4V5Z" />),
+  soundEffects: (<><path d="M9 18V6l10-2v11" /><circle cx="6.5" cy="18" r="2.5" /><circle cx="16.5" cy="15" r="2.5" /></>),
+  liveStudio: (<><rect x="3" y="6" width="13" height="12" rx="2" /><path d="m16 10 5-3v10l-5-3" /></>),
+  studioEditor: (<><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18M8 5v14" /></>),
+  obsLink: (<><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="3" /><path d="M12 3v3M12 18v3M3 12h3M18 12h3" /></>),
+  streamSummary: (<><path d="M6 3h9l4 4v14H6V3Z" /><path d="M9 12h7M9 16h7" /></>),
+  streamDoctor: (<><path d="M12 21s-7-4.5-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.5-9 9-9 9Z" /><path d="M4 12h4l2-3 3 6 2-3h5" /></>),
+  categories: (<><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></>),
+  viewerLoyalty: (<path d="M12 21s-7-4.5-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.5-9 9-9 9Z" />),
+  profile: (<><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6" /></>),
+  settings: (<><circle cx="12" cy="12" r="3" /><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z" /></>),
+};
+
+function LogoMark({ className = "h-10 w-10" }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 64 64" aria-hidden="true">
+      <circle cx="32" cy="32" r="27" fill="none" stroke="#bfff3c" strokeWidth="4" />
+      <path d="M27 22.5v19l16-9.5-16-9.5Z" fill="#ffffff" />
+      <path d="M14 46a27 27 0 0 0 36 0" fill="none" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" opacity="0.55" />
+    </svg>
+  );
+}
+
+const inputClass =
+  "h-[48px] w-full rounded-xl border border-[#2c2c30] bg-[#131315] px-4 text-[15px] text-white placeholder:text-[#8e8e93] outline-none transition focus:border-[#bfff3c]/70 focus:ring-2 focus:ring-[#bfff3c]/25";
+const labelClass = "mb-2 block text-sm font-medium text-[#e8e8ea]";
+const cardClass = "rounded-2xl border border-white/10 bg-[#101013] p-4 sm:p-5";
+
+function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      onClick={() => onChange(!on)}
+      className={`relative h-8 w-14 shrink-0 rounded-full transition ${on ? "bg-[#bfff3c]" : "bg-[#2c2c30]"}`}
+    >
+      <span className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all ${on ? "start-7" : "start-1"}`} />
+    </button>
+  );
+}
+
+
+type SubTool = { id: Section; ar: string; en: string; badge?: string; descAr: string; descEn: string };
+const SUBTOOLS: SubTool[] = [
+  { id: "kickLink", ar: "ربط Kick", en: "Link Kick", badge: "NEW", descAr: "اربط قناتك على Kick لتصلك أحداثها مباشرة.", descEn: "Link your Kick channel so its events reach you live." },
+  { id: "kickAlerts", ar: "تنبيهات Kick", en: "Kick alerts", descAr: "تنبيهات هدايا ومتابعات قناتك على Kick.", descEn: "Gift and follow alerts for your Kick channel." },
+  { id: "kickOverlays", ar: "تركيبات Kick", en: "Kick overlays", descAr: "عناصر أوفرلاي خاصة ببث Kick.", descEn: "Overlay elements made for Kick streams." },
+  { id: "smartAlerts", ar: "تنبيهاتي الذكية", en: "My smart alerts", descAr: "تنبيهات ذكية تتعلم من بثك وتظهر بالوقت الصح.", descEn: "Smart alerts that learn from your stream and show at the right moment." },
+  { id: "supportFrames", ar: "إطارات الدعم", en: "Support frames", descAr: "إطارات جميلة حول تنبيهات الداعمين.", descEn: "Beautiful frames around supporter alerts." },
+  { id: "idWords", ar: "كلمات الـ ID والنصوص", en: "ID words & texts", badge: "NEW", descAr: "نصوص وكلمات مخصصة تظهر مع التنبيهات.", descEn: "Custom texts and words shown with alerts." },
+  { id: "waitingScreens", ar: "شاشات الانتظار", en: "Waiting screens", descAr: "شاشة «بنبدأ قريباً» قبل البث وبين الفقرات.", descEn: "A starting-soon screen before the stream and between segments." },
+  { id: "backgrounds", ar: "الخلفيات", en: "Backgrounds", descAr: "خلفيات جاهزة لمشاهد بثك.", descEn: "Ready-made backgrounds for your stream scenes." },
+  { id: "animations", ar: "الرسوم المتحركة", en: "Animations", descAr: "حركات وحيويات تظهر مع الهدايا والأحداث.", descEn: "Motions and animations that play with gifts and events." },
+  { id: "streamEnhance", ar: "تحسينات البث", en: "Stream enhancements", descAr: "لمسات تحسّن شكل بثك وتفاعل مشاهديك.", descEn: "Touches that improve your stream look and viewer engagement." },
+  { id: "giftStore3d", ar: "متجر الهدايا 3D", en: "3D gift store", descAr: "هدايا ثلاثية الأبعاد تظهر فوق بثك.", descEn: "Three-dimensional gifts that appear over your stream." },
+  { id: "vipEntry", ar: "دخول الـ VIP", en: "VIP entry", descAr: "دخول مميز لكبار داعميك عند انضمامهم للبث.", descEn: "A special entrance for your top supporters when they join." },
+  { id: "giftList", ar: "قائمة الهدايا", en: "Gift list", descAr: "قائمة الهدايا وقيمها مرتبة قدامك.", descEn: "Your gifts and their values, organized in front of you." },
+  { id: "wheel", ar: "عجلة الحظ", en: "Prize wheel", descAr: "عجلة حظ لمشاهديك أثناء البث.", descEn: "A prize wheel for your viewers during the stream." },
+  { id: "livePoll", ar: "التصويت المباشر", en: "Live poll", descAr: "تصويت مباشر يشارك فيه مشاهدوك.", descEn: "A live poll your viewers vote in." },
+  { id: "gamesArena", ar: "ساحة الألعاب", en: "Games arena", descAr: "ألعاب وتحديات تفاعلية مع المشاهدين.", descEn: "Interactive games and challenges with viewers." },
+  { id: "smartShot", ar: "الشوت الذكي", en: "Smart shot", descAr: "لقطات ذكية تلتقط أجمل لحظات بثك.", descEn: "Smart shots that capture your stream's best moments." },
+  { id: "soundEffects", ar: "المؤثرات الصوتية", en: "Sound effects", descAr: "مؤثرات صوتية للأحداث والهدايا.", descEn: "Sound effects for events and gifts." },
+  { id: "liveStudio", ar: "Live Studio", en: "Live Studio", badge: "PREMIUM", descAr: "استديو بث متكامل من المتصفح.", descEn: "A complete streaming studio from the browser." },
+  { id: "studioEditor", ar: "محرر الاستديو", en: "Studio editor", descAr: "رتّب مشاهد وعناصر استديو بثك.", descEn: "Arrange your stream studio scenes and elements." },
+  { id: "obsLink", ar: "ربط OBS", en: "Link OBS", descAr: "اربط OBS لتصلك عناصر Tik Fynum مباشرة.", descEn: "Link OBS so Tik Fynum elements reach it directly." },
+  { id: "streamSummary", ar: "ملخص البث", en: "Stream summary", descAr: "ملخص بثك: الهدايا والتفاعلات والأهداف.", descEn: "Your stream summary: gifts, events and goals." },
+  { id: "streamDoctor", ar: "طبيب البث", en: "Stream doctor", descAr: "فحص سريع لصحة إعدادات بثك.", descEn: "A quick health check of your stream setup." },
+  { id: "categories", ar: "التصنيفات", en: "Categories", descAr: "صنّف أدواتك ومشاهدك بترتيبك الخاص.", descEn: "Organize your tools and scenes your way." },
+  { id: "viewerLoyalty", ar: "ولاء المشاهدين", en: "Viewer loyalty", descAr: "نقاط ومكافآت لمشاهديك الأوفياء.", descEn: "Points and rewards for your loyal viewers." },
+  { id: "profile", ar: "الملف الشخصي", en: "Profile", descAr: "ملفك الشخصي كما يراه المشاهدون.", descEn: "Your profile as viewers see it." },
+];
+
+export function Dashboard({
+  session,
+  lang,
+  onSwitchLang,
+  onLogout,
+}: {
+  session: Session;
+  lang: Lang;
+  onSwitchLang: () => void;
+  onLogout: () => void;
+}) {
+  const t = STRINGS[lang];
+  const dir = lang === "ar" ? "rtl" : "ltr";
+  const [section, setSection] = useState<Section>("overview");
+  const [data, setData] = useState<DashboardData | null>(null);
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "failed">("idle");
+  const [alertPreview, setAlertPreview] = useState(0);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [flipped, setFlipped] = useState(false);
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({ kick: false, appearance: false, voice: false, studio: false });
+  const [ttsText, setTtsText] = useState("");
+  const [spinResult, setSpinResult] = useState<string | null>(null);
+  const [spinning, setSpinning] = useState(false);
+  const saveTimer = useRef<number | undefined>(undefined);
+  const loadedRef = useRef(false);
+
+  const settingsQuery = useQuery({
+    queryKey: ["dashboard-settings", session.email],
+    queryFn: () => api.getDashboardSettings({ sessionToken: session.token }),
+  });
+
+  useEffect(() => {
+    if (settingsQuery.data?.error === "unauthorized") {
+      onLogout();
+      return;
+    }
+    if (settingsQuery.data && !loadedRef.current) {
+      loadedRef.current = true;
+      const saved = settingsQuery.data.data;
+      setData(
+        saved
+          ? {
+              ...DEFAULTS,
+              ...saved,
+              actions: { ...DEFAULTS.actions, ...saved.actions },
+              tts: { ...DEFAULTS.tts, ...saved.tts },
+              chat: { ...DEFAULTS.chat, ...saved.chat },
+              streamlabsUsername: saved.streamlabsUsername ?? "",
+              events: saved.events ?? [],
+              tools: saved.tools ?? {},
+              toolTexts: saved.toolTexts ?? {},
+              bio: { ...DEFAULTS.bio, ...saved.bio, displayName: saved.bio.displayName || session.name },
+            }
+          : { ...DEFAULTS, bio: { ...DEFAULTS.bio, displayName: session.name } },
+      );
+    }
+  }, [settingsQuery.data, session.name, onLogout]);
+
+  const save = useMutation({
+    mutationFn: (next: DashboardData) => api.saveDashboardSettings({ sessionToken: session.token, data: next }),
+    onSuccess: (res) => {
+      if (!res.ok && res.error === "unauthorized") onLogout();
+      else setSaveState(res.ok ? "saved" : "failed");
+    },
+    onError: () => setSaveState("failed"),
+  });
+  const saveRef = useRef(save.mutate);
+  saveRef.current = save.mutate;
+
+  function update(next: DashboardData) {
+    setData(next);
+    setSaveState("saving");
+    if (saveTimer.current) window.clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(() => saveRef.current(next), 700);
+  }
+  const patch = (partial: Partial<DashboardData>) => data && update({ ...data, ...partial });
+
+  const sections: { id: Section; label: string; badge?: string }[] = [
+    { id: "overview", label: t.overview },
+    { id: "actions", label: t.actions },
+    { id: "overlays", label: t.overlays },
+    { id: "goals", label: t.goals },
+    { id: "commentator", label: t.commentator, badge: "NEW" },
+    { id: "tts", label: t.tts },
+    { id: "chat", label: t.chat },
+    { id: "events", label: t.events },
+    { id: "games", label: t.games },
+    { id: "streamlabs", label: t.streamlabs },
+    { id: "bio", label: t.bio },
+  ];
+  const allLabels: Record<Section, string> = {
+    overview: t.overview, actions: t.actions, alerts: t.alerts, overlays: t.overlays,
+    goals: t.goals, commentator: t.commentator, tts: t.tts, chat: t.chat,
+    events: t.events, games: t.games, streamlabs: t.streamlabs, bio: t.bio, settings: t.settings,
+    ...Object.fromEntries(SUBTOOLS.map((x) => [x.id, lang === "ar" ? x.ar : x.en])),
+  } as Record<Section, string>;
+  const groups: { id: string; label: string; items: Section[] }[] = [
+    { id: "kick", label: t.kickPlatform, items: ["kickLink", "kickAlerts", "kickOverlays"] },
+    {
+      id: "appearance",
+      label: t.appearanceGroup,
+      items: ["smartAlerts", "supportFrames", "idWords", "waitingScreens", "backgrounds", "animations", "streamEnhance", "giftStore3d", "vipEntry", "giftList"],
+    },
+    {
+      id: "voice",
+      label: t.voiceGroup,
+      items: ["wheel", "livePoll", "gamesArena", "smartShot", "commentator", "soundEffects"],
+    },
+    {
+      id: "studio",
+      label: t.studioGroup,
+      items: ["liveStudio", "studioEditor", "obsLink", "streamSummary", "streamDoctor", "categories", "viewerLoyalty", "profile"],
+    },
+  ];
+  const subLabel = (id: Section): string => {
+    if (id === "commentator") return lang === "ar" ? "المعلق الصوتي" : "Voice commentator";
+    const tool = SUBTOOLS.find((x) => x.id === id);
+    return tool ? (lang === "ar" ? tool.ar : tool.en) : allLabels[id];
+  };
+  function go(next: Section) {
+    setSection(next);
+    setDrawerOpen(false);
+  }
+
+  const checks = data
+    ? [
+        { done: Boolean(data.tiktokUsername.trim() || data.kickUsername.trim()), label: t.checkChannel, go: "overview" as Section },
+        { done: data.alerts.enabled, label: t.checkAlerts, go: "alerts" as Section },
+        { done: Boolean(data.goal.title.trim()), label: t.checkGoal, go: "goals" as Section },
+        { done: Boolean(data.bio.username.trim() && data.bio.links.length > 0), label: t.checkBio, go: "bio" as Section },
+      ]
+    : [];
+  const setupPct = checks.length ? Math.round((checks.filter((c) => c.done).length / checks.length) * 100) : 0;
+  const goalPct = data ? Math.min(100, Math.round((data.goal.current / Math.max(1, data.goal.target)) * 100)) : 0;
+
+  function testVoice() {
+    try {
+      const utterance = new SpeechSynthesisUtterance(t.testPhrase);
+      utterance.lang = lang === "ar" ? "ar-SA" : "en-US";
+      utterance.rate = data?.commentator.voice === "energetic" ? 1.1 : data?.commentator.voice === "calm" ? 0.9 : 1.05;
+      utterance.pitch = data?.commentator.voice === "funny" ? 1.4 : 1;
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      /* text preview below still shows the phrase */
+    }
+  }
+
+
+  const sidebarContent = (
+    <div className="flex h-full flex-col overflow-y-auto px-3 pb-5 pt-6">
+      <div className="relative rounded-3xl bg-[radial-gradient(70%_90%_at_50%_0%,rgba(191,255,60,0.14),transparent)] px-2 pb-3 pt-1 text-center">
+        <button
+          type="button"
+          onClick={() => setFlipped((v) => !v)}
+          aria-label={t.flipSidebar}
+          className="absolute end-1 top-1 flex h-9 w-9 items-center justify-center rounded-full text-[#d8f34e] transition hover:bg-white/5"
+        >
+          <Icon className="h-5 w-5"><path d="M7 4 3 8l4 4M3 8h13M17 12l4 4-4 4M21 16H8" /></Icon>
+        </button>
+        <div className="flex justify-center"><LogoMark className="h-11 w-11" /></div>
+        <p className="mt-1.5 text-[15px] font-bold" dir="ltr">{t.brand}</p>
+        <p className="mt-0.5 text-[13px] font-semibold text-white/85" dir="ltr">2027 ❄ ❄ ❄</p>
+      </div>
+
+      <nav className="mt-6 space-y-0.5" aria-label={t.dashboard}>
+        {sections.map((item) => {
+          const active = section === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => go(item.id)}
+              aria-current={active ? "page" : undefined}
+              className={`relative flex w-full items-center gap-3 rounded-[14px] px-4 py-[9px] text-[15px] transition ${
+                active
+                  ? "bg-gradient-to-l from-white/[0.14] to-white/[0.05] font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_8px_24px_rgba(0,0,0,0.35)]"
+                  : "font-medium text-[#d6d6d9] hover:bg-white/5"
+              }`}
+            >
+              {active && <span className="absolute end-0 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-full bg-[#bfff3c] shadow-[0_0_12px_rgba(191,255,60,0.9)]" aria-hidden="true" />}
+              <span className={active ? "text-[#d8f34e]" : item.id === "commentator" ? "text-[#4ade80]" : "text-[#c9c9cd]"}>
+                <Icon className="h-[22px] w-[22px]">{icons[item.id]}</Icon>
+              </span>
+              <span className="truncate">{item.label}</span>
+              {item.badge && (
+                <span className="ms-auto rounded-md bg-[#8b5cf6] px-2 py-0.5 text-[10px] font-bold tracking-wide text-white" dir="ltr">
+                  {item.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </nav>
+
+      <div className="mt-4 space-y-0.5 border-t border-white/10 pt-3">
+        {groups.map((group) => {
+          const open = Boolean(openGroups[group.id]);
+          return (
+            <div key={group.id} className="border-b border-white/5 pb-1 last:border-0">
+              <button
+                type="button"
+                onClick={() => setOpenGroups((g) => ({ ...g, [group.id]: !g[group.id] }))}
+                aria-expanded={open}
+                className="flex w-full items-center gap-3 rounded-[14px] px-4 py-[9px] text-[15px] font-medium text-[#d6d6d9] transition hover:bg-white/5"
+              >
+                {group.id === "kick" ? (
+                  <span className="flex h-[22px] w-[22px] items-center justify-center rounded-md bg-[#53fc18] text-[14px] font-black text-black" dir="ltr">K</span>
+                ) : (
+                  <span className="text-[#c9c9cd]"><Icon className="h-[22px] w-[22px]">{icons[group.items[0] ?? "settings"]}</Icon></span>
+                )}
+                <span className="truncate">{group.label}</span>
+                <span className={`ms-auto text-[#9a9aa0] transition-transform ${open ? "-rotate-90" : ""}`} aria-hidden="true">‹</span>
+              </button>
+              {open && (
+                <div className="space-y-0.5 pb-2">
+                  {group.items.map((id) => {
+                    const tool = SUBTOOLS.find((x) => x.id === id);
+                    const active = section === id;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => go(id)}
+                        aria-current={active ? "page" : undefined}
+                        className={`relative flex w-full items-center gap-3 rounded-[14px] px-4 py-[8px] text-[14.5px] transition ${
+                          active ? "bg-white/[0.09] font-bold text-white" : "font-medium text-[#d6d6d9] hover:bg-white/5"
+                        }`}
+                      >
+                        {active && <span className="absolute end-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-[#bfff3c]" aria-hidden="true" />}
+                        <span className={active ? "text-[#d8f34e]" : id.startsWith("kick") ? "text-[#53fc18]" : "text-[#c9c9cd]"}>
+                          <Icon className="h-[21px] w-[21px]">{icons[id]}</Icon>
+                        </span>
+                        <span className="truncate">{subLabel(id)}</span>
+                        {tool?.badge && (
+                          <span className="ms-auto rounded-md bg-gradient-to-l from-[#8b5cf6] to-[#c084fc] px-2 py-0.5 text-[10px] font-bold tracking-wide text-white" dir="ltr">
+                            {tool.badge}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                  {group.id === "kick" && data && (
+                    <div className="px-4 pb-2 pt-2">
+                      <label htmlFor="kick-user-side" className={labelClass}>{t.kickUser}</label>
+                      <input id="kick-user-side" aria-label={t.kickUser} dir="ltr" placeholder={t.usernamePlaceholder} value={data.kickUsername}
+                        onChange={(e) => patch({ kickUsername: e.target.value.replace(/^@/, "") })} className={inputClass} />
+                      <p className="mt-1.5 text-[13px] text-[#9a9aa0]">{data.kickUsername.trim() ? t.savedChannel : t.notSavedChannel}</p>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="mt-auto space-y-2 pt-6">
+        <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.06] px-4 py-3">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#bfff3c] to-[#22d3ee] text-[17px] font-black text-black">
+            {session.name.slice(0, 1)}
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-[15px] font-bold" dir="ltr">{session.name}</p>
+            <p className="text-[11px] font-semibold tracking-wider text-[#9a9aa0]" dir="ltr">{t.freePlan}</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onSwitchLang}
+          aria-label={t.switchLang}
+          className="flex w-full items-center gap-3 rounded-[14px] px-4 py-[9px] text-[15px] font-medium text-[#d6d6d9] transition hover:bg-white/5"
+        >
+          <span className="text-[#d8f34e]">
+            <Icon className="h-[22px] w-[22px]"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18" /></Icon>
+          </span>
+          <span>{t.switchLang}</span>
+          <span className="ms-auto rounded-md border border-white/20 px-2 py-0.5 text-[11px] font-bold text-[#c9c9cd]" dir="ltr">
+            {lang === "ar" ? "EN" : "AR"}
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => go("settings")}
+          aria-current={section === "settings" ? "page" : undefined}
+          className={`relative flex w-full items-center gap-3 rounded-[14px] px-4 py-[9px] text-[15px] transition ${
+            section === "settings" ? "bg-white/[0.09] font-bold text-white" : "font-medium text-[#d6d6d9] hover:bg-white/5"
+          }`}
+        >
+          {section === "settings" && <span className="absolute end-0 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-full bg-[#bfff3c]" aria-hidden="true" />}
+          <span className={section === "settings" ? "text-[#d8f34e]" : "text-[#c9c9cd]"}>
+            <Icon className="h-[22px] w-[22px]">{icons.settings}</Icon>
+          </span>
+          {t.settings}
+        </button>
+        <button
+          type="button"
+          onClick={onLogout}
+          className="h-[50px] w-full rounded-2xl bg-gradient-to-l from-[#7f1d2d] to-[#b91c3c] text-[16px] font-bold text-white shadow-[0_10px_30px_rgba(185,28,60,0.35)] transition hover:brightness-110 active:scale-[0.99]"
+        >
+          {t.exit}
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div dir={dir} className="relative min-h-dvh bg-[#07070a] text-white">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_40%_at_80%_0%,rgba(191,255,60,0.08),transparent),radial-gradient(50%_35%_at_10%_100%,rgba(124,58,237,0.12),transparent)]" />
+      <div className="relative flex w-full">
+        {/* sidebar — desktop, reference layout */}
+        <aside
+          style={{ order: flipped ? 2 : 1 }}
+          className="sticky top-0 hidden h-dvh w-[272px] shrink-0 border-e border-white/10 bg-[#0a0f0d] lg:block"
+        >
+          {sidebarContent}
+        </aside>
+
+        {/* sidebar — phone drawer */}
+        {drawerOpen && (
+          <div className="fixed inset-0 z-40 lg:hidden">
+            <button type="button" aria-label={t.menu} onClick={() => setDrawerOpen(false)} className="absolute inset-0 bg-black/70" />
+            <aside className={`card-in absolute inset-y-0 w-[300px] max-w-[85vw] bg-[#0a0f0d] shadow-2xl ${flipped ? "end-0" : "start-0"}`}>
+              {sidebarContent}
+            </aside>
+          </div>
+        )}
+
+        <div style={{ order: flipped ? 1 : 2 }} className="min-w-0 flex-1 px-4 pb-24 pt-safe sm:px-5 lg:px-7 lg:pb-12">
+          {/* header */}
+          <header className="flex items-center justify-between gap-3 py-3">
+            <div className="flex items-center gap-3 lg:hidden">
+              <button type="button" onClick={() => setDrawerOpen(true)} aria-label={t.menu}
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 transition hover:bg-white/5">
+                <Icon className="h-5 w-5"><path d="M4 7h16M4 12h16M4 17h16" /></Icon>
+              </button>
+              <LogoMark className="h-9 w-9" />
+              <p className="text-[16px] font-bold" dir="ltr">{t.brand}</p>
+            </div>
+            <p className="hidden text-sm text-[#9a9aa0] lg:block" role="status">
+              {saveState === "saving" ? t.saving : saveState === "saved" ? t.saved : saveState === "failed" ? t.saveFailed : ""}
+            </p>
+            <div className="flex items-center gap-2">
+              <button type="button" onClick={onSwitchLang} aria-label={t.switchLang} className="rounded-full border border-white/20 px-4 py-2 text-sm font-medium transition hover:bg-white/5">
+                {t.switchLang}
+              </button>
+            </div>
+          </header>
+
+          <p className="py-1 text-[13px] text-[#9a9aa0] lg:hidden" role="status">
+            {saveState === "saving" ? t.saving : saveState === "saved" ? t.saved : saveState === "failed" ? t.saveFailed : ""}
+          </p>
+
+          {!data ? (
+            <p className="py-20 text-center text-[#b8b8bc]" role="status">{t.loading}</p>
+          ) : section === "overview" ? (
+            <main className="card-in space-y-4 pt-1">
+              <div>
+                <h1 className="text-[26px] font-bold leading-snug sm:text-[32px]">
+                  {t.welcome}{lang === "ar" ? "، " : ", "}{session.name} 👋
+                </h1>
+                <p className="mt-1.5 max-w-[560px] text-[15px] leading-relaxed text-[#b8b8bc]">{t.welcomeSub}</p>
+              </div>
+
+              <div className="grid gap-4 lg:grid-cols-2">
+              <section className={cardClass} aria-label={t.setupTitle}>
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="text-[17px] font-semibold">{t.setupTitle}</h2>
+                  <span className="text-[15px] font-bold text-[#bfff3c]">{setupPct}%</span>
+                </div>
+                <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-valuenow={setupPct} aria-valuemin={0} aria-valuemax={100} aria-label={t.setupTitle}>
+                  <div className="h-full rounded-full bg-[#bfff3c] transition-all" style={{ width: `${setupPct}%` }} />
+                </div>
+                {setupPct === 100 ? (
+                  <p className="mt-3 text-[15px] text-[#d6d6d9]">{t.setupDone}</p>
+                ) : (
+                  <ul className="mt-3 space-y-0.5">
+                    {checks.map((c) => (
+                      <li key={c.label}>
+                        <button type="button" onClick={() => setSection(c.go)} className="flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-start text-[14.5px] transition hover:bg-white/5">
+                          <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[13px] font-bold ${c.done ? "bg-[#bfff3c] text-black" : "border border-white/25 text-transparent"}`}>✓</span>
+                          <span className={c.done ? "text-[#9a9aa0]" : "text-[#e8e8ea]"}>{c.label}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+
+              <section className={cardClass} aria-label={t.channelsTitle}>
+                <h2 className="text-[17px] font-semibold">{t.channelsTitle}</h2>
+                <p className="mt-1 text-sm leading-relaxed text-[#b8b8bc]">{t.channelsSub}</p>
+                <div className="mt-3 grid gap-3">
+                  <div>
+                    <label htmlFor="tiktok-user" className={labelClass}>{t.tiktokUser}</label>
+                    <input id="tiktok-user" aria-label={t.tiktokUser} dir="ltr" placeholder={t.usernamePlaceholder} value={data.tiktokUsername}
+                      onChange={(e) => patch({ tiktokUsername: e.target.value.replace(/^@/, "") })} className={inputClass} />
+                    <p className="mt-1.5 text-[13px] text-[#9a9aa0]">{data.tiktokUsername.trim() ? t.savedChannel : t.notSavedChannel}</p>
+                  </div>
+                  <div>
+                    <label htmlFor="kick-user" className={labelClass}>{t.kickUser}</label>
+                    <input id="kick-user" aria-label={t.kickUser} dir="ltr" placeholder={t.usernamePlaceholder} value={data.kickUsername}
+                      onChange={(e) => patch({ kickUsername: e.target.value.replace(/^@/, "") })} className={inputClass} />
+                    <p className="mt-1.5 text-[13px] text-[#9a9aa0]">{data.kickUsername.trim() ? t.savedChannel : t.notSavedChannel}</p>
+                  </div>
+                </div>
+              </section>
+
+              </div>
+
+              <section aria-label={t.toolsTitle}>
+                <h2 className="mb-3 text-[17px] font-semibold">{t.toolsTitle}</h2>
+                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                  {([
+                    ["actions", t.actionsSub],
+                    ["overlays", t.overlaysDesc],
+                    ["goals", t.goalsDesc],
+                    ["commentator", t.commentatorDesc],
+                    ["bio", t.bioDesc],
+                  ] as [Section, string][]).map(([id, desc]) => (
+                    <button key={id} type="button" onClick={() => setSection(id)} aria-label={`${allLabels[id]} — ${t.open}`}
+                      className="rounded-2xl border border-white/10 bg-[#101013] p-4 text-start transition hover:border-[#bfff3c]/50">
+                      <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#bfff3c]/15 text-[#bfff3c]">
+                        <Icon className="h-6 w-6">{icons[id]}</Icon>
+                      </span>
+                      <span className="mt-3 block text-[16px] font-semibold">{allLabels[id]}</span>
+                      <span className="mt-1 block text-sm leading-relaxed text-[#b8b8bc]">{desc}</span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            </main>
+          ) : section === "alerts" ? (
+            <main className="card-in space-y-4 pt-1">
+              <div>
+                <h1 className="text-[24px] font-bold sm:text-[28px]">{t.alertsTitle}</h1>
+                <p className="mt-1 text-[15px] text-[#b8b8bc]">{t.alertsSub}</p>
+              </div>
+              <section className={cardClass}>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[16px] font-semibold">{t.alerts}</span>
+                  <span className="flex items-center gap-3">
+                    <span className="text-sm text-[#b8b8bc]">{data.alerts.enabled ? t.enabled : t.disabled}</span>
+                    <Toggle label={t.alerts} on={data.alerts.enabled} onChange={(v) => patch({ alerts: { ...data.alerts, enabled: v } })} />
+                  </span>
+                </div>
+                <div className="mt-5 grid grid-cols-3 gap-2" role="radiogroup" aria-label={t.alertsTitle}>
+                  {([["neon", t.styleNeon], ["minimal", t.styleMinimal], ["gold", t.styleGold]] as const).map(([style, label]) => (
+                    <button key={style} type="button" role="radio" aria-checked={data.alerts.style === style}
+                      onClick={() => patch({ alerts: { ...data.alerts, style } })}
+                      className={`rounded-xl border py-3 text-[15px] font-medium transition ${data.alerts.style === style ? "border-[#bfff3c] bg-[#bfff3c]/10 text-white" : "border-white/15 text-[#b8b8bc] hover:bg-white/5"}`}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-5 flex items-center justify-between gap-3">
+                  <span className="text-[15px] font-medium">{t.sound}</span>
+                  <Toggle label={t.sound} on={data.alerts.sound} onChange={(v) => patch({ alerts: { ...data.alerts, sound: v } })} />
+                </div>
+                <div className="mt-4">
+                  <label htmlFor="alert-volume" className={labelClass}>{t.volume}: {data.alerts.volume}%</label>
+                  <input id="alert-volume" aria-label={t.volume} type="range" min={0} max={100} value={data.alerts.volume}
+                    onChange={(e) => patch({ alerts: { ...data.alerts, volume: Number(e.target.value) } })}
+                    className="w-full accent-[#bfff3c]" />
+                </div>
+              </section>
+              <section className={cardClass} aria-label={t.preview}>
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="text-[16px] font-semibold">{t.preview}</h2>
+                  <button type="button" onClick={() => setAlertPreview((n) => n + 1)} className="rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-black transition hover:bg-[#e8e8e8] active:scale-[0.98]">
+                    {t.testAlert}
+                  </button>
+                </div>
+                <div className="relative mt-4 flex min-h-[150px] items-center justify-center overflow-hidden rounded-2xl bg-[#0a0618]">
+                  {alertPreview > 0 && data.alerts.enabled ? (
+                    <div key={alertPreview} className={`card-in rounded-2xl px-6 py-4 text-center ${
+                      data.alerts.style === "neon"
+                        ? "border border-[#bfff3c]/70 bg-black/70 shadow-[0_0_35px_rgba(191,255,60,0.35)]"
+                        : data.alerts.style === "gold"
+                          ? "border border-amber-300/70 bg-black/70 shadow-[0_0_35px_rgba(252,211,77,0.35)]"
+                          : "bg-white text-black"
+                    }`}>
+                      <p className="text-[22px]">🌹</p>
+                      <p className="mt-1 text-[16px] font-bold">{t.giftName}</p>
+                      <p className={`text-sm ${data.alerts.style === "minimal" ? "text-black/60" : "text-[#b8b8bc]"}`}>{t.giftFrom}</p>
+                    </div>
+                  ) : (
+                    <p className="px-4 text-center text-sm text-[#9a9aa0]">{data.alerts.enabled ? t.testAlert : t.disabled}</p>
+                  )}
+                </div>
+              </section>
+            </main>
+          ) : section === "overlays" ? (
+            <main className="card-in space-y-4 pt-1">
+              <div>
+                <h1 className="text-[24px] font-bold sm:text-[28px]">{t.overlaysTitle}</h1>
+                <p className="mt-1 text-[15px] text-[#b8b8bc]">{t.overlaysSub}</p>
+              </div>
+              <section className={cardClass}>
+                {([["chat", t.ovChat], ["goals", t.ovGoals], ["followers", t.ovFollowers]] as const).map(([key, label]) => (
+                  <div key={key} className="flex items-center justify-between gap-3 border-b border-white/5 py-3.5 last:border-0">
+                    <span className="text-[15px] font-medium">{label}</span>
+                    <Toggle label={label} on={data.overlays[key]} onChange={(v) => patch({ overlays: { ...data.overlays, [key]: v } })} />
+                  </div>
+                ))}
+                <p className="mb-2 mt-4 text-sm font-medium text-[#e8e8ea]">{t.accent}</p>
+                <div className="flex gap-3" role="radiogroup" aria-label={t.accent}>
+                  {(Object.keys(ACCENTS) as (keyof typeof ACCENTS)[]).map((accent) => (
+                    <button key={accent} type="button" role="radio" aria-checked={data.overlays.accent === accent} aria-label={accent}
+                      onClick={() => patch({ overlays: { ...data.overlays, accent } })}
+                      className={`h-11 w-11 rounded-full transition ${data.overlays.accent === accent ? "ring-2 ring-white ring-offset-2 ring-offset-[#101013]" : ""}`}
+                      style={{ backgroundColor: ACCENTS[accent] }} />
+                  ))}
+                </div>
+              </section>
+              <section className={cardClass} aria-label={t.preview}>
+                <h2 className="text-[16px] font-semibold">{t.preview}</h2>
+                <div className="relative mt-4 min-h-[190px] overflow-hidden rounded-2xl bg-[#0a0618] p-4">
+                  {data.overlays.goals && (
+                    <div className="absolute inset-x-4 top-4">
+                      <div className="flex justify-between text-[13px] font-medium">
+                        <span>{data.goal.title || t.goalsTitle}</span>
+                        <span dir="ltr">{data.goal.current}/{data.goal.target}</span>
+                      </div>
+                      <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-white/15">
+                        <div className="h-full rounded-full transition-all" style={{ width: `${goalPct}%`, backgroundColor: ACCENTS[data.overlays.accent] }} />
+                      </div>
+                    </div>
+                  )}
+                  {data.overlays.chat && (
+                    <div className="absolute bottom-4 start-4 space-y-1.5 text-[13px]">
+                      <p className="rounded-lg bg-black/55 px-2.5 py-1.5"><span style={{ color: ACCENTS[data.overlays.accent] }} className="font-semibold">viewer</span> 🔥🔥</p>
+                      <p className="rounded-lg bg-black/55 px-2.5 py-1.5"><span style={{ color: ACCENTS[data.overlays.accent] }} className="font-semibold">fan</span> 🌹</p>
+                    </div>
+                  )}
+                  {data.overlays.followers && (
+                    <p className="absolute bottom-4 end-4 rounded-lg bg-black/55 px-2.5 py-1.5 text-[13px]">
+                      {t.ovFollowers}: <span className="font-semibold" style={{ color: ACCENTS[data.overlays.accent] }}>new_fan</span>
+                    </p>
+                  )}
+                </div>
+                <p className="mt-3 text-sm leading-relaxed text-[#9a9aa0]">{t.overlayNote}</p>
+              </section>
+            </main>
+          ) : section === "goals" ? (
+            <main className="card-in space-y-4 pt-1">
+              <div>
+                <h1 className="text-[24px] font-bold sm:text-[28px]">{t.goalsTitle}</h1>
+                <p className="mt-1 text-[15px] text-[#b8b8bc]">{t.goalsSub}</p>
+              </div>
+              <section className={cardClass}>
+                <label htmlFor="goal-title" className={labelClass}>{t.goalTitleLabel}</label>
+                <input id="goal-title" aria-label={t.goalTitleLabel} placeholder={t.goalTitlePlaceholder} value={data.goal.title}
+                  onChange={(e) => patch({ goal: { ...data.goal, title: e.target.value } })} className={inputClass} />
+                <div className="mt-4 grid grid-cols-2 gap-4">
+                  <div>
+                    <label htmlFor="goal-target" className={labelClass}>{t.goalTarget}</label>
+                    <input id="goal-target" aria-label={t.goalTarget} type="number" min={1} value={data.goal.target}
+                      onChange={(e) => patch({ goal: { ...data.goal, target: Math.max(1, Number(e.target.value) || 1) } })} className={inputClass} />
+                  </div>
+                  <div>
+                    <label htmlFor="goal-current" className={labelClass}>{t.goalCurrent}</label>
+                    <input id="goal-current" aria-label={t.goalCurrent} type="number" min={0} value={data.goal.current}
+                      onChange={(e) => patch({ goal: { ...data.goal, current: Math.max(0, Number(e.target.value) || 0) } })} className={inputClass} />
+                  </div>
+                </div>
+                <div className="mt-5">
+                  <div className="flex justify-between text-sm font-medium">
+                    <span>{data.goal.title || t.goalsTitle}</span>
+                    <span dir="ltr">{data.goal.current}/{data.goal.target} · {goalPct}%</span>
+                  </div>
+                  <div className="mt-2 h-3 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-valuenow={goalPct} aria-valuemin={0} aria-valuemax={100} aria-label={t.goalsTitle}>
+                    <div className="h-full rounded-full bg-[#bfff3c] transition-all" style={{ width: `${goalPct}%` }} />
+                  </div>
+                </div>
+                <div className="mt-5 flex gap-3">
+                  <button type="button" onClick={() => patch({ goal: { ...data.goal, current: data.goal.current + 1 } })}
+                    className="h-[48px] flex-1 rounded-xl bg-white text-[15px] font-semibold text-black transition hover:bg-[#e8e8e8] active:scale-[0.99]">
+                    {t.goalAdd}
+                  </button>
+                  <button type="button" onClick={() => patch({ goal: { ...data.goal, current: 0 } })}
+                    className="h-[48px] rounded-xl border border-[#3a3a3f] px-6 text-[15px] font-medium transition hover:bg-white/5">
+                    {t.goalReset}
+                  </button>
+                </div>
+              </section>
+            </main>
+          ) : section === "commentator" ? (
+            <main className="card-in space-y-4 pt-1">
+              <div>
+                <h1 className="text-[24px] font-bold sm:text-[28px]">{t.commentatorTitle}</h1>
+                <p className="mt-1 text-[15px] text-[#b8b8bc]">{t.commentatorSub}</p>
+              </div>
+              <section className={cardClass}>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[16px] font-semibold">{t.commentator}</span>
+                  <span className="flex items-center gap-3">
+                    <span className="text-sm text-[#b8b8bc]">{data.commentator.enabled ? t.enabled : t.disabled}</span>
+                    <Toggle label={t.commentator} on={data.commentator.enabled} onChange={(v) => patch({ commentator: { ...data.commentator, enabled: v } })} />
+                  </span>
+                </div>
+                <p className="mb-2 mt-5 text-sm font-medium text-[#e8e8ea]">{t.voice}</p>
+                <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={t.voice}>
+                  {([["energetic", t.voiceEnergetic], ["calm", t.voiceCalm], ["funny", t.voiceFunny]] as const).map(([voice, label]) => (
+                    <button key={voice} type="button" role="radio" aria-checked={data.commentator.voice === voice}
+                      onClick={() => patch({ commentator: { ...data.commentator, voice } })}
+                      className={`rounded-xl border py-3 text-[15px] font-medium transition ${data.commentator.voice === voice ? "border-[#bfff3c] bg-[#bfff3c]/10 text-white" : "border-white/15 text-[#b8b8bc] hover:bg-white/5"}`}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-5">
+                  <label htmlFor="commentator-frequency" className={labelClass}>{t.frequency}: {data.commentator.frequency}</label>
+                  <input id="commentator-frequency" aria-label={t.frequency} type="range" min={1} max={10} value={data.commentator.frequency}
+                    onChange={(e) => patch({ commentator: { ...data.commentator, frequency: Number(e.target.value) } })}
+                    className="w-full accent-[#bfff3c]" />
+                  <p className="mt-1 text-[13px] text-[#9a9aa0]">{t.frequencyHint}</p>
+                </div>
+                <div className="mt-5 rounded-2xl bg-[#0a0618] p-4">
+                  <p className="text-[15px] leading-relaxed">🎙️ {t.testPhrase}</p>
+                  <button type="button" onClick={testVoice} className="mt-3 rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-black transition hover:bg-[#e8e8e8] active:scale-[0.98]">
+                    {t.testVoice}
+                  </button>
+                </div>
+              </section>
+            </main>
+          ) : section === "bio" ? (
+            <main className="card-in space-y-4 pt-1">
+              <div>
+                <h1 className="text-[24px] font-bold sm:text-[28px]">{t.bioTitle}</h1>
+                <p className="mt-1 text-[15px] text-[#b8b8bc]">{t.bioSub}</p>
+              </div>
+              <div className="grid items-start gap-5 xl:grid-cols-[1fr_320px]">
+                <section className={cardClass}>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="bio-username" className={labelClass}>{t.bioUsername}</label>
+                      <input id="bio-username" aria-label={t.bioUsername} dir="ltr" placeholder={t.usernamePlaceholder} value={data.bio.username}
+                        onChange={(e) => patch({ bio: { ...data.bio, username: e.target.value.replace(/^@/, "").replace(/\s/g, "") } })} className={inputClass} />
+                    </div>
+                    <div>
+                      <label htmlFor="bio-display" className={labelClass}>{t.bioDisplayName}</label>
+                      <input id="bio-display" aria-label={t.bioDisplayName} value={data.bio.displayName}
+                        onChange={(e) => patch({ bio: { ...data.bio, displayName: e.target.value } })} className={inputClass} />
+                    </div>
+                  </div>
+                  <div className="mt-4">
+                    <label htmlFor="bio-text" className={labelClass}>{t.bioText}</label>
+                    <input id="bio-text" aria-label={t.bioText} placeholder={t.bioTextPlaceholder} value={data.bio.bio}
+                      onChange={(e) => patch({ bio: { ...data.bio, bio: e.target.value } })} className={inputClass} />
+                  </div>
+                  <h2 className="mb-3 mt-6 text-[16px] font-semibold">{t.links}</h2>
+                  {data.bio.links.length === 0 && <p className="text-sm text-[#9a9aa0]">{t.noLinks}</p>}
+                  <div className="space-y-3">
+                    {data.bio.links.map((link, i) => (
+                      <div key={i} className="grid gap-2 sm:grid-cols-[1fr_1.4fr_auto]">
+                        <input aria-label={`${t.linkTitle} ${i + 1}`} placeholder={t.linkTitle} value={link.title}
+                          onChange={(e) => {
+                            const links = data.bio.links.map((l, j) => (j === i ? { ...l, title: e.target.value } : l));
+                            patch({ bio: { ...data.bio, links } });
+                          }} className={inputClass} />
+                        <input aria-label={`${t.linkUrl} ${i + 1}`} dir="ltr" placeholder="https://…" value={link.url}
+                          onChange={(e) => {
+                            const links = data.bio.links.map((l, j) => (j === i ? { ...l, url: e.target.value } : l));
+                            patch({ bio: { ...data.bio, links } });
+                          }} className={inputClass} />
+                        <button type="button" aria-label={`${t.removeLink} ${i + 1}`}
+                          onClick={() => patch({ bio: { ...data.bio, links: data.bio.links.filter((_, j) => j !== i) } })}
+                          className="h-[48px] rounded-xl border border-[#3a3a3f] px-4 text-sm font-medium transition hover:bg-white/5">
+                          {t.removeLink}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                  {data.bio.links.length < 8 && (
+                    <button type="button"
+                      onClick={() => patch({ bio: { ...data.bio, links: [...data.bio.links, { title: "", url: "" }] } })}
+                      className="mt-4 h-[48px] w-full rounded-xl border border-dashed border-white/25 text-[15px] font-medium transition hover:bg-white/5">
+                      + {t.addLink}
+                    </button>
+                  )}
+                </section>
+                <section className="mx-auto w-full max-w-[320px] rounded-[28px] border border-white/15 bg-[#0a0618] p-5 text-center" aria-label={t.preview}>
+                  <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#bfff3c]/15 text-[26px] font-bold text-[#bfff3c]">
+                    {(data.bio.displayName || session.name).slice(0, 1)}
+                  </div>
+                  <p className="mt-3 text-[17px] font-bold">{data.bio.displayName || session.name}</p>
+                  {data.bio.username && <p className="text-sm text-[#9a9aa0]" dir="ltr">@{data.bio.username}</p>}
+                  {data.bio.bio && <p className="mt-2 text-sm leading-relaxed text-[#d6d6d9]">{data.bio.bio}</p>}
+                  <div className="mt-4 space-y-2">
+                    {data.bio.links.filter((l) => l.title.trim()).map((link, i) => (
+                      <a key={i} href={link.url.startsWith("http") ? link.url : `https://${link.url}`} target="_blank" rel="noreferrer"
+                        className="block rounded-xl bg-white px-4 py-3 text-[15px] font-semibold text-black transition hover:bg-[#e8e8e8]">
+                        {link.title}
+                      </a>
+                    ))}
+                  </div>
+                  <p className="mt-5 flex items-center justify-center gap-2 text-[12px] text-[#9a9aa0]">
+                    <LogoMark className="h-4 w-4" /> {t.brand}
+                  </p>
+                </section>
+              </div>
+            </main>
+          ) : section === "actions" ? (
+            <main className="card-in space-y-4 pt-1">
+              <div>
+                <h1 className="text-[24px] font-bold sm:text-[28px]">{t.actionsTitle}</h1>
+                <p className="mt-1 text-[15px] text-[#b8b8bc]">{t.actionsSub}</p>
+              </div>
+              <section className={cardClass}>
+                {([["giftSound", t.actGiftSound], ["followThanks", t.actFollowThanks], ["likeMilestone", t.actLikeMilestone]] as const).map(([key, label]) => (
+                  <div key={key} className="flex items-center justify-between gap-3 border-b border-white/5 py-4 last:border-0">
+                    <span className="text-[15px] font-medium">{label}</span>
+                    <Toggle label={label} on={data.actions[key]} onChange={(v) => patch({ actions: { ...data.actions, [key]: v } })} />
+                  </div>
+                ))}
+              </section>
+            </main>
+          ) : section === "tts" ? (
+            <main className="card-in space-y-4 pt-1">
+              <div>
+                <h1 className="text-[24px] font-bold sm:text-[28px]">{t.ttsTitle}</h1>
+                <p className="mt-1 text-[15px] text-[#b8b8bc]">{t.ttsSub}</p>
+              </div>
+              <section className={cardClass}>
+                <label htmlFor="tts-text" className={labelClass}>{t.ttsTitle}</label>
+                <input id="tts-text" aria-label={t.ttsTitle} placeholder={t.ttsPlaceholder} value={ttsText}
+                  onChange={(e) => setTtsText(e.target.value)} className={inputClass} />
+                <div className="mt-5">
+                  <label htmlFor="tts-rate" className={labelClass}>{t.ttsRate}: {data.tts.rate.toFixed(1)}</label>
+                  <input id="tts-rate" aria-label={t.ttsRate} type="range" min={0.5} max={2} step={0.1} value={data.tts.rate}
+                    onChange={(e) => patch({ tts: { ...data.tts, rate: Number(e.target.value) } })} className="w-full accent-[#bfff3c]" />
+                </div>
+                <div className="mt-4">
+                  <label htmlFor="tts-pitch" className={labelClass}>{t.ttsPitch}: {data.tts.pitch.toFixed(1)}</label>
+                  <input id="tts-pitch" aria-label={t.ttsPitch} type="range" min={0} max={2} step={0.1} value={data.tts.pitch}
+                    onChange={(e) => patch({ tts: { ...data.tts, pitch: Number(e.target.value) } })} className="w-full accent-[#bfff3c]" />
+                </div>
+                <button type="button"
+                  onClick={() => {
+                    try {
+                      const utterance = new SpeechSynthesisUtterance(ttsText.trim() || t.testPhrase);
+                      utterance.lang = lang === "ar" ? "ar-SA" : "en-US";
+                      utterance.rate = data.tts.rate;
+                      utterance.pitch = data.tts.pitch;
+                      window.speechSynthesis.cancel();
+                      window.speechSynthesis.speak(utterance);
+                    } catch { /* preview text stays visible */ }
+                  }}
+                  className="mt-5 h-[52px] w-full rounded-xl bg-white text-[16px] font-semibold text-black transition hover:bg-[#e8e8e8] active:scale-[0.99]">
+                  {t.ttsSpeak}
+                </button>
+              </section>
+            </main>
+          ) : section === "chat" ? (
+            <main className="card-in space-y-4 pt-1">
+              <div>
+                <h1 className="text-[24px] font-bold sm:text-[28px]">{t.chatTitle}</h1>
+                <p className="mt-1 text-[15px] text-[#b8b8bc]">{t.chatSub}</p>
+              </div>
+              <section className={cardClass}>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[15px] font-medium">{t.ovChat}</span>
+                  <Toggle label={t.ovChat} on={data.overlays.chat} onChange={(v) => patch({ overlays: { ...data.overlays, chat: v } })} />
+                </div>
+                <div className="mt-4 flex items-center justify-between gap-3">
+                  <span className="text-[15px] font-medium">{t.chatShowNames}</span>
+                  <Toggle label={t.chatShowNames} on={data.chat.showNames} onChange={(v) => patch({ chat: { ...data.chat, showNames: v } })} />
+                </div>
+                <div className="mt-5">
+                  <label htmlFor="chat-font" className={labelClass}>{t.chatFontSize}: {data.chat.fontSize}</label>
+                  <input id="chat-font" aria-label={t.chatFontSize} type="range" min={12} max={28} value={data.chat.fontSize}
+                    onChange={(e) => patch({ chat: { ...data.chat, fontSize: Number(e.target.value) } })} className="w-full accent-[#bfff3c]" />
+                </div>
+              </section>
+              <section className={cardClass} aria-label={t.preview}>
+                <h2 className="text-[16px] font-semibold">{t.preview}</h2>
+                <div className="mt-4 space-y-2 rounded-2xl bg-[#0a0618] p-4" style={{ fontSize: data.chat.fontSize }}>
+                  <p className="w-fit rounded-lg bg-black/55 px-3 py-2">{data.chat.showNames && <span className="font-semibold text-[#bfff3c]">viewer </span>}🔥🔥🔥</p>
+                  <p className="w-fit rounded-lg bg-black/55 px-3 py-2">{data.chat.showNames && <span className="font-semibold text-[#bfff3c]">fan </span>}🌹</p>
+                </div>
+              </section>
+            </main>
+          ) : section === "events" ? (
+            <main className="card-in space-y-4 pt-1">
+              <div>
+                <h1 className="text-[24px] font-bold sm:text-[28px]">{t.eventsTitle}</h1>
+                <p className="mt-1 text-[15px] text-[#b8b8bc]">{t.eventsSub}</p>
+              </div>
+              <section className={cardClass}>
+                {data.events.length === 0 ? (
+                  <p className="text-[15px] text-[#9a9aa0]">{t.eventsEmpty}</p>
+                ) : (
+                  <ul className="space-y-2">
+                    {[...data.events].reverse().map((event) => (
+                      <li key={event.id} className="flex items-center justify-between gap-3 rounded-xl bg-white/[0.04] px-4 py-3">
+                        <span className="text-[15px]">{event.label}</span>
+                        <span className="shrink-0 text-[13px] text-[#9a9aa0]">
+                          {new Date(event.at).toLocaleTimeString(lang === "ar" ? "ar" : "en", { hour: "2-digit", minute: "2-digit" })}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <div className="mt-5 flex gap-3">
+                  <button type="button"
+                    onClick={() => patch({ events: [...data.events.slice(-19), { id: `${Date.now()}`, label: t.testEventLabel, at: Date.now() }] })}
+                    className="h-[48px] flex-1 rounded-xl bg-white text-[15px] font-semibold text-black transition hover:bg-[#e8e8e8] active:scale-[0.99]">
+                    {t.eventsTest}
+                  </button>
+                  {data.events.length > 0 && (
+                    <button type="button" onClick={() => patch({ events: [] })}
+                      className="h-[48px] rounded-xl border border-[#3a3a3f] px-6 text-[15px] font-medium transition hover:bg-white/5">
+                      {t.eventsClear}
+                    </button>
+                  )}
+                </div>
+              </section>
+            </main>
+          ) : section === "games" || section === "wheel" || section === "gamesArena" ? (
+            <main className="card-in space-y-4 pt-1">
+              <div>
+                <h1 className="text-[24px] font-bold sm:text-[28px]">{t.gamesTitle}</h1>
+                <p className="mt-1 text-[15px] text-[#b8b8bc]">{t.gamesSub}</p>
+              </div>
+              <section className={`${cardClass} text-center`}>
+                <div className={`mx-auto flex h-44 w-44 items-center justify-center rounded-full border-4 border-[#bfff3c]/60 bg-[#0a0618] text-[44px] ${spinning ? "animate-spin" : ""}`} aria-hidden="true">
+                  🎡
+                </div>
+                {spinResult && !spinning && (
+                  <p className="mt-4 text-[18px] font-bold" role="status">{t.spinResult}: {spinResult}</p>
+                )}
+                <button type="button" disabled={spinning}
+                  onClick={() => {
+                    setSpinning(true);
+                    setSpinResult(null);
+                    const prizes = lang === "ar"
+                      ? ["وردة 🌹", "قلب ❤️", "نجمة ⭐", "تاج 👑", "حظ أوفر", "هدية كبيرة 🎁"]
+                      : ["Rose 🌹", "Heart ❤️", "Star ⭐", "Crown 👑", "Better luck", "Big gift 🎁"];
+                    window.setTimeout(() => {
+                      setSpinResult(prizes[Math.floor(Math.random() * prizes.length)] ?? prizes[0] ?? "");
+                      setSpinning(false);
+                    }, 1200);
+                  }}
+                  className="mt-5 h-[52px] w-full rounded-xl bg-white text-[16px] font-semibold text-black transition hover:bg-[#e8e8e8] active:scale-[0.99] disabled:opacity-60">
+                  {spinning ? t.spinning : t.spin}
+                </button>
+              </section>
+            </main>
+          ) : section === "streamlabs" ? (
+            <main className="card-in space-y-4 pt-1">
+              <div>
+                <h1 className="text-[24px] font-bold sm:text-[28px]">{t.streamlabsTitle}</h1>
+                <p className="mt-1 text-[15px] text-[#b8b8bc]">{t.streamlabsSub}</p>
+              </div>
+              <section className={cardClass}>
+                <label htmlFor="streamlabs-user" className={labelClass}>{t.streamlabsUser}</label>
+                <input id="streamlabs-user" aria-label={t.streamlabsUser} dir="ltr" placeholder={t.usernamePlaceholder} value={data.streamlabsUsername}
+                  onChange={(e) => patch({ streamlabsUsername: e.target.value.replace(/^@/, "") })} className={inputClass} />
+                <p className="mt-1.5 text-[13px] text-[#9a9aa0]">{data.streamlabsUsername.trim() ? t.savedChannel : t.notSavedChannel}</p>
+              </section>
+            </main>
+          ) : SUBTOOLS.some((x) => x.id === section) ? (
+            <main className="card-in space-y-4 pt-1">
+              {(() => {
+                const tool = SUBTOOLS.find((x) => x.id === section) ?? SUBTOOLS[0]!;
+                const enabled = data.tools[tool.id] ?? true;
+                return (
+                  <>
+                    <div>
+                      <h1 className="text-[24px] font-bold sm:text-[28px]">{lang === "ar" ? tool.ar : tool.en}</h1>
+                      <p className="mt-1 text-[15px] text-[#b8b8bc]">{lang === "ar" ? tool.descAr : tool.descEn}</p>
+                    </div>
+                    <section className={`${cardClass} space-y-5`}>
+                      <div className="flex items-center gap-4">
+                        <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#bfff3c]/25 to-[#8b5cf6]/25 text-[#d8f34e]">
+                          <Icon className="h-7 w-7">{icons[tool.id]}</Icon>
+                        </span>
+                        <span className="text-[16px] font-bold">{lang === "ar" ? tool.ar : tool.en}</span>
+                        {tool.badge && (
+                          <span className="ms-auto rounded-md bg-gradient-to-l from-[#8b5cf6] to-[#c084fc] px-2 py-0.5 text-[10px] font-bold tracking-wide text-white" dir="ltr">
+                            {tool.badge}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center justify-between gap-4">
+                        <span className="text-[15px] font-semibold">{t.toolEnabled}</span>
+                        <Toggle
+                          on={enabled}
+                          onChange={(v) => patch({ tools: { ...data.tools, [tool.id]: v } })}
+                          label={t.toolEnabled}
+                        />
+                      </div>
+                      {tool.id === "kickLink" ? (
+                        <div>
+                          <label htmlFor="kick-link-user" className={labelClass}>{t.kickUser}</label>
+                          <input id="kick-link-user" aria-label={t.kickUser} dir="ltr" placeholder={t.usernamePlaceholder} value={data.kickUsername}
+                            onChange={(e) => patch({ kickUsername: e.target.value.replace(/^@/, "") })} className={inputClass} />
+                          <p className="mt-1.5 text-[13px] text-[#9a9aa0]">{data.kickUsername.trim() ? t.savedChannel : t.notSavedChannel}</p>
+                        </div>
+                      ) : tool.id === "streamDoctor" ? (
+                        <ul className="space-y-2.5 text-[15px]">
+                          {[
+                            { ok: Boolean(data.tiktokUsername.trim() || data.kickUsername.trim()), label: t.checkChannel },
+                            { ok: data.alerts.enabled, label: t.checkAlerts },
+                            { ok: Boolean(data.goal.title.trim()), label: t.checkGoal },
+                            { ok: data.bio.links.length > 0, label: t.checkBio },
+                          ].map((c) => (
+                            <li key={c.label} className="flex items-center gap-2.5">
+                              <span className={`flex h-6 w-6 items-center justify-center rounded-full text-[13px] font-black ${c.ok ? "bg-[#bfff3c] text-black" : "bg-white/10 text-[#9a9aa0]"}`}>
+                                {c.ok ? "✓" : "!"}
+                              </span>
+                              <span className={c.ok ? "text-white" : "text-[#c9c9cd]"}>{c.label}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : tool.id === "streamSummary" ? (
+                        <div className="grid grid-cols-3 gap-3 text-center">
+                          <div className="rounded-2xl bg-white/[0.05] px-2 py-4">
+                            <p className="text-[22px] font-black text-[#bfff3c]">{data.events.length}</p>
+                            <p className="text-[12.5px] text-[#a8a29e]">{t.events}</p>
+                          </div>
+                          <div className="rounded-2xl bg-white/[0.05] px-2 py-4">
+                            <p className="text-[22px] font-black text-[#bfff3c]">{data.goal.current}/{data.goal.target}</p>
+                            <p className="text-[12.5px] text-[#a8a29e]">{t.goals}</p>
+                          </div>
+                          <div className="rounded-2xl bg-white/[0.05] px-2 py-4">
+                            <p className="text-[22px] font-black text-[#bfff3c]">{data.bio.links.length}</p>
+                            <p className="text-[12.5px] text-[#a8a29e]">{t.bio}</p>
+                          </div>
+                        </div>
+                      ) : (
+                        <div>
+                          <label htmlFor="tool-text" className={labelClass}>{t.toolTextLabel}</label>
+                          <input id="tool-text" aria-label={t.toolTextLabel} value={data.toolTexts[tool.id] ?? ""}
+                            onChange={(e) => patch({ toolTexts: { ...data.toolTexts, [tool.id]: e.target.value } })}
+                            className={inputClass} />
+                        </div>
+                      )}
+                      <p className="text-[13.5px] leading-6 text-[#9a9aa0]">{t.toolNote}</p>
+                    </section>
+                  </>
+                );
+              })()}
+            </main>
+          ) : (
+            <main className="card-in space-y-4 pt-1">
+              <h1 className="text-[24px] font-bold sm:text-[28px]">{t.settingsTitle}</h1>
+              <section className={cardClass} aria-label={t.account}>
+                <h2 className="text-[16px] font-semibold">{t.account}</h2>
+                <dl className="mt-4 space-y-3 text-[15px]">
+                  <div className="flex justify-between gap-4"><dt className="text-[#9a9aa0]">{t.name}</dt><dd className="font-medium">{session.name}</dd></div>
+                  <div className="flex justify-between gap-4"><dt className="text-[#9a9aa0]">{t.email}</dt><dd className="font-medium" dir="ltr">{session.email}</dd></div>
+                </dl>
+                <div className="mt-5 flex items-center justify-between gap-3 border-t border-white/5 pt-4">
+                  <span className="text-[15px] font-medium">{t.language}</span>
+                  <button type="button" onClick={onSwitchLang} aria-label={t.switchLang} className="rounded-full border border-white/20 px-4 py-2 text-sm font-medium transition hover:bg-white/5">
+                    {t.switchLang}
+                  </button>
+                </div>
+                <button type="button" onClick={onLogout} className="mt-5 h-[52px] w-full rounded-xl bg-white text-[16px] font-semibold text-black transition hover:bg-[#e8e8e8] active:scale-[0.99]">
+                  {t.logout}
+                </button>
+              </section>
+            </main>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
