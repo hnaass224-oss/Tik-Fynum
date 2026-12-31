@@ -28,7 +28,26 @@ const dashboardDataSchema = z.object({
     goals: z.boolean(),
     followers: z.boolean(),
     accent: z.enum(["lime", "cyan", "violet", "pink"]),
+    design: z.string().max(60).optional(),
+    favorites: z.array(z.string().max(60)).max(200).optional(),
+    color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+    size: z.number().int().min(60).max(140).optional(),
+    position: z.enum(["top", "bottom", "start", "end"]).optional(),
   }),
+  goalList: z
+    .array(
+      z.object({
+        id: z.string().max(40),
+        type: z.enum(["followers", "gifts", "likes", "viewers", "subs", "custom"]),
+        title: z.string().trim().max(80),
+        current: z.number().int().min(0).max(10000000),
+        target: z.number().int().min(1).max(10000000),
+        style: z.enum(["neon", "striped", "glow", "minimal"]),
+        color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+      }),
+    )
+    .max(12)
+    .optional(),
   goal: z.object({
     title: z.string().trim().max(80),
     target: z.number().int().min(1).max(1000000),
@@ -872,7 +891,22 @@ export const Actions = {
             goals: z.boolean(),
             followers: z.boolean(),
             accent: z.enum(["lime", "cyan", "violet", "pink"]),
+            design: z.string().nullable(),
+            color: z.string().nullable(),
+            size: z.number(),
+            position: z.enum(["top", "bottom", "start", "end"]),
           }),
+          goalList: z.array(
+            z.object({
+              id: z.string(),
+              type: z.string(),
+              title: z.string(),
+              current: z.number(),
+              target: z.number(),
+              style: z.string(),
+              color: z.string(),
+            }),
+          ),
           goal: z.object({
             title: z.string(),
             target: z.number(),
@@ -961,7 +995,12 @@ export const Actions = {
             goals: data?.overlays.goals ?? true,
             followers: data?.overlays.followers ?? false,
             accent: data?.overlays.accent ?? "lime",
+            design: data?.overlays.design ?? null,
+            color: data?.overlays.color ?? null,
+            size: data?.overlays.size ?? 100,
+            position: data?.overlays.position ?? "bottom",
           },
+          goalList: data?.goalList ?? [],
           goal: {
             title: data?.goal.title ?? "",
             target: data?.goal.target ?? 100,

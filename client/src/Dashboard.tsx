@@ -22,7 +22,13 @@ type DashboardData = {
   tiktokUsername: string;
   kickUsername: string;
   alerts: { enabled: boolean; style: "neon" | "minimal" | "gold"; sound: boolean; volume: number; template: string; favorites: string[]; library: string[] };
-  overlays: { chat: boolean; goals: boolean; followers: boolean; accent: "lime" | "cyan" | "violet" | "pink" };
+  overlays: {
+    chat: boolean; goals: boolean; followers: boolean;
+    accent: "lime" | "cyan" | "violet" | "pink";
+    design: string; favorites: string[]; color: string; size: number;
+    position: "top" | "bottom" | "start" | "end";
+  };
+  goalList: GoalItem[];
   goal: { title: string; target: number; current: number };
   commentator: { enabled: boolean; voice: "energetic" | "calm" | "funny"; frequency: number };
   actions: { giftSound: boolean; followThanks: boolean; likeMilestone: boolean };
@@ -76,7 +82,8 @@ const DEFAULTS: DashboardData = {
   tiktokUsername: "",
   kickUsername: "",
   alerts: { enabled: true, style: "neon", sound: true, volume: 70, template: "", favorites: [], library: [] },
-  overlays: { chat: true, goals: true, followers: false, accent: "lime" },
+  overlays: { chat: true, goals: true, followers: false, accent: "lime", design: "", favorites: [], color: "#bfff3c", size: 100, position: "bottom" },
+  goalList: [],
   goal: { title: "", target: 100, current: 0 },
   commentator: { enabled: false, voice: "energetic", frequency: 5 },
   actions: { giftSound: true, followThanks: true, likeMilestone: false },
@@ -231,6 +238,30 @@ const STRINGS = {
     frequencyHint: "من 1 (نادراً) إلى 10 (باستمرار)",
     testVoice: "تجربة الصوت",
     testPhrase: "يا سلام! وصلت هدية جديدة، شكراً لدعمكم!",
+    overlayGalleryTitle: "معرض تصاميم المتراكبات",
+    overlayGallerySub: "تصاميم أوفرلاي أصلية بهوية Tik Fynum بمعاينات حية، اختر وخصّص وانسخ رابط OBS.",
+    designsCount: "تصميم",
+    customizeOverlay: "تخصيص التصميم",
+    overlayColor: "لون التصميم",
+    overlaySize: "الحجم",
+    overlayPosition: "الموضع",
+    posTop: "أعلى",
+    posBottom: "أسفل",
+    posStart: "البداية",
+    posEnd: "النهاية",
+    searchDesigns: "ابحث عن تصميم…",
+    noDesigns: "ما في تصاميم مطابقة. جرّب بحثاً أو فلتراً تاني.",
+    goalsListTitle: "أهدافك",
+    addGoal: "إضافة هدف",
+    goalType: "نوع الهدف",
+    barStyle: "تصميم الشريط",
+    barNeon: "نيون",
+    barStriped: "مخطط",
+    barGlow: "متوهج",
+    barMinimal: "بسيط",
+    removeGoal: "حذف",
+    goalsEmpty: "لسا ما عندك أهداف. اختر نوع هدف فوق وضيفه.",
+    goalObsNote: "أهدافك بتظهر برابط OBS للأوفرلاي وبتتحدث لحالها.",
     galleryTitle: "معرض الأليرتات",
     gallerySub: "قوالب تنبيهات أصلية بهوية Tik Fynum، معاينة متحركة حية لكل قالب.",
     tabGallery: "المعرض",
@@ -423,6 +454,30 @@ const STRINGS = {
     frequencyHint: "From 1 (rarely) to 10 (constantly)",
     testVoice: "Test voice",
     testPhrase: "Wow! A new gift just arrived, thank you for your support!",
+    overlayGalleryTitle: "Overlay designs gallery",
+    overlayGallerySub: "Original overlay designs in Tik Fynum identity with live previews. Pick, customize, copy the OBS link.",
+    designsCount: "designs",
+    customizeOverlay: "Customize design",
+    overlayColor: "Design color",
+    overlaySize: "Size",
+    overlayPosition: "Position",
+    posTop: "Top",
+    posBottom: "Bottom",
+    posStart: "Start",
+    posEnd: "End",
+    searchDesigns: "Search designs…",
+    noDesigns: "No matching designs. Try another search or filter.",
+    goalsListTitle: "Your goals",
+    addGoal: "Add goal",
+    goalType: "Goal type",
+    barStyle: "Bar style",
+    barNeon: "Neon",
+    barStriped: "Striped",
+    barGlow: "Glowing",
+    barMinimal: "Minimal",
+    removeGoal: "Delete",
+    goalsEmpty: "No goals yet. Pick a goal type above and add one.",
+    goalObsNote: "Your goals appear in the OBS overlay link and update automatically.",
     galleryTitle: "Alerts gallery",
     gallerySub: "Original alert templates in Tik Fynum identity, with a live animated preview for each.",
     tabGallery: "Gallery",
@@ -648,6 +703,16 @@ export function Dashboard({
           ? {
               ...DEFAULTS,
               ...saved,
+              overlays: {
+                ...DEFAULTS.overlays,
+                ...saved.overlays,
+                design: saved.overlays.design ?? "",
+                favorites: saved.overlays.favorites ?? [],
+                color: saved.overlays.color ?? "#bfff3c",
+                size: saved.overlays.size ?? 100,
+                position: saved.overlays.position ?? "bottom",
+              },
+              goalList: saved.goalList ?? [],
               alerts: {
                 ...DEFAULTS.alerts,
                 ...saved.alerts,
@@ -694,7 +759,7 @@ export function Dashboard({
   const overlayTokenQuery = useQuery({
     queryKey: ["overlay-token", session.token],
     queryFn: () => api.getOverlayToken({ sessionToken: session.token }),
-    enabled: section === "overlays" || section === "bio",
+    enabled: section === "overlays" || section === "bio" || section === "goals",
   });
   const [linkCopied, setLinkCopied] = useState(false);
   const [badgeCopied, setBadgeCopied] = useState<string | null>(null);
@@ -705,6 +770,10 @@ export function Dashboard({
   const [gallerySearch, setGallerySearch] = useState("");
   const [previewTpl, setPreviewTpl] = useState<string | null>(null);
   const [previewReplay, setPreviewReplay] = useState(0);
+  const [ovFilter, setOvFilter] = useState<"all" | "popular" | "favorites" | "new">("all");
+  const [ovCategory, setOvCategory] = useState<string>("all");
+  const [ovSearch, setOvSearch] = useState("");
+  const [ovPreview, setOvPreview] = useState<string | null>(null);
   const overlayToken = overlayTokenQuery.data?.token ?? null;
   const inFrame = window.self !== window.top;
   const overlayLink = overlayToken
@@ -1457,6 +1526,218 @@ export function Dashboard({
                   ))}
                 </div>
               </section>
+              {(() => {
+                const query = ovSearch.trim().toLowerCase();
+                const visible = OVERLAY_DESIGNS.filter((d) => {
+                  if (ovFilter === "popular" && !d.popular) return false;
+                  if (ovFilter === "new" && !d.isNew) return false;
+                  if (ovFilter === "favorites" && !data.overlays.favorites.includes(d.id)) return false;
+                  if (ovCategory !== "all" && d.category !== ovCategory) return false;
+                  if (query) {
+                    const cat = OVERLAY_CATEGORIES.find((x) => x.key === d.category);
+                    const th = OVERLAY_THEMES.find((x) => x.key === d.theme);
+                    const hay = `${cat?.ar} ${cat?.en} ${th?.ar} ${th?.en} ${th?.nameAr} ${th?.nameEn}`.toLowerCase();
+                    if (!hay.includes(query)) return false;
+                  }
+                  return true;
+                });
+                const chip = (active: boolean) =>
+                  `h-10 shrink-0 rounded-full px-4 text-[13px] font-semibold transition ${
+                    active ? "bg-[#bfff3c] text-black" : "border border-white/15 bg-white/[0.04] text-white hover:bg-white/[0.08]"
+                  }`;
+                const previewDesign = ovPreview ? overlayDesignById(ovPreview) : overlayDesignById(data.overlays.design);
+                return (
+                  <>
+                    <section className={cardClass} aria-label={t.overlayGalleryTitle}>
+                      <div className="flex flex-wrap items-end justify-between gap-2">
+                        <div>
+                          <h2 className="text-[20px] font-bold">{t.overlayGalleryTitle}</h2>
+                          <p className="mt-1 text-[14px] text-[#b8b8bc]">{t.overlayGallerySub}</p>
+                        </div>
+                        <span className="rounded-full bg-[#bfff3c]/12 px-3 py-1 text-[13px] font-bold text-[#bfff3c]">
+                          {OVERLAY_DESIGNS.length} {t.designsCount}
+                        </span>
+                      </div>
+                      <input
+                        aria-label={t.searchDesigns}
+                        placeholder={t.searchDesigns}
+                        value={ovSearch}
+                        onChange={(e) => setOvSearch(e.target.value)}
+                        className={`${inputClass} mt-4`}
+                      />
+                      <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label={t.filterAll}>
+                        {(
+                          [
+                            ["all", t.filterAll],
+                            ["popular", t.filterPopular],
+                            ["favorites", t.tabFavorites],
+                            ["new", t.filterNew],
+                          ] as const
+                        ).map(([filter, label]) => (
+                          <button key={filter} type="button" role="radio" aria-checked={ovFilter === filter} onClick={() => setOvFilter(filter)} className={chip(ovFilter === filter)}>
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label={t.overlayGalleryTitle}>
+                        <button type="button" role="radio" aria-checked={ovCategory === "all"} onClick={() => setOvCategory("all")} className={chip(ovCategory === "all")}>
+                          {t.filterAll}
+                        </button>
+                        {OVERLAY_CATEGORIES.map((cat) => (
+                          <button key={cat.key} type="button" role="radio" aria-checked={ovCategory === cat.key} onClick={() => setOvCategory(cat.key)} className={chip(ovCategory === cat.key)}>
+                            {lang === "ar" ? cat.ar : cat.en}
+                          </button>
+                        ))}
+                      </div>
+                      {previewDesign && (
+                        <div className="mt-5 rounded-2xl bg-[#0a0618] p-4" aria-label={t.preview}>
+                          <div
+                            className={`flex ${data.overlays.position === "top" ? "items-start" : data.overlays.position === "bottom" ? "items-end" : "items-center"} min-h-[150px]`}
+                          >
+                            <div className={`w-full max-w-[420px] ${data.overlays.position === "end" ? "ms-auto" : data.overlays.position === "start" ? "me-auto" : "mx-auto"}`}>
+                              <OverlayDesignPreview design={previewDesign} lang={lang} colorOverride={data.overlays.color} scale={data.overlays.size / 100} />
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                      {visible.length === 0 ? (
+                        <p className="mt-6 text-center text-[14px] text-[#9a9aa0]">{t.noDesigns}</p>
+                      ) : (
+                        <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                          {visible.map((d) => {
+                            const cat = OVERLAY_CATEGORIES.find((x) => x.key === d.category)!;
+                            const th = OVERLAY_THEMES.find((x) => x.key === d.theme)!;
+                            const isFav = data.overlays.favorites.includes(d.id);
+                            const isUsed = data.overlays.design === d.id;
+                            const name = lang === "ar" ? `${th.nameAr} — ${cat.ar}` : `${th.nameEn} — ${cat.en}`;
+                            return (
+                              <article key={d.id} className={`rounded-2xl border bg-white/[0.03] p-3.5 ${isUsed ? "border-[#bfff3c]/70" : "border-white/10"}`} aria-label={name}>
+                                <OverlayDesignPreview design={d} lang={lang} />
+                                <div className="mt-3 flex items-start justify-between gap-2">
+                                  <h3 className="text-[14px] font-bold leading-snug">{name}</h3>
+                                  <button
+                                    type="button"
+                                    aria-label={`${t.favorite} ${name}`}
+                                    aria-pressed={isFav}
+                                    onClick={() =>
+                                      patch({
+                                        overlays: {
+                                          ...data.overlays,
+                                          favorites: isFav
+                                            ? data.overlays.favorites.filter((f) => f !== d.id)
+                                            : [...data.overlays.favorites, d.id],
+                                        },
+                                      })
+                                    }
+                                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[16px] transition ${
+                                      isFav ? "bg-rose-500/20 text-rose-400" : "bg-white/5 text-[#9a9aa0] hover:text-rose-400"
+                                    }`}
+                                  >
+                                    {isFav ? "♥" : "♡"}
+                                  </button>
+                                </div>
+                                <div className="mt-1.5 flex flex-wrap gap-1.5 text-[11px] font-semibold">
+                                  <span className="rounded-full bg-white/8 px-2.5 py-0.5 text-[#d6d6d9]">{lang === "ar" ? cat.ar : cat.en}</span>
+                                  <span className="rounded-full px-2.5 py-0.5" style={{ backgroundColor: `${th.color}22`, color: th.color }}>
+                                    {lang === "ar" ? th.ar : th.en}
+                                  </span>
+                                  {d.isNew && <span className="rounded-full bg-violet-500/25 px-2.5 py-0.5 text-violet-300">{t.filterNew}</span>}
+                                  {d.popular && <span className="rounded-full bg-amber-500/20 px-2.5 py-0.5 text-amber-300">★ {t.filterPopular}</span>}
+                                </div>
+                                <div className="mt-3 flex gap-2">
+                                  <button
+                                    type="button"
+                                    aria-label={`${t.previewTemplate} ${name}`}
+                                    onClick={() => setOvPreview(d.id)}
+                                    className="h-10 flex-1 rounded-xl border border-white/15 text-[13px] font-semibold transition hover:bg-white/8"
+                                  >
+                                    ▶ {t.previewTemplate}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    aria-label={`${t.useTemplate} ${name}`}
+                                    disabled={isUsed}
+                                    onClick={() => {
+                                      setOvPreview(d.id);
+                                      patch({ overlays: { ...data.overlays, design: d.id, color: th.color } });
+                                    }}
+                                    className={`h-10 flex-1 rounded-xl text-[13px] font-bold transition ${
+                                      isUsed ? "bg-[#bfff3c]/15 text-[#bfff3c]" : "bg-[#bfff3c] text-black hover:brightness-110"
+                                    }`}
+                                  >
+                                    {isUsed ? t.inUse : t.useTemplate}
+                                  </button>
+                                </div>
+                              </article>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </section>
+                    <section className={cardClass} aria-label={t.customizeOverlay}>
+                      <h2 className="text-[17px] font-semibold">{t.customizeOverlay}</h2>
+                      <div className="mt-4 grid gap-5 sm:grid-cols-3">
+                        <div>
+                          <label htmlFor="ov-color" className={labelClass}>{t.overlayColor}</label>
+                          <div className="flex items-center gap-2.5">
+                            <input
+                              id="ov-color"
+                              aria-label={t.overlayColor}
+                              type="color"
+                              value={data.overlays.color}
+                              onChange={(e) => patch({ overlays: { ...data.overlays, color: e.target.value } })}
+                              className="h-11 w-14 shrink-0 cursor-pointer rounded-xl border border-white/15 bg-transparent p-1"
+                            />
+                            <span dir="ltr" className="font-mono text-[13px] text-[#d6d6d9]">{data.overlays.color}</span>
+                          </div>
+                        </div>
+                        <div>
+                          <label htmlFor="ov-size" className={labelClass}>{t.overlaySize}: {data.overlays.size}%</label>
+                          <input
+                            id="ov-size"
+                            aria-label={t.overlaySize}
+                            type="range"
+                            min={60}
+                            max={140}
+                            step={5}
+                            value={data.overlays.size}
+                            onChange={(e) => patch({ overlays: { ...data.overlays, size: Number(e.target.value) } })}
+                            className="w-full accent-[#bfff3c]"
+                          />
+                        </div>
+                        <div>
+                          <p className="mb-2 text-sm font-medium text-[#e8e8ea]">{t.overlayPosition}</p>
+                          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t.overlayPosition}>
+                            {(
+                              [
+                                ["top", t.posTop],
+                                ["bottom", t.posBottom],
+                                ["start", t.posStart],
+                                ["end", t.posEnd],
+                              ] as const
+                            ).map(([pos, label]) => (
+                              <button
+                                key={pos}
+                                type="button"
+                                role="radio"
+                                aria-checked={data.overlays.position === pos}
+                                onClick={() => patch({ overlays: { ...data.overlays, position: pos } })}
+                                className={`h-10 rounded-full px-4 text-[13px] font-semibold transition ${
+                                  data.overlays.position === pos
+                                    ? "bg-[#bfff3c] text-black"
+                                    : "border border-white/15 bg-white/[0.04] text-white hover:bg-white/[0.08]"
+                                }`}
+                              >
+                                {label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    </section>
+                  </>
+                );
+              })()}
               <section className={cardClass} aria-label={t.preview}>
                 <h2 className="text-[16px] font-semibold">{t.preview}</h2>
                 <div className="relative mt-4 min-h-[190px] overflow-hidden rounded-2xl bg-[#0a0618] p-4">
@@ -1551,6 +1832,190 @@ export function Dashboard({
                     className="h-[48px] rounded-xl border border-[#3a3a3f] px-6 text-[15px] font-medium transition hover:bg-white/5">
                     {t.goalReset}
                   </button>
+                </div>
+              </section>
+              <section className={cardClass} aria-label={t.goalsListTitle}>
+                <h2 className="text-[20px] font-bold">{t.goalsListTitle}</h2>
+                <p className="mt-1 text-[14px] text-[#b8b8bc]">{t.goalObsNote}</p>
+                <p className="mb-2 mt-5 text-sm font-medium text-[#e8e8ea]">{t.goalType}</p>
+                <div className="flex flex-wrap gap-2">
+                  {GOAL_TYPES.map((gt) => (
+                    <button
+                      key={gt.key}
+                      type="button"
+                      aria-label={`${t.addGoal} ${lang === "ar" ? gt.ar : gt.en}`}
+                      disabled={data.goalList.length >= 12}
+                      onClick={() =>
+                        patch({
+                          goalList: [
+                            ...data.goalList,
+                            {
+                              id: `g${Date.now()}`,
+                              type: gt.key,
+                              title: "",
+                              current: 0,
+                              target: 100,
+                              style: "neon",
+                              color: "#bfff3c",
+                            },
+                          ],
+                        })
+                      }
+                      className="h-11 rounded-full border border-white/15 bg-white/[0.04] px-4 text-[14px] font-semibold transition hover:border-[#bfff3c]/60 hover:bg-[#bfff3c]/10 disabled:opacity-40"
+                    >
+                      {gt.icon} {lang === "ar" ? gt.ar : gt.en} +
+                    </button>
+                  ))}
+                </div>
+                {data.goalList.length === 0 ? (
+                  <p className="mt-6 text-center text-[14px] text-[#9a9aa0]">{t.goalsEmpty}</p>
+                ) : (
+                  <div className="mt-5 grid gap-4 lg:grid-cols-2">
+                    {data.goalList.map((goal) => {
+                      const setGoal = (next: GoalItem) =>
+                        patch({ goalList: data.goalList.map((g) => (g.id === goal.id ? next : g)) });
+                      const gt = GOAL_TYPES.find((x) => x.key === goal.type);
+                      return (
+                        <article key={goal.id} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4" aria-label={goal.title || (lang === "ar" ? gt?.ar : gt?.en)}>
+                          <div className="rounded-xl bg-[#0a0618] p-3.5">
+                            <GoalBar goal={goal} lang={lang} />
+                          </div>
+                          <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_auto_auto]">
+                            <input
+                              aria-label={t.goalTitleLabel}
+                              placeholder={lang === "ar" ? gt?.ar : gt?.en}
+                              value={goal.title}
+                              onChange={(e) => setGoal({ ...goal, title: e.target.value })}
+                              className={inputClass}
+                            />
+                            <input
+                              aria-label={t.goalCurrent}
+                              type="number"
+                              min={0}
+                              value={goal.current}
+                              onChange={(e) => setGoal({ ...goal, current: Math.max(0, Number(e.target.value) || 0) })}
+                              className={`${inputClass} sm:w-24`}
+                            />
+                            <input
+                              aria-label={t.goalTarget}
+                              type="number"
+                              min={1}
+                              value={goal.target}
+                              onChange={(e) => setGoal({ ...goal, target: Math.max(1, Number(e.target.value) || 1) })}
+                              className={`${inputClass} sm:w-24`}
+                            />
+                          </div>
+                          <div className="mt-3 flex flex-wrap items-center gap-2">
+                            <span className="text-[12px] font-medium text-[#9a9aa0]">{t.barStyle}</span>
+                            {(
+                              [
+                                ["neon", t.barNeon],
+                                ["striped", t.barStriped],
+                                ["glow", t.barGlow],
+                                ["minimal", t.barMinimal],
+                              ] as const
+                            ).map(([style, label]) => (
+                              <button
+                                key={style}
+                                type="button"
+                                role="radio"
+                                aria-checked={goal.style === style}
+                                aria-label={`${t.barStyle} ${label}`}
+                                onClick={() => setGoal({ ...goal, style })}
+                                className={`h-9 rounded-full px-3.5 text-[12px] font-semibold transition ${
+                                  goal.style === style
+                                    ? "bg-[#bfff3c] text-black"
+                                    : "border border-white/15 bg-white/[0.04] text-white hover:bg-white/[0.08]"
+                                }`}
+                              >
+                                {label}
+                              </button>
+                            ))}
+                            <input
+                              aria-label={t.overlayColor}
+                              type="color"
+                              value={goal.color}
+                              onChange={(e) => setGoal({ ...goal, color: e.target.value })}
+                              className="h-9 w-12 cursor-pointer rounded-lg border border-white/15 bg-transparent p-0.5"
+                            />
+                          </div>
+                          <div className="mt-3 flex gap-2">
+                            <button
+                              type="button"
+                              aria-label={`${t.goalAdd} ${goal.title || gt?.ar}`}
+                              onClick={() => setGoal({ ...goal, current: goal.current + 1 })}
+                              className="h-10 flex-1 rounded-xl bg-white text-[14px] font-bold text-black transition hover:bg-[#e8e8e8]"
+                            >
+                              +1
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`+10 ${goal.title || gt?.ar}`}
+                              onClick={() => setGoal({ ...goal, current: goal.current + 10 })}
+                              className="h-10 flex-1 rounded-xl bg-[#bfff3c] text-[14px] font-bold text-black transition hover:brightness-110"
+                            >
+                              +10
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`${t.goalReset} ${goal.title || gt?.ar}`}
+                              onClick={() => setGoal({ ...goal, current: 0 })}
+                              className="h-10 rounded-xl border border-white/15 px-4 text-[13px] font-semibold transition hover:bg-white/8"
+                            >
+                              {t.goalReset}
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`${t.removeGoal} ${goal.title || gt?.ar}`}
+                              onClick={() => patch({ goalList: data.goalList.filter((g) => g.id !== goal.id) })}
+                              className="h-10 rounded-xl border border-red-500/40 px-4 text-[13px] font-semibold text-red-400 transition hover:bg-red-500/10"
+                            >
+                              {t.removeGoal}
+                            </button>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+                <div className="mt-5 border-t border-white/5 pt-4">
+                  <h3 className="text-[15px] font-semibold">{t.obsLinkLabel}</h3>
+                  {!overlayToken ? (
+                    <p className="mt-2 text-sm text-[#9a9aa0]">{t.overlayLoading}</p>
+                  ) : inFrame ? (
+                    <div className="mt-2">
+                      <p className="break-all text-sm text-[#d6d6d9]">
+                        {t.overlayInApp}{" "}
+                        <span dir="ltr" className="font-mono text-[#bfff3c]">#overlay={overlayToken}</span>
+                      </p>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(`https://tik-fynum.onrender.com/#overlay=${overlayToken}`);
+                            setLinkCopied(true);
+                            setTimeout(() => setLinkCopied(false), 2000);
+                          } catch { /* clipboard unavailable */ }
+                        }}
+                        className="mt-2.5 h-11 rounded-xl bg-[#bfff3c] px-4 text-[14px] font-bold text-black transition hover:brightness-110"
+                      >
+                        {linkCopied ? t.copied : t.copyLink}
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="mt-2.5 flex flex-col gap-2 sm:flex-row">
+                      <input readOnly dir="ltr" aria-label={t.obsLinkLabel} value={overlayLink ?? ""}
+                        className="h-11 min-w-0 flex-1 rounded-xl border border-white/10 bg-white/5 px-3 font-mono text-[13px] text-[#d6d6d9]" />
+                      <button type="button"
+                        onClick={async () => {
+                          if (!overlayLink) return;
+                          try { await navigator.clipboard.writeText(overlayLink); setLinkCopied(true); setTimeout(() => setLinkCopied(false), 2000); } catch { /* clipboard unavailable */ }
+                        }}
+                        className="h-11 shrink-0 rounded-xl bg-[#bfff3c] px-5 text-[15px] font-bold text-black transition hover:brightness-110">
+                        {linkCopied ? t.copied : t.copyLink}
+                      </button>
+                    </div>
+                  )}
                 </div>
               </section>
             </main>
@@ -2164,6 +2629,223 @@ export function Dashboard({
 
 
 
+
+/* ---- Overlay designs gallery (all designs original to Tik Fynum) ---- */
+
+export type OverlayCategory =
+  | "frame" | "lower" | "waiting" | "break" | "ending" | "chat" | "goal" | "counter" | "social";
+
+export const OVERLAY_CATEGORIES: { key: OverlayCategory; ar: string; en: string }[] = [
+  { key: "frame", ar: "إطار كاميرا", en: "Camera frame" },
+  { key: "lower", ar: "شريط سفلي", en: "Lower third" },
+  { key: "waiting", ar: "شاشة انتظار", en: "Waiting screen" },
+  { key: "break", ar: "شاشة استراحة", en: "Break screen" },
+  { key: "ending", ar: "شاشة نهاية", en: "Ending screen" },
+  { key: "chat", ar: "دردشة", en: "Chat" },
+  { key: "goal", ar: "هدف", en: "Goal" },
+  { key: "counter", ar: "عدّاد", en: "Counter" },
+  { key: "social", ar: "سوشل", en: "Social" },
+];
+
+export const OVERLAY_THEMES = [
+  { key: "lime", ar: "ليموني", en: "Lime", nameAr: "نبض الليمون", nameEn: "Lime Pulse", color: "#bfff3c", bg: "#0d1f05" },
+  { key: "violet", ar: "بنفسجي", en: "Violet", nameAr: "سحر البنفسج", nameEn: "Violet Magic", color: "#a78bfa", bg: "#160b2e" },
+  { key: "gold", ar: "ذهبي", en: "Gold", nameAr: "لمعة الذهب", nameEn: "Golden Shine", color: "#fbbf24", bg: "#1c1403" },
+  { key: "cyan", ar: "سماوي", en: "Cyan", nameAr: "موجة سماوية", nameEn: "Sky Wave", color: "#22d3ee", bg: "#02141f" },
+  { key: "pink", ar: "وردي", en: "Pink", nameAr: "سكر وردي", nameEn: "Pink Sugar", color: "#f472b6", bg: "#2b0716" },
+  { key: "fire", ar: "ناري", en: "Fire", nameAr: "لهب الحماس", nameEn: "Flame Rush", color: "#fb923c", bg: "#1f0a00" },
+] as const;
+
+export type OverlayDesign = {
+  id: string;
+  category: OverlayCategory;
+  theme: string;
+  popular: boolean;
+  isNew: boolean;
+};
+
+export const OVERLAY_DESIGNS: OverlayDesign[] = OVERLAY_CATEGORIES.flatMap((cat, ci) =>
+  OVERLAY_THEMES.map((theme, ti) => ({
+    id: `${cat.key}-${theme.key}`,
+    category: cat.key,
+    theme: theme.key,
+    popular: (ci * 2 + ti) % 4 === 0,
+    isNew: (ci + ti * 3) % 6 === 0,
+  })),
+);
+
+export function overlayDesignById(id: string | null | undefined): OverlayDesign | null {
+  return OVERLAY_DESIGNS.find((d) => d.id === id) ?? null;
+}
+
+export function OverlayDesignPreview({
+  design,
+  lang,
+  colorOverride,
+  scale = 1,
+}: {
+  design: OverlayDesign;
+  lang: Lang;
+  colorOverride?: string | null;
+  scale?: number;
+}) {
+  const theme = OVERLAY_THEMES.find((x) => x.key === design.theme) ?? OVERLAY_THEMES[0];
+  const color = colorOverride || theme.color;
+  const label = (ar: string, en: string) => (lang === "ar" ? ar : en);
+  const inner = (() => {
+    switch (design.category) {
+      case "frame":
+        return (
+          <div className="relative h-full w-full" style={{ border: `3px solid ${color}`, borderRadius: 14, boxShadow: `inset 0 0 24px ${color}44` }}>
+            <span className="absolute bottom-1.5 start-2 rounded-full px-2 py-0.5 text-[10px] font-bold text-black" style={{ backgroundColor: color }}>
+              ● LIVE
+            </span>
+            <span className="absolute end-2 top-1.5 text-[10px] font-semibold" style={{ color }}>Tik Fynum</span>
+          </div>
+        );
+      case "lower":
+        return (
+          <div className="flex h-full items-end p-2.5">
+            <div className="w-full rounded-xl px-3 py-2" style={{ background: `linear-gradient(90deg, ${color}33, transparent)`, borderInlineStart: `4px solid ${color}` }}>
+              <p className="text-[12px] font-bold text-white">{label("اسمك هنا", "Your name")}</p>
+              <p className="text-[10px]" style={{ color }}>{label("بث مباشر كل يوم", "Live every day")}</p>
+            </div>
+          </div>
+        );
+      case "waiting":
+        return (
+          <div className="flex h-full flex-col items-center justify-center gap-1.5">
+            <span className="badge-halo flex h-9 w-9 items-center justify-center rounded-full text-[15px]" style={{ backgroundColor: `${color}2e`, border: `2px solid ${color}` }}>▶</span>
+            <p className="text-[13px] font-bold text-white">{label("البث بيبدأ قريباً", "Stream starting soon")}</p>
+            <p className="text-[10px]" style={{ color }}>05:00</p>
+          </div>
+        );
+      case "break":
+        return (
+          <div className="flex h-full flex-col items-center justify-center gap-1.5">
+            <span className="text-[22px]">☕</span>
+            <p className="text-[13px] font-bold text-white">{label("استراحة قصيرة", "Short break")}</p>
+            <p className="text-[10px]" style={{ color }}>{label("راجعين بعد شوي", "Back in a moment")}</p>
+          </div>
+        );
+      case "ending":
+        return (
+          <div className="flex h-full flex-col items-center justify-center gap-1.5">
+            <span className="text-[22px]">🙏</span>
+            <p className="text-[13px] font-bold text-white">{label("شكراً لحضوركم", "Thanks for watching")}</p>
+            <p className="text-[10px]" style={{ color }}>{label("نشوفكم بالبث الجاي", "See you next stream")}</p>
+          </div>
+        );
+      case "chat":
+        return (
+          <div className="flex h-full flex-col justify-end gap-1 p-2.5 text-[10px]">
+            <p className="w-fit rounded-lg bg-black/60 px-2 py-1"><span className="font-bold" style={{ color }}>viewer</span> 🔥🔥</p>
+            <p className="w-fit rounded-lg bg-black/60 px-2 py-1"><span className="font-bold" style={{ color }}>fan</span> 🌹 {label("رائع!", "Amazing!")}</p>
+          </div>
+        );
+      case "goal":
+        return (
+          <div className="flex h-full flex-col justify-center gap-1.5 p-3">
+            <div className="flex justify-between text-[11px] font-semibold text-white">
+              <span>{label("هدف المتابعين", "Follower goal")}</span>
+              <span dir="ltr">750/1000</span>
+            </div>
+            <div className="h-2.5 overflow-hidden rounded-full bg-white/15">
+              <div className="tpl-glow h-full rounded-full" style={{ width: "75%", backgroundColor: color }} />
+            </div>
+          </div>
+        );
+      case "counter":
+        return (
+          <div className="flex h-full items-center justify-center">
+            <div className="rounded-2xl px-4 py-2 text-center" style={{ border: `2px solid ${color}`, backgroundColor: "#00000088" }}>
+              <p className="text-[18px] font-black leading-none" style={{ color }}>1,248</p>
+              <p className="mt-0.5 text-[9px] text-white/70">{label("مشاهد الآن", "watching now")}</p>
+            </div>
+          </div>
+        );
+      case "social":
+        return (
+          <div className="flex h-full items-center justify-center p-2">
+            <div className="badge-in flex items-center gap-2 rounded-full border-2 py-1.5 pe-4 ps-2" style={{ borderColor: color, backgroundColor: "#000000aa" }}>
+              <span className="flex h-7 w-7 items-center justify-center rounded-full text-[13px] font-black text-black" style={{ backgroundColor: color }}>♪</span>
+              <span className="leading-tight">
+                <span className="block text-[9px] text-white/70">TikTok</span>
+                <span className="block text-[12px] font-bold text-white" dir="ltr">@username</span>
+              </span>
+            </div>
+          </div>
+        );
+    }
+  })();
+  return (
+    <div
+      className="h-[104px] w-full overflow-hidden rounded-xl"
+      style={{
+        background: `radial-gradient(120% 140% at 80% 0%, ${theme.bg} 0%, #07070c 70%)`,
+        transform: scale !== 1 ? `scale(${scale})` : undefined,
+      }}
+    >
+      {inner}
+    </div>
+  );
+}
+
+export type GoalItem = {
+  id: string;
+  type: "followers" | "gifts" | "likes" | "viewers" | "subs" | "custom";
+  title: string;
+  current: number;
+  target: number;
+  style: "neon" | "striped" | "glow" | "minimal";
+  color: string;
+};
+
+export const GOAL_TYPES: { key: GoalItem["type"]; ar: string; en: string; icon: string }[] = [
+  { key: "followers", ar: "متابعين", en: "Followers", icon: "👥" },
+  { key: "gifts", ar: "هدايا/عملات", en: "Gifts/coins", icon: "🎁" },
+  { key: "likes", ar: "إعجاب", en: "Likes", icon: "❤️" },
+  { key: "viewers", ar: "مشاهدين", en: "Viewers", icon: "👀" },
+  { key: "subs", ar: "اشتراكات", en: "Subscriptions", icon: "⭐" },
+  { key: "custom", ar: "مخصص", en: "Custom", icon: "🎯" },
+];
+
+export function GoalBar({ goal, lang }: { goal: GoalItem; lang: Lang }) {
+  const pct = goal.target > 0 ? Math.min(100, Math.round((goal.current / goal.target) * 100)) : 0;
+  const type = GOAL_TYPES.find((x) => x.key === goal.type);
+  const fill: React.CSSProperties =
+    goal.style === "striped"
+      ? { width: `${pct}%`, background: `repeating-linear-gradient(45deg, ${goal.color} 0 10px, ${goal.color}99 10px 20px)` }
+      : goal.style === "glow"
+        ? { width: `${pct}%`, backgroundColor: goal.color, boxShadow: `0 0 16px ${goal.color}` }
+        : goal.style === "minimal"
+          ? { width: `${pct}%`, backgroundColor: "#ffffff" }
+          : { width: `${pct}%`, backgroundColor: goal.color, boxShadow: `0 0 10px ${goal.color}88` };
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-2 text-[14px] font-semibold">
+        <span className="min-w-0 truncate">
+          {type?.icon} {goal.title || (lang === "ar" ? type?.ar : type?.en)}
+        </span>
+        <span dir="ltr" className="shrink-0 text-[13px] text-[#d6d6d9]">
+          {goal.current.toLocaleString()}/{goal.target.toLocaleString()} · {pct}%
+        </span>
+      </div>
+      <div
+        className={`mt-2 overflow-hidden rounded-full bg-white/10 ${goal.style === "minimal" ? "h-1.5" : "h-3.5"}`}
+        role="progressbar"
+        aria-valuenow={pct}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-label={goal.title}
+      >
+        <div className={`h-full rounded-full transition-all duration-500 ${goal.style === "glow" ? "tpl-glow" : ""}`} style={fill} />
+      </div>
+    </div>
+  );
+}
+
+
 /* ---- Alert templates gallery (all designs original to Tik Fynum) ---- */
 
 export type TemplateEvent = "gift" | "follow" | "like" | "comment" | "share" | "join" | "subscribe" | "welcome";
@@ -2407,6 +3089,29 @@ export function OverlayPage({ token, badge }: { token: string; badge?: SocialDes
     : 0;
   return (
     <div dir="rtl" className="relative min-h-dvh bg-transparent font-sans text-white">
+      {state && overlayDesignById(state.overlays.design) && (
+        <div
+          className={`absolute inset-x-6 flex ${
+            state.overlays.position === "top" ? "top-24" : state.overlays.position === "bottom" ? "bottom-24" : "top-1/3"
+          } ${state.overlays.position === "end" ? "justify-start" : state.overlays.position === "start" ? "justify-end" : "justify-center"}`}
+        >
+          <div className="w-full max-w-[460px]">
+            <OverlayDesignPreview
+              design={overlayDesignById(state.overlays.design)!}
+              lang="ar"
+              colorOverride={state.overlays.color}
+              scale={state.overlays.size / 100}
+            />
+          </div>
+        </div>
+      )}
+      {state && state.goalList.length > 0 && (
+        <div className="absolute inset-x-6 bottom-6 space-y-3 rounded-2xl bg-black/55 p-4 backdrop-blur-sm">
+          {state.goalList.map((g) => (
+            <GoalBar key={g.id} goal={g as GoalItem} lang="ar" />
+          ))}
+        </div>
+      )}
       {state?.alerts.enabled && templateById(state.alerts.template) && (
         <div className="absolute inset-x-0 top-24 flex justify-center px-6">
           <AlertTemplatePreview template={templateById(state.alerts.template)!} lang="ar" big />

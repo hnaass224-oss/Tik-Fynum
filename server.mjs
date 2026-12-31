@@ -391,7 +391,12 @@ const actions = {
           goals: data?.overlays?.goals ?? true,
           followers: data?.overlays?.followers ?? false,
           accent: data?.overlays?.accent ?? "lime",
+          design: data?.overlays?.design ?? null,
+          color: data?.overlays?.color ?? null,
+          size: data?.overlays?.size ?? 100,
+          position: data?.overlays?.position ?? "bottom",
         },
+        goalList: data?.goalList ?? [],
         goal: {
           title: data?.goal?.title ?? "",
           target: data?.goal?.target ?? 100,
