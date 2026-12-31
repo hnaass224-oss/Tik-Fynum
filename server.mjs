@@ -408,9 +408,9 @@ const actions = {
   async platformStats({ sessionToken }) {
     const email = await resolveSession(sessionToken);
     if (!email) return { error: "unauthorized", accounts: 0, dashboards: 0, supportMessages: 0, dailySignups: [], recent: [] };
-    const accountRows = await q.all("SELECT name, created_at FROM accounts");
-    const dashboardRows = await q.all("SELECT email FROM dashboard_settings");
-    const supportRows = await q.all("SELECT id FROM support_messages");
+    const accountRows = await query("SELECT name, created_at FROM accounts");
+    const dashboardRows = await query("SELECT email FROM dashboard_settings");
+    const supportRows = await query("SELECT id FROM support_messages");
     const days = [];
     for (let i = 6; i >= 0; i--) {
       const key = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
