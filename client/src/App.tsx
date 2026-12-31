@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { Actions } from "../../server/src/actions";
 import { api } from "./api";
 import loginBg from "./assets/login-bg";
 import { Dashboard, OverlayPage } from "./Dashboard";
@@ -287,12 +286,15 @@ function loadGoogleIdentity(): Promise<GoogleOAuth2Api> {
 }
 
 export function App() {
-  const overlayMatch = window.location.hash.match(/^#overlay=([A-Za-z0-9_-]+)(?:&badge=(spin|halo|fire))?$/);
+  const overlayMatch = window.location.hash.match(
+    /^#overlay=([A-Za-z0-9_-]+)(?:&badge=(spin|halo|fire)|&widget=(podium|top3|goldhall|giftcounter|frame|waiting|goalbar|chatbox|follower|viewers|socialbadge|wheel))?$/,
+  );
   if (overlayMatch?.[1]) {
     return (
       <OverlayPage
         token={overlayMatch[1]}
         badge={(overlayMatch[2] as "spin" | "halo" | "fire" | undefined) ?? null}
+        widget={(overlayMatch[3] as Parameters<typeof OverlayPage>[0]["widget"]) ?? null}
       />
     );
   }

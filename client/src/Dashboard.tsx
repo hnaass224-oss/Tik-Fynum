@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api } from "./api";
+import {
+  WIDGET_GROUP_1, WIDGET_GROUP_2, WIDGET_NAMES, WidgetPreview, WidgetStageCard,
+  playWidgetChime, supportersFromEvents, type WidgetKey,
+} from "./widgets";
 
 const FIELDS: any = new Proxy({}, { get: () => new Proxy({}, { get: () => ({}) }) });
 
@@ -206,8 +210,11 @@ const STRINGS = {
     preview: "معاينة",
     giftFrom: "هدية من مشاهد",
     giftName: "وردة ×10",
-    overlaysTitle: "المتراكبات",
-    overlaysSub: "فعّل العناصر اللي بدك ياها تظهر فوق البث، واختر لونها.",
+    overlaysTitle: "روابط التفاعل",
+    overlaysSub: "انسخ رابط أي تصميم وحطّه في برنامج البث (OBS Studio) كمصدر متصفح (Browser Source)، وبيظهر فوق بثك ويتحدّث لحاله.",
+    widgetTest: "اختبار",
+    widgetSound: "صوت الاختبار",
+    widgetPeek: "انقر نظرة",
     ovChat: "دردشة البث",
     ovGoals: "شريط الهدف",
     ovFollowers: "أحدث متابع",
@@ -462,8 +469,11 @@ const STRINGS = {
     preview: "Preview",
     giftFrom: "Gift from a viewer",
     giftName: "Rose ×10",
-    overlaysTitle: "Overlays",
-    overlaysSub: "Turn on the elements you want over your stream, and pick their color.",
+    overlaysTitle: "Interaction links",
+    overlaysSub: "Copy any design's link and add it in OBS Studio as a Browser Source; it appears over your stream and updates itself.",
+    widgetTest: "Test",
+    widgetSound: "Test sound",
+    widgetPeek: "Tap to peek",
     ovChat: "Stream chat",
     ovGoals: "Goal bar",
     ovFollowers: "Latest follower",
@@ -936,6 +946,15 @@ export function Dashboard({
   const [ovCategory, setOvCategory] = useState<string>("all");
   const [ovSearch, setOvSearch] = useState("");
   const [ovPreview, setOvPreview] = useState<string | null>(null);
+  const [widgetTab1, setWidgetTab1] = useState<WidgetKey | "all">("all");
+  const [widgetTab2, setWidgetTab2] = useState<WidgetKey | "all">("all");
+  const [widgetRevealed2, setWidgetRevealed2] = useState(false);
+  const [widgetTest1, setWidgetTest1] = useState(0);
+  const [widgetTest2, setWidgetTest2] = useState(0);
+  const [widgetDemo1, setWidgetDemo1] = useState(false);
+  const [widgetDemo2, setWidgetDemo2] = useState(false);
+  const [widgetSound, setWidgetSound] = useState(true);
+  const [widgetCopied, setWidgetCopied] = useState<string | null>(null);
   const statsQuery = useQuery({
     queryKey: ["platform-stats", session.token],
     queryFn: () => api.platformStats({ sessionToken: session.token }),
@@ -1998,11 +2017,72 @@ export function Dashboard({
               })()}
             </main>
           ) : section === "overlays" ? (
-            <main className="card-in space-y-4 pt-1">
+            <main className="card-in space-y-5 pt-1">
               <div>
-                <h1 className="text-[24px] font-bold sm:text-[28px]">{t.overlaysTitle}</h1>
-                <p className="mt-1 text-[15px] text-[#b8b8bc]">{t.overlaysSub}</p>
+                <h1 className="text-[26px] font-black sm:text-[32px]">
+                  <span className="bg-gradient-to-l from-[#fde68a] via-[#facc15] to-white bg-clip-text text-transparent">{t.overlaysTitle}</span>
+                </h1>
+                <p className="mt-1.5 max-w-2xl text-[15px] leading-relaxed text-[#b8b8bc]">{t.overlaysSub}</p>
               </div>
+              {(() => {
+                const supporters = supportersFromEvents(data.events);
+                const widget1: WidgetKey = widgetTab1 === "all" ? "podium" : widgetTab1;
+                const widget2: WidgetKey = widgetTab2 === "all" ? "goalbar" : widgetTab2;
+                const linkFor = (key: WidgetKey) =>
+                  overlayToken
+                    ? `${inFrame ? "https://tik-fynum.onrender.com" : window.location.origin}${inFrame ? "/" : window.location.pathname}#overlay=${overlayToken}&widget=${key}`
+                    : null;
+                const copyWidget = async (key: WidgetKey) => {
+                  const link = linkFor(key);
+                  if (!link) return;
+                  try {
+                    await navigator.clipboard.writeText(link);
+                    setWidgetCopied(key);
+                    setTimeout(() => setWidgetCopied(null), 2000);
+                  } catch { /* clipboard unavailable */ }
+                };
+                const stageLabels = { test: t.widgetTest, sound: t.widgetSound, copy: t.copyLink, copied: t.copied, peek: t.widgetPeek, loading: t.overlayLoading };
+                return (
+                  <>
+                    <WidgetStageCard
+                      lang={lang}
+                      tabs={WIDGET_GROUP_1}
+                      active={widgetTab1}
+                      onTab={(key) => { setWidgetTab1(key); setWidgetDemo1(false); }}
+                      designName={WIDGET_NAMES[widget1][lang]}
+                      link={linkFor(widget1)}
+                      copied={widgetCopied === widget1}
+                      onCopy={() => void copyWidget(widget1)}
+                      onTest={() => { setWidgetDemo1(true); setWidgetTest1((n) => n + 1); if (widgetSound) playWidgetChime(); }}
+                      soundOn={widgetSound}
+                      onToggleSound={() => setWidgetSound((v) => !v)}
+                      revealed
+                      onReveal={() => {}}
+                      labels={stageLabels}
+                    >
+                      <WidgetPreview widget={widget1} lang={lang} supporters={supporters} demo={widgetDemo1} replayKey={widgetTest1} goal={data.goal} displayName={data.bio.displayName} accent={ACCENTS[data.overlays.accent]} />
+                    </WidgetStageCard>
+                    <WidgetStageCard
+                      lang={lang}
+                      tabs={WIDGET_GROUP_2}
+                      active={widgetTab2}
+                      onTab={(key) => { setWidgetTab2(key); setWidgetDemo2(false); setWidgetRevealed2(true); }}
+                      designName={WIDGET_NAMES[widget2][lang]}
+                      link={linkFor(widget2)}
+                      copied={widgetCopied === widget2}
+                      onCopy={() => void copyWidget(widget2)}
+                      onTest={() => { setWidgetRevealed2(true); setWidgetDemo2(true); setWidgetTest2((n) => n + 1); if (widgetSound) playWidgetChime(); }}
+                      soundOn={widgetSound}
+                      onToggleSound={() => setWidgetSound((v) => !v)}
+                      revealed={widgetRevealed2}
+                      onReveal={() => setWidgetRevealed2(true)}
+                      labels={stageLabels}
+                    >
+                      <WidgetPreview widget={widget2} lang={lang} supporters={supporters} demo={widgetDemo2} replayKey={widgetTest2} goal={data.goal} displayName={data.bio.displayName} accent={ACCENTS[data.overlays.accent]} />
+                    </WidgetStageCard>
+                  </>
+                );
+              })()}
               <section className={cardClass}>
                 {([["chat", t.ovChat], ["goals", t.ovGoals], ["followers", t.ovFollowers]] as const).map(([key, label]) => (
                   <div key={key} className="flex items-center justify-between gap-3 border-b border-white/5 py-3.5 last:border-0">
@@ -3563,7 +3643,7 @@ export function SocialBadge({
   );
 }
 
-export function OverlayPage({ token, badge }: { token: string; badge?: SocialDesign | null }) {
+export function OverlayPage({ token, badge, widget }: { token: string; badge?: SocialDesign | null; widget?: WidgetKey | null }) {
   const query = useQuery({
     queryKey: ["overlay-state", token],
     queryFn: () => api.getOverlayState({ token }),
@@ -3574,6 +3654,25 @@ export function OverlayPage({ token, badge }: { token: string; badge?: SocialDes
     return (
       <div dir="ltr" className="flex min-h-dvh items-end justify-start p-8">
         {state?.social ? <SocialBadge social={state.social} design={badge} lang="ar" /> : null}
+      </div>
+    );
+  }
+  if (widget) {
+    return (
+      <div dir="rtl" className="flex min-h-dvh items-center justify-center bg-transparent p-6 font-sans text-white">
+        {state ? (
+          <WidgetPreview
+            widget={widget}
+            lang="ar"
+            supporters={supportersFromEvents(state.events)}
+            demo={false}
+            goal={state.goal}
+            displayName={state.displayName}
+            accent={ACCENTS[state.overlays.accent]}
+          />
+        ) : (
+          <p className="text-[15px] text-white/70">{query.isLoading ? "…" : "رابط الأوفرلاي غير صالح"}</p>
+        )}
       </div>
     );
   }

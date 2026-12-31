@@ -402,6 +402,7 @@ const actions = {
           target: data?.goal?.target ?? 100,
           current: data?.goal?.current ?? 0,
         },
+        events: Array.isArray(data?.events) ? data.events.map((e) => ({ label: String(e.label ?? ""), at: Number(e.at ?? 0) })) : [],
       },
     };
   },
