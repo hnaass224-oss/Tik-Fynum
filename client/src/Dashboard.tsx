@@ -1164,7 +1164,7 @@ export function Dashboard({
                     type="button"
                     onClick={() => data && checkMutation.mutate(data)}
                     disabled={checkMutation.isPending}
-                    className="h-11 shrink-0 rounded-xl bg-[#bfff3c] px-5 text-[14px] font-bold text-black transition hover:brightness-110 disabled:opacity-50"
+                    className="btn-lime h-11 shrink-0 rounded-xl px-5 text-[14px] font-bold text-black disabled:opacity-50"
                   >
                     {checkMutation.isPending ? t.checking : t.connectBtn}
                   </button>
@@ -1189,7 +1189,7 @@ export function Dashboard({
               </div>
 
               <section
-                className="relative overflow-hidden rounded-3xl border border-[#bfff3c]/25 p-5 sm:p-7"
+                className="home-hero home-rise relative overflow-hidden rounded-[28px] border border-[#bfff3c]/30 p-5 sm:p-8"
                 style={{ background: "radial-gradient(120% 160% at 85% 0%, #1d3a08 0%, #0b0f06 55%, #07070c 100%)" }}
                 aria-label={t.streamSpace}
               >
@@ -1198,13 +1198,13 @@ export function Dashboard({
                     <p className="text-[12px] font-bold tracking-wide text-[#bfff3c]">
                       Tik Fynum · {t.creatorStudio}
                     </p>
-                    <h1 className="mt-2 text-[34px] font-black leading-tight sm:text-[44px]">{t.streamSpace}</h1>
+                    <h1 className="mt-2 bg-gradient-to-l from-white via-white to-[#bfff3c] bg-clip-text text-[38px] font-black leading-tight text-transparent sm:text-[52px]">{t.streamSpace}</h1>
                     <p className="mt-2 max-w-[480px] text-[15px] leading-relaxed text-[#c9c9cd]">{t.streamSpaceSub}</p>
                     <div className="mt-5 flex flex-wrap gap-2.5">
                       <button
                         type="button"
                         onClick={() => setSection("alerts")}
-                        className="h-12 rounded-2xl bg-[#bfff3c] px-6 text-[15px] font-bold text-black transition hover:brightness-110"
+                        className="btn-lime h-12 rounded-2xl px-6 text-[15px] font-bold text-black"
                       >
                         ✨ {t.alertsGalleryBtn}
                       </button>
@@ -1224,7 +1224,7 @@ export function Dashboard({
                       </button>
                     </div>
                   </div>
-                  <div className="badge-halo flex h-32 w-32 shrink-0 items-center justify-center rounded-full border-2 border-[#bfff3c]/60 bg-black/50 sm:h-40 sm:w-40" aria-hidden="true">
+                  <div className="badge-halo logo-orbit flex h-32 w-32 shrink-0 items-center justify-center rounded-full border-2 border-[#bfff3c]/60 bg-black/50 backdrop-blur sm:h-44 sm:w-44" aria-hidden="true">
                     <LogoMark className="h-20 w-20 sm:h-24 sm:w-24" />
                   </div>
                 </div>
@@ -1255,7 +1255,7 @@ export function Dashboard({
               </section>
 
               <div className="grid gap-4 lg:grid-cols-2">
-                <section className={cardClass} aria-label={t.accountCard}>
+                <section className="glass-card home-rise" style={{ animationDelay: "80ms" }} aria-label={t.accountCard}>
                   <div className="flex items-center justify-between gap-3">
                     <h2 className="text-[17px] font-semibold">{t.accountCard}</h2>
                     <span className="rounded-full bg-[#bfff3c]/12 px-3 py-1 text-[12px] font-bold text-[#bfff3c]">🛡 {t.signedInBadge}</span>
@@ -1287,7 +1287,7 @@ export function Dashboard({
                   </div>
                 </section>
                 <section
-                  className={cardClass}
+                  className="glass-card home-rise"
                   style={{ background: "linear-gradient(135deg, #101408, #101013 60%)" }}
                   aria-label={t.currentPlan}
                 >
@@ -1297,14 +1297,14 @@ export function Dashboard({
                   <button
                     type="button"
                     onClick={() => setSection("settings")}
-                    className="mt-5 h-12 w-full rounded-2xl bg-[#bfff3c] text-[15px] font-bold text-black transition hover:brightness-110"
+                    className="btn-lime mt-5 h-12 w-full rounded-2xl text-[15px] font-bold text-black"
                   >
                     ✨ {t.viewPlans}
                   </button>
                 </section>
               </div>
 
-              <section className={cardClass} aria-label={t.freeStart}>
+              <section className="glass-card home-rise" style={{ animationDelay: "140ms" }} aria-label={t.freeStart}>
                 <div className="flex items-center justify-between gap-3">
                   <h2 className="text-[17px] font-semibold">🎁 {t.freeStart}</h2>
                   <span className="text-[14px] font-bold text-[#bfff3c]" dir="ltr">
@@ -1321,13 +1321,13 @@ export function Dashboard({
                 </ul>
               </section>
 
-              <section className={cardClass} aria-label={t.platformActivity}>
+              <section className="glass-card home-rise" style={{ animationDelay: "200ms" }} aria-label={t.platformActivity}>
                 <div className="flex items-center justify-between gap-3">
                   <h2 className="text-[17px] font-semibold">📈 {t.platformActivity} Tik Fynum</h2>
-                  <span className="rounded-full bg-red-500/15 px-3 py-1 text-[12px] font-bold text-red-400">● {t.liveNow}</span>
+                  <span className="flex items-center gap-1.5 rounded-full bg-red-500/15 px-3 py-1 text-[12px] font-bold text-red-400"><span className="pulse-dot h-2 w-2 rounded-full bg-red-500" />{t.liveNow}</span>
                 </div>
                 <p className="mt-4 text-[13px] text-[#9a9aa0]">{t.registeredAccounts}</p>
-                <p className="text-[44px] font-black leading-none text-[#bfff3c]" dir="ltr">
+                <p className="bg-gradient-to-l from-[#eaffb0] to-[#bfff3c] bg-clip-text text-[52px] font-black leading-none text-transparent" dir="ltr">
                   {statsQuery.data ? statsQuery.data.accounts.toLocaleString() : "—"}
                 </p>
                 <div className="mt-5 grid grid-cols-3 gap-3 text-center">
@@ -1352,7 +1352,7 @@ export function Dashboard({
                       <div key={d.day} className="flex flex-1 flex-col items-center gap-1.5">
                         <span className="text-[11px] font-bold text-[#bfff3c]">{d.count}</span>
                         <div
-                          className="w-full rounded-t-lg bg-gradient-to-t from-[#bfff3c]/30 to-[#bfff3c] transition-all"
+                          className="w-full rounded-t-xl bg-gradient-to-t from-[#bfff3c]/25 via-[#bfff3c]/70 to-[#eaffb0] shadow-[0_0_18px_rgba(191,255,60,.35)] transition-all duration-500"
                           style={{ height: `${Math.max(6, (d.count / max) * 52)}px` }}
                         />
                         <span className="text-[9px] text-[#8a8a90]">{d.day.slice(5)}</span>
