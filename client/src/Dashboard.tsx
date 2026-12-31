@@ -694,6 +694,53 @@ function PeopleIcon({ className }: { className?: string }) {
   );
 }
 
+
+function ShieldIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <path d="M12 3l7 2.6v5.2c0 4.6-3 8.1-7 10.2-4-2.1-7-5.6-7-10.2V5.6L12 3Z" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" />
+      <path d="M9 11.6l2.1 2.1L15.4 9.4" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function GemIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <path d="M7 4h10l3.4 5L12 20 3.6 9 7 4Z" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" />
+      <path d="M3.6 9h16.8M12 20L8.6 9 12 4l3.4 5L12 20Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" opacity="0.75" />
+    </svg>
+  );
+}
+
+function GiftIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <rect x="3.5" y="8" width="17" height="4" rx="1" stroke="currentColor" strokeWidth="1.9" />
+      <path d="M5.5 12v8h13v-8M12 8v12" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
+      <path d="M12 8c-4.5 0-5.6-4.6-2.8-4.6C11.4 3.4 12 8 12 8Zm0 0c4.5 0 5.6-4.6 2.8-4.6C12.6 3.4 12 8 12 8Z" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function ChartIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <path d="M4 20V10M10 20V4M16 20v-8M21 20H3" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
+      <path d="M4 13l6-5 5 3 5-6" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" opacity="0.8" />
+    </svg>
+  );
+}
+
+function SparkIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+      <path d="M12 2.5l1.9 6.1 6.1 1.9-6.1 1.9L12 18.5l-1.9-6.1L4 10.5l6.1-1.9L12 2.5Z" />
+      <path d="M19 15.5l.8 2.4 2.4.8-2.4.8-.8 2.4-.8-2.4-2.4-.8 2.4-.8.8-2.4Z" opacity="0.7" />
+    </svg>
+  );
+}
+
 function LogoMark({ className = "h-10 w-10" }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 64 64" aria-hidden="true">
@@ -1290,13 +1337,23 @@ export function Dashboard({
                     </p>
                     <h1 className="mt-2 bg-gradient-to-l from-white via-white to-[#bfff3c] bg-clip-text text-[38px] font-black leading-tight text-transparent sm:text-[52px]">{t.streamSpace}</h1>
                     <p className="mt-2 max-w-[480px] text-[15px] leading-relaxed text-[#c9c9cd]">{t.streamSpaceSub}</p>
-                    <div className="mt-5 flex flex-wrap gap-2.5">
+                    <div className="mt-4 flex flex-wrap gap-2">
+                    <span className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-semibold ${channelCheck?.tiktok?.status === "ok" ? "border-[#bfff3c]/40 bg-[#bfff3c]/10 text-[#d8ffa0]" : "border-white/12 bg-white/[0.04] text-[#9a9aa0]"}`}>
+                      <span className={`h-2 w-2 rounded-full ${channelCheck?.tiktok?.status === "ok" ? "pulse-dot bg-[#bfff3c]" : "bg-zinc-500"}`} />
+                      TikTok{data.tiktokUsername ? ` @${data.tiktokUsername}` : ""} · {channelCheck?.tiktok?.status === "ok" ? t.connected : t.notConnected}
+                    </span>
+                    <span className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-semibold ${channelCheck?.kick?.status === "ok" ? "border-[#bfff3c]/40 bg-[#bfff3c]/10 text-[#d8ffa0]" : "border-white/12 bg-white/[0.04] text-[#9a9aa0]"}`}>
+                      <span className={`h-2 w-2 rounded-full ${channelCheck?.kick?.live ? "pulse-dot bg-red-500" : channelCheck?.kick?.status === "ok" ? "pulse-dot bg-[#bfff3c]" : "bg-zinc-500"}`} />
+                      Kick{data.kickUsername ? ` @${data.kickUsername}` : ""} · {channelCheck?.kick?.live ? t.liveNow : channelCheck?.kick?.status === "ok" ? t.connected : t.notConnected}
+                    </span>
+                  </div>
+                  <div className="mt-5 flex flex-wrap gap-2.5">
                       <button
                         type="button"
                         onClick={() => setSection("alerts")}
                         className="btn-lime h-12 rounded-2xl px-6 text-[15px] font-bold text-black"
                       >
-                        ✨ {t.alertsGalleryBtn}
+                        {t.alertsGalleryBtn}
                       </button>
                       <button
                         type="button"
@@ -1374,8 +1431,8 @@ export function Dashboard({
               <div className="grid gap-4 lg:grid-cols-2">
                 <section className="glass-card home-rise" style={{ animationDelay: "80ms" }} aria-label={t.accountCard}>
                   <div className="flex items-center justify-between gap-3">
-                    <h2 className="text-[17px] font-semibold">{t.accountCard}</h2>
-                    <span className="rounded-full bg-[#bfff3c]/12 px-3 py-1 text-[12px] font-bold text-[#bfff3c]">🛡 {t.signedInBadge}</span>
+                    <h2 className="flex items-center gap-3 text-[17px] font-semibold"><span className="logo-orbit flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/15 backdrop-blur bg-gradient-to-br from-[#d8ff7a]/30 to-[#8fe000]/10 text-[#d8ff7a] shadow-[0_0_22px_rgba(191,255,60,.4)]"><ShieldIcon className="icon-breathe h-5.5 w-5.5" /></span>{t.accountCard}</h2>
+                    <span className="rounded-full bg-[#bfff3c]/12 px-3 py-1 text-[12px] font-bold text-[#bfff3c]">{t.signedInBadge}</span>
                   </div>
                   <div className="mt-4 flex items-center gap-3.5">
                     <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#bfff3c]/15 text-[22px] font-black text-[#bfff3c]">
@@ -1392,7 +1449,7 @@ export function Dashboard({
                       onClick={() => setSection("settings")}
                       className="h-11 rounded-xl border border-white/15 px-5 text-[14px] font-semibold transition hover:bg-white/8"
                     >
-                      ✏️ {t.editAccount}
+                      {t.editAccount}
                     </button>
                     <button
                       type="button"
@@ -1408,25 +1465,43 @@ export function Dashboard({
                   style={{ background: "linear-gradient(135deg, #101408, #101013 60%)" }}
                   aria-label={t.currentPlan}
                 >
-                  <h2 className="text-[17px] font-semibold">{t.currentPlan}</h2>
+                  <h2 className="flex items-center gap-3 text-[17px] font-semibold"><span className="logo-orbit flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/15 backdrop-blur bg-gradient-to-br from-amber-300/30 to-amber-600/10 text-amber-300 shadow-[0_0_22px_rgba(251,191,36,.4)]"><GemIcon className="icon-breathe h-5.5 w-5.5" /></span>{t.currentPlan}</h2>
                   <p className="mt-3 text-[24px] font-black">{t.freePlanName}</p>
                   <p className="mt-1 text-[13px] text-[#9a9aa0]">{t.noPaidSub}</p>
+                  <div className="mt-5">
+                    <div className="flex items-center justify-between text-[12px] text-[#9a9aa0]">
+                      <span>{t.actionsUsed}</span>
+                      <span className="font-bold text-white" dir="ltr">{Object.values(data.actions).filter(Boolean).length} / 3</span>
+                    </div>
+                    <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-white/10">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-l from-amber-200 to-amber-500 shadow-[0_0_16px_rgba(251,191,36,.55)] transition-all duration-700"
+                        style={{ width: `${Math.min(100, (Object.values(data.actions).filter(Boolean).length / 3) * 100)}%` }}
+                      />
+                    </div>
+                  </div>
                   <button
                     type="button"
                     onClick={() => setSection("settings")}
                     className="btn-lime mt-5 h-12 w-full rounded-2xl text-[15px] font-bold text-black"
                   >
-                    ✨ {t.viewPlans}
+                    {t.viewPlans}
                   </button>
                 </section>
               </div>
 
               <section className="glass-card home-rise" style={{ animationDelay: "140ms" }} aria-label={t.freeStart}>
                 <div className="flex items-center justify-between gap-3">
-                  <h2 className="text-[17px] font-semibold">🎁 {t.freeStart}</h2>
+                  <h2 className="flex items-center gap-3 text-[17px] font-semibold"><span className="logo-orbit flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/15 backdrop-blur bg-gradient-to-br from-pink-300/30 to-pink-600/10 text-pink-300 shadow-[0_0_22px_rgba(244,114,182,.4)]"><GiftIcon className="icon-breathe h-5.5 w-5.5" /></span>{t.freeStart}</h2>
                   <span className="text-[14px] font-bold text-[#bfff3c]" dir="ltr">
                     {Object.values(data.actions).filter(Boolean).length} / 3 {t.actionsUsed}
                   </span>
+                </div>
+                <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-white/10">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-l from-pink-200 to-pink-500 shadow-[0_0_16px_rgba(244,114,182,.55)] transition-all duration-700"
+                    style={{ width: `${Math.min(100, (Object.values(data.actions).filter(Boolean).length / 3) * 100)}%` }}
+                  />
                 </div>
                 <ul className="mt-4 space-y-2.5 text-[14.5px] text-[#e8e8ea]">
                   {[t.freeFeature1, t.freeFeature2, t.freeFeature3, t.freeFeature4, t.freeFeature5].map((f) => (
@@ -1440,7 +1515,7 @@ export function Dashboard({
 
               <section className="glass-card home-rise" style={{ animationDelay: "200ms" }} aria-label={t.platformActivity}>
                 <div className="flex items-center justify-between gap-3">
-                  <h2 className="text-[17px] font-semibold">📈 {t.platformActivity} Tik Fynum</h2>
+                  <h2 className="flex items-center gap-3 text-[17px] font-semibold"><span className="logo-orbit flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/15 backdrop-blur bg-gradient-to-br from-sky-300/30 to-sky-600/10 text-sky-300 shadow-[0_0_22px_rgba(56,189,248,.4)]"><ChartIcon className="icon-breathe h-5.5 w-5.5" /></span>{t.platformActivity} Tik Fynum</h2>
                   <span className="flex items-center gap-1.5 rounded-full bg-red-500/15 px-3 py-1 text-[12px] font-bold text-red-400"><span className="pulse-dot h-2 w-2 rounded-full bg-red-500" />{t.liveNow}</span>
                 </div>
                 <p className="mt-4 text-[13px] text-[#9a9aa0]">{t.registeredAccounts}</p>
@@ -1485,7 +1560,7 @@ export function Dashboard({
                     {(statsQuery.data?.recent ?? []).map((r, i) => (
                       <li key={i} className="flex items-center justify-between gap-3 py-2.5 text-[13.5px]">
                         <span className="flex items-center gap-2.5">
-                          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#bfff3c]/12 text-[13px]">👤</span>
+                          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-[#d8ff7a]/30 to-[#8fe000]/10 text-[#d8ff7a]"><PeopleIcon className="h-4.5 w-4.5" /></span>
                           <span dir="ltr" className="font-semibold">{r.name}</span>
                         </span>
                         <span className="text-[#9a9aa0]">
