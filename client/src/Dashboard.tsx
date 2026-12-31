@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import logoImg from "./assets/logo";
 import { createPortal } from "react-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api } from "./api";
@@ -775,13 +776,7 @@ function SparkIcon({ className }: { className?: string }) {
 }
 
 function LogoMark({ className = "h-10 w-10" }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 64 64" aria-hidden="true">
-      <circle cx="32" cy="32" r="27" fill="none" stroke="#bfff3c" strokeWidth="4" />
-      <path d="M27 22.5v19l16-9.5-16-9.5Z" fill="#ffffff" />
-      <path d="M14 46a27 27 0 0 0 36 0" fill="none" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" opacity="0.55" />
-    </svg>
-  );
+  return <img src={logoImg} alt="Tik Fynum" className={`${className} rounded-full object-cover ring-2 ring-violet-400/70 shadow-[0_0_22px_rgba(168,85,247,0.55)]`} />;
 }
 
 const inputClass =

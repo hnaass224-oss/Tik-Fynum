@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import loginBg from "./assets/login-bg";
+import logoImg from "./assets/logo";
 import { Dashboard, OverlayPage } from "./Dashboard";
 
 const FIELDS: any = new Proxy({}, { get: () => new Proxy({}, { get: () => ({}) }) });
@@ -225,13 +226,7 @@ const SendIcon = () => (
 );
 
 function LogoMark() {
-  return (
-    <svg className="h-12 w-12 sm:h-16 sm:w-16" viewBox="0 0 64 64" aria-hidden="true">
-      <circle cx="32" cy="32" r="27" fill="none" stroke="#bfff3c" strokeWidth="4" />
-      <path d="M27 22.5v19l16-9.5-16-9.5Z" fill="#ffffff" />
-      <path d="M14 46a27 27 0 0 0 36 0" fill="none" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" opacity="0.55" />
-    </svg>
-  );
+  return <img src={logoImg} alt="Tik Fynum" className="h-16 w-16 rounded-full object-cover ring-2 ring-violet-400/70 shadow-[0_0_30px_rgba(168,85,247,0.6)] sm:h-20 sm:w-20" />;
 }
 
 function GoogleG() {
