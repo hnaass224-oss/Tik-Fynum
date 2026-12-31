@@ -237,6 +237,12 @@ const STRINGS = {
     frequencyHint: "من 1 (نادراً) إلى 10 (باستمرار)",
     testVoice: "تجربة الصوت",
     testPhrase: "يا سلام! وصلت هدية جديدة، شكراً لدعمكم!",
+    connectHint: "حط اسم مستخدمك فوق واضغط «اتصال» حتى تظهر حالتك ومشاهدينك ومتابعينك الحقيقيين.",
+    connectEmpty: "اكتب اسم مستخدم TikTok أو Kick أولاً، بعدين اضغط اتصال.",
+    connectOk: "تم التحقق من حسابك ✓ صرت متصل.",
+    connectFail: "ما قدرنا نتحقق من هالاسم. تأكد من كتابته بدون @ وجرّب مرة تانية.",
+    notLiveNow: "غير مباشر هلق",
+    followersNA: "غير متاحة من Kick",
     streamSpace: "مساحة بثك",
     streamSpaceSub: "جهّز مشهدك، خصّص تنبيهاتك، وتابع جمهورك من مكان واحد.",
     creatorStudio: "استوديو صانع المحتوى",
@@ -486,6 +492,12 @@ const STRINGS = {
     frequencyHint: "From 1 (rarely) to 10 (constantly)",
     testVoice: "Test voice",
     testPhrase: "Wow! A new gift just arrived, thank you for your support!",
+    connectHint: "Enter your username above and tap Connect to show your real status, viewers, and followers.",
+    connectEmpty: "Type your TikTok or Kick username first, then tap Connect.",
+    connectOk: "Your account is verified ✓ You are connected.",
+    connectFail: "We could not verify that username. Check it (without @) and try again.",
+    notLiveNow: "Not live now",
+    followersNA: "Not provided by Kick",
     streamSpace: "Your stream space",
     streamSpaceSub: "Set up your scene, customize your alerts, and follow your audience in one place.",
     creatorStudio: "Creator studio",
@@ -737,7 +749,11 @@ export function Dashboard({
         kickUsername: d.kickUsername,
       }),
     onSuccess: (r) => {
-      if (!r.error) setChannelCheck({ kick: r.kick, tiktok: r.tiktok });
+      if (!r.error) {
+        setChannelCheck({ kick: r.kick, tiktok: r.tiktok });
+        const ok = r.tiktok?.status === "ok" || r.kick?.status === "ok";
+        setConnectMsg(ok ? "ok" : "fail");
+      }
     },
   });
   const [alertPreview, setAlertPreview] = useState(0);
@@ -851,6 +867,7 @@ export function Dashboard({
     ? `${window.location.origin}${window.location.pathname}#overlay=${overlayToken}`
     : null;
 
+  const [connectMsg, setConnectMsg] = useState<string | null>(null);
   const autoCheckedRef = useRef(false);
   useEffect(() => {
     if (!data || autoCheckedRef.current) return;
@@ -860,6 +877,14 @@ export function Dashboard({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
+
+  useEffect(() => {
+    if (section !== "overview" || !data) return;
+    if (!data.tiktokUsername.trim() && !data.kickUsername.trim()) return;
+    const id = window.setInterval(() => checkMutation.mutate(data), 60000);
+    return () => window.clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [section, data?.tiktokUsername, data?.kickUsername]);
 
   const patch = (partial: Partial<DashboardData>) => data && update({ ...data, ...partial });
 
@@ -1160,9 +1185,26 @@ export function Dashboard({
                     onChange={(e) => patch({ tiktokUsername: e.target.value.replace(/^@/, "").replace(/\s/g, "") })}
                     className="h-11 min-w-0 flex-1 rounded-xl border border-white/12 bg-white/[0.04] px-3 text-[14px] text-white placeholder:text-[#8a8a90]"
                   />
+                  <input
+                    aria-label={t.kickUser}
+                    dir="ltr"
+                    placeholder="Kick"
+                    value={data.kickUsername}
+                    {...FIELDS.checkChannels.kickUsername}
+                    onChange={(e) => patch({ kickUsername: e.target.value.replace(/^@/, "").replace(/\s/g, "") })}
+                    className="h-11 w-[104px] shrink-0 rounded-xl border border-white/12 bg-white/[0.04] px-3 text-[14px] text-white placeholder:text-[#8a8a90]"
+                  />
                   <button
                     type="button"
-                    onClick={() => data && checkMutation.mutate(data)}
+                    onClick={() => {
+                      if (!data) return;
+                      if (!data.tiktokUsername.trim() && !data.kickUsername.trim()) {
+                        setConnectMsg("empty");
+                        return;
+                      }
+                      setConnectMsg(null);
+                      checkMutation.mutate(data);
+                    }}
                     disabled={checkMutation.isPending}
                     className="btn-lime h-11 shrink-0 rounded-xl px-5 text-[14px] font-bold text-black disabled:opacity-50"
                   >
@@ -1187,6 +1229,20 @@ export function Dashboard({
                   🌐 {lang === "ar" ? "AR عربي" : "EN English"}
                 </button>
               </div>
+
+              {connectMsg && (
+                <p
+                  role="status"
+                  className={`rounded-2xl border px-4 py-3 text-[13.5px] font-medium ${
+                    connectMsg === "ok"
+                      ? "border-[#bfff3c]/35 bg-[#bfff3c]/10 text-[#d8ffa0]"
+                      : "border-red-500/30 bg-red-500/10 text-red-300"
+                  }`}
+                >
+                  {connectMsg === "ok" ? t.connectOk : connectMsg === "empty" ? t.connectEmpty : t.connectFail}
+                  {connectMsg === "ok" && channelCheck?.tiktok?.authorName ? ` (${channelCheck.tiktok.authorName})` : ""}
+                </p>
+              )}
 
               <section
                 className="home-hero home-rise relative overflow-hidden rounded-[28px] border border-[#bfff3c]/30 p-5 sm:p-8"
@@ -1238,8 +1294,10 @@ export function Dashboard({
                   <div>
                     <p className="text-[12px] text-[#9a9aa0]">👁 {t.viewersNow}</p>
                     <p className="mt-1 text-[16px] font-bold" dir="ltr">
-                      {channelCheck?.kick?.viewers !== null && channelCheck?.kick?.viewers !== undefined
-                        ? channelCheck.kick.viewers.toLocaleString()
+                      {channelCheck?.kick?.status === "ok"
+                        ? channelCheck.kick.live
+                          ? (channelCheck.kick.viewers ?? 0).toLocaleString()
+                          : `0 · ${t.notLiveNow}`
                         : "—"}
                     </p>
                   </div>
@@ -1248,10 +1306,15 @@ export function Dashboard({
                     <p className="mt-1 text-[16px] font-bold" dir="ltr">
                       {channelCheck?.kick?.followers !== null && channelCheck?.kick?.followers !== undefined
                         ? channelCheck.kick.followers.toLocaleString()
-                        : "—"}
+                        : channelCheck?.kick?.status === "ok"
+                          ? t.followersNA
+                          : "—"}
                     </p>
                   </div>
                 </div>
+                {!data.tiktokUsername.trim() && !data.kickUsername.trim() && (
+                  <p className="mt-4 rounded-xl bg-white/[0.04] px-4 py-3 text-center text-[13px] text-[#c9c9cd]">👆 {t.connectHint}</p>
+                )}
               </section>
 
               <div className="grid gap-4 lg:grid-cols-2">
