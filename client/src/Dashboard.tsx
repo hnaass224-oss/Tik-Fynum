@@ -8,6 +8,7 @@ import {
   PODIUM_DESIGNS, SupporterTreeBanner, TOPGIFTWEEK_DESIGNS, TOPGIFT_DESIGNS, WIDGET_NAMES, WidgetPreview,
   parseCardSettings, playWidgetChime, supportersFromEvents, type CardDesign, type WidgetKey,
 } from "./widgets";
+import { EXTRA_SECTIONS, ExtraSection } from "./sections";
 
 const FIELDS: any = new Proxy({}, { get: () => new Proxy({}, { get: () => ({}) }) });
 
@@ -22,7 +23,8 @@ type Section =
   | "animations" | "streamEnhance" | "giftStore3d" | "vipEntry" | "giftList"
   | "wheel" | "livePoll" | "gamesArena" | "smartShot" | "soundEffects"
   | "liveStudio" | "studioEditor" | "obsLink" | "streamSummary" | "streamDoctor"
-  | "categories" | "viewerLoyalty" | "profile";
+  | "categories" | "viewerLoyalty" | "profile"
+  | "creators" | "alertEditor" | "sceneSetup" | "royalAlerts" | "linkCollector" | "ramadan" | "giftGallery" | "supporterRanking" | "leaderboards" | "latestInteractions" | "analytics" | "streamRoom" | "challenges" | "musicPlayer" | "chatBot" | "commentsScreen" | "donationAlerts" | "pricing";
 
 type DashboardData = {
   tiktokUsername: string;
@@ -673,6 +675,24 @@ const icons: Record<Section, ReactNode> = {
   viewerLoyalty: (<path d="M12 21s-7-4.5-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.5-9 9-9 9Z" />),
   profile: (<><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6" /></>),
   settings: (<><circle cx="12" cy="12" r="3" /><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z" /></>),
+  creators: (<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></>),
+  alertEditor: (<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></>),
+  sceneSetup: (<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></>),
+  royalAlerts: (<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></>),
+  linkCollector: (<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></>),
+  ramadan: (<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></>),
+  giftGallery: (<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></>),
+  supporterRanking: (<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></>),
+  leaderboards: (<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></>),
+  latestInteractions: (<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></>),
+  analytics: (<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></>),
+  streamRoom: (<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></>),
+  challenges: (<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></>),
+  musicPlayer: (<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></>),
+  chatBot: (<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></>),
+  commentsScreen: (<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></>),
+  donationAlerts: (<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></>),
+  pricing: (<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></>),
 };
 
 
@@ -813,6 +833,24 @@ const SUBTOOLS: SubTool[] = [
   { id: "categories", ar: "التصنيفات", en: "Categories", descAr: "صنّف أدواتك ومشاهدك بترتيبك الخاص.", descEn: "Organize your tools and scenes your way." },
   { id: "viewerLoyalty", ar: "ولاء المشاهدين", en: "Viewer loyalty", descAr: "نقاط ومكافآت لمشاهديك الأوفياء.", descEn: "Points and rewards for your loyal viewers." },
   { id: "profile", ar: "الملف الشخصي", en: "Profile", descAr: "ملفك الشخصي كما يراه المشاهدون.", descEn: "Your profile as viewers see it." },
+  { id: "creators", ar: "المبدعون", en: "Creators", descAr: "المبدعون في Tik Fynum.", descEn: "Creators in Tik Fynum." },
+  { id: "alertEditor", ar: "محرر الأليرتات", en: "Alert editor", descAr: "محرر الأليرتات في Tik Fynum.", descEn: "Alert editor in Tik Fynum." },
+  { id: "sceneSetup", ar: "رتّب بثك", en: "Arrange your stream", descAr: "رتّب بثك في Tik Fynum.", descEn: "Arrange your stream in Tik Fynum." },
+  { id: "royalAlerts", ar: "أليرتات ملكية", en: "Royal alerts", descAr: "أليرتات ملكية في Tik Fynum.", descEn: "Royal alerts in Tik Fynum." },
+  { id: "linkCollector", ar: "شاشة جمع الروابط", en: "Link collector", descAr: "شاشة جمع الروابط في Tik Fynum.", descEn: "Link collector in Tik Fynum." },
+  { id: "ramadan", ar: "رمضان والأذكار", en: "Ramadan & adhkar", descAr: "رمضان والأذكار في Tik Fynum.", descEn: "Ramadan & adhkar in Tik Fynum." },
+  { id: "giftGallery", ar: "معرض الهدايا", en: "Gift gallery", descAr: "معرض الهدايا في Tik Fynum.", descEn: "Gift gallery in Tik Fynum." },
+  { id: "supporterRanking", ar: "تصنيف الداعمين", en: "Supporter ranking", descAr: "تصنيف الداعمين في Tik Fynum.", descEn: "Supporter ranking in Tik Fynum." },
+  { id: "leaderboards", ar: "لوحات الصدارة", en: "Leaderboards", descAr: "لوحات الصدارة في Tik Fynum.", descEn: "Leaderboards in Tik Fynum." },
+  { id: "latestInteractions", ar: "آخر التفاعلات", en: "Latest interactions", descAr: "آخر التفاعلات في Tik Fynum.", descEn: "Latest interactions in Tik Fynum." },
+  { id: "analytics", ar: "تحليلات البث", en: "Stream analytics", descAr: "تحليلات البث في Tik Fynum.", descEn: "Stream analytics in Tik Fynum." },
+  { id: "streamRoom", ar: "غرفة إدارة البث", en: "Stream room", descAr: "غرفة إدارة البث في Tik Fynum.", descEn: "Stream room in Tik Fynum." },
+  { id: "challenges", ar: "تحديات البث", en: "Stream challenges", descAr: "تحديات البث في Tik Fynum.", descEn: "Stream challenges in Tik Fynum." },
+  { id: "musicPlayer", ar: "مشغل الموسيقى", en: "Music player", descAr: "مشغل الموسيقى في Tik Fynum.", descEn: "Music player in Tik Fynum." },
+  { id: "chatBot", ar: "بوت شات", en: "Chat bot", descAr: "بوت شات في Tik Fynum.", descEn: "Chat bot in Tik Fynum." },
+  { id: "commentsScreen", ar: "شاشة التعليقات", en: "Comments screen", descAr: "شاشة التعليقات في Tik Fynum.", descEn: "Comments screen in Tik Fynum." },
+  { id: "donationAlerts", ar: "تنبيهات التبرعات", en: "Donation alerts", descAr: "تنبيهات التبرعات في Tik Fynum.", descEn: "Donation alerts in Tik Fynum." },
+  { id: "pricing", ar: "الأسعار والباقات", en: "Pricing", descAr: "الأسعار والباقات في Tik Fynum.", descEn: "Pricing in Tik Fynum." },
 ];
 
 export function Dashboard({
@@ -934,7 +972,7 @@ export function Dashboard({
   const overlayTokenQuery = useQuery({
     queryKey: ["overlay-token", session.token],
     queryFn: () => api.getOverlayToken({ sessionToken: session.token }),
-    enabled: section === "overlays" || section === "bio" || section === "goals",
+    enabled: true,
   });
   const [linkCopied, setLinkCopied] = useState(false);
   const [badgeCopied, setBadgeCopied] = useState<string | null>(null);
@@ -960,7 +998,6 @@ export function Dashboard({
   const statsQuery = useQuery({
     queryKey: ["platform-stats", session.token],
     queryFn: () => api.platformStats({ sessionToken: session.token }),
-    enabled: section === "overview",
     refetchInterval: 60000,
   });
   const overlayToken = overlayTokenQuery.data?.token ?? null;
@@ -1021,6 +1058,9 @@ export function Dashboard({
       label: t.voiceGroup,
       items: ["wheel", "livePoll", "gamesArena", "smartShot", "commentator", "soundEffects"],
     },
+    { id: "tools", label: lang === "ar" ? "أدوات" : "Tools", items: ["creators", "alertEditor", "sceneSetup", "royalAlerts", "linkCollector", "ramadan"] },
+    { id: "audience", label: lang === "ar" ? "جمهورك" : "Your audience", items: ["giftGallery", "supporterRanking", "leaderboards", "latestInteractions", "analytics"] },
+    { id: "interact", label: lang === "ar" ? "تفاعل وصوت" : "Interaction & sound", items: ["streamRoom", "challenges", "musicPlayer", "chatBot", "commentsScreen", "donationAlerts", "pricing"] },
     {
       id: "studio",
       label: t.studioGroup,
@@ -2699,6 +2739,7 @@ export function Dashboard({
                   </div>
                 ))}
               </section>
+              <ExtraSection id="actionsExtra" lang={lang} get={(key) => data.toolTexts[key] ?? ""} set={(key, value) => patch({ toolTexts: { ...data.toolTexts, [key]: value } })} supporters={[]} events={[]} displayName="" tiktokUsername="" kickUsername="" stats={null} overlayLink={null} onCopyOverlay={() => undefined} copied={false} />
             </main>
           ) : section === "tts" ? (
             <main className="card-in space-y-4 pt-1">
@@ -2735,6 +2776,7 @@ export function Dashboard({
                   {t.ttsSpeak}
                 </button>
               </section>
+              <ExtraSection id="ttsExtra" lang={lang} get={(key) => data.toolTexts[key] ?? ""} set={(key, value) => patch({ toolTexts: { ...data.toolTexts, [key]: value } })} supporters={[]} events={[]} displayName="" tiktokUsername="" kickUsername="" stats={null} overlayLink={null} onCopyOverlay={() => undefined} copied={false} />
             </main>
           ) : section === "chat" ? (
             <main className="card-in space-y-4 pt-1">
@@ -2844,6 +2886,25 @@ export function Dashboard({
                 <p className="mt-1.5 text-[13px] text-[#9a9aa0]">{data.streamlabsUsername.trim() ? t.savedChannel : t.notSavedChannel}</p>
               </section>
             </main>
+          ) : EXTRA_SECTIONS.some((x) => x.id === section) ? (
+            <ExtraSection
+              id={section}
+              lang={lang}
+              get={(key) => data.toolTexts[key] ?? ""}
+              set={(key, value) => patch({ toolTexts: { ...data.toolTexts, [key]: value } })}
+              supporters={supportersFromEvents(data.events)}
+              events={data.events}
+              displayName={data.bio.displayName}
+              tiktokUsername={data.tiktokUsername}
+              kickUsername={data.kickUsername}
+              stats={statsQuery.data && !statsQuery.data.error ? statsQuery.data : null}
+              overlayLink={overlayToken ? `${inFrame ? "https://tik-fynum.onrender.com/" : `${window.location.origin}${window.location.pathname}`}#overlay=${overlayToken}&widget=${({ commentsScreen: "chatbox", supporterRanking: "podium", leaderboards: "podium", royalAlerts: "topgift", linkCollector: "podium", challenges: "goalbar", donationAlerts: "giftbar", ramadan: "hearts", alertEditor: "podium", latestInteractions: "lastgift" } as Record<string, string>)[section] ?? "podium"}` : null}
+              onCopyOverlay={() => {
+                const link = overlayToken ? `${inFrame ? "https://tik-fynum.onrender.com/" : `${window.location.origin}${window.location.pathname}`}#overlay=${overlayToken}&widget=${({ commentsScreen: "chatbox", supporterRanking: "podium", leaderboards: "podium", royalAlerts: "topgift", linkCollector: "podium", challenges: "goalbar", donationAlerts: "giftbar", ramadan: "hearts", alertEditor: "podium", latestInteractions: "lastgift" } as Record<string, string>)[section] ?? "podium"}` : "";
+                if (link) void navigator.clipboard?.writeText(link).then(() => { setWidgetCopied("podium"); setTimeout(() => setWidgetCopied(null), 2500); }).catch(() => undefined);
+              }}
+              copied={widgetCopied === "podium"}
+            />
           ) : SUBTOOLS.some((x) => x.id === section) ? (
             <main className="card-in space-y-4 pt-1">
               {(() => {
