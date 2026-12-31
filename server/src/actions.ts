@@ -1011,6 +1011,53 @@ export const Actions = {
     },
   }),
 
+  platformStats: defineAction({
+    description:
+      "Real platform activity from this site's own database: account count, configured dashboards, support messages, last-7-days signups, and recent signups (masked).",
+    request: z.object({ sessionToken: z.string().min(32).max(128) }),
+    response: z.object({
+      error: z.string().nullable(),
+      accounts: z.number(),
+      dashboards: z.number(),
+      supportMessages: z.number(),
+      dailySignups: z.array(z.object({ day: z.string(), count: z.number() })),
+      recent: z.array(z.object({ name: z.string(), at: z.number() })),
+    }),
+    async handler(ctx, args) {
+      const email = await resolveSession(ctx, args.sessionToken);
+      if (!email)
+        return { error: "unauthorized", accounts: 0, dashboards: 0, supportMessages: 0, dailySignups: [], recent: [] };
+      const db = ctx.db<typeof schema>();
+      const accountRows = await db.select().from(schema.accounts);
+      const dashboardRows = await db.select().from(schema.dashboardSettings);
+      const supportRows = await db.select().from(schema.supportMessages);
+      const days: { day: string; count: number }[] = [];
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(Date.now() - i * 24 * 60 * 60 * 1000);
+        const key = d.toISOString().slice(0, 10);
+        days.push({
+          day: key,
+          count: accountRows.filter((a) => a.createdAt.toISOString().slice(0, 10) === key).length,
+        });
+      }
+      const recent = [...accountRows]
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+        .slice(0, 6)
+        .map((a) => ({
+          name: a.name.length > 2 ? `${a.name.slice(0, 2)}•••` : a.name,
+          at: a.createdAt.getTime(),
+        }));
+      return {
+        error: null,
+        accounts: accountRows.length,
+        dashboards: dashboardRows.length,
+        supportMessages: supportRows.length,
+        dailySignups: days,
+        recent,
+      };
+    },
+  }),
+
   sendSupportMessage: defineAction({
     description: "Saves a support chat message from the login screen.",
     request: z.object({

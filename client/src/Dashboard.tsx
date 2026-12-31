@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import type { Actions } from "../../server/src/actions";
 import { api } from "./api";
-
 const FIELDS: any = new Proxy({}, { get: () => new Proxy({}, { get: () => ({}) }) });
+
 
 export type Lang = "ar" | "en";
 export type Session = { name: string; email: string; token: string };
@@ -238,6 +237,39 @@ const STRINGS = {
     frequencyHint: "من 1 (نادراً) إلى 10 (باستمرار)",
     testVoice: "تجربة الصوت",
     testPhrase: "يا سلام! وصلت هدية جديدة، شكراً لدعمكم!",
+    streamSpace: "مساحة بثك",
+    streamSpaceSub: "جهّز مشهدك، خصّص تنبيهاتك، وتابع جمهورك من مكان واحد.",
+    creatorStudio: "استوديو صانع المحتوى",
+    alertsGalleryBtn: "معرض الأليرتات",
+    setupSceneBtn: "تجهيز المشهد",
+    startGuideBtn: "دليل البدء",
+    connectBtn: "اتصال",
+    notConnected: "غير متصل",
+    connected: "متصل",
+    viewersNow: "المشاهدون الآن",
+    followersLabel: "المتابعون",
+    accountCard: "الحساب",
+    signedInBadge: "مسجّل الدخول",
+    editAccount: "تعديل الحساب",
+    signOutBtn: "تسجيل الخروج",
+    currentPlan: "خطتك الحالية",
+    freePlanName: "الخطة المجانية",
+    noPaidSub: "بدون اشتراك مدفوع",
+    viewPlans: "عرض الباقات",
+    freeStart: "البداية المجانية",
+    freeFeature1: "172 قالب أليرتات بمعاينات حية",
+    freeFeature2: "54 تصميم متراكبات + رابط OBS",
+    freeFeature3: "شارات سوشل ميديا متحركة",
+    freeFeature4: "أهداف بث متعددة والقارئ الصوتي",
+    freeFeature5: "ربط مباشر مع TikTok وKick",
+    actionsUsed: "إجراءات مفعّلة",
+    platformActivity: "نشاط المنصة المباشر",
+    registeredAccounts: "حساب مسجّل على المنصة",
+    configuredDashboards: "لوحة مجهّزة",
+    supportMsgs: "رسالة دعم",
+    signups7d: "تسجيلات آخر 7 أيام",
+    recentSignups: "أحدث التسجيلات",
+    noRecent: "لسا ما في تسجيلات حديثة.",
     overlayGalleryTitle: "معرض تصاميم المتراكبات",
     overlayGallerySub: "تصاميم أوفرلاي أصلية بهوية Tik Fynum بمعاينات حية، اختر وخصّص وانسخ رابط OBS.",
     designsCount: "تصميم",
@@ -454,6 +486,39 @@ const STRINGS = {
     frequencyHint: "From 1 (rarely) to 10 (constantly)",
     testVoice: "Test voice",
     testPhrase: "Wow! A new gift just arrived, thank you for your support!",
+    streamSpace: "Your stream space",
+    streamSpaceSub: "Set up your scene, customize your alerts, and follow your audience in one place.",
+    creatorStudio: "Creator studio",
+    alertsGalleryBtn: "Alerts gallery",
+    setupSceneBtn: "Set up scene",
+    startGuideBtn: "Start guide",
+    connectBtn: "Connect",
+    notConnected: "Not connected",
+    connected: "Connected",
+    viewersNow: "Viewers now",
+    followersLabel: "Followers",
+    accountCard: "Account",
+    signedInBadge: "Signed in",
+    editAccount: "Edit account",
+    signOutBtn: "Sign out",
+    currentPlan: "Your current plan",
+    freePlanName: "Free plan",
+    noPaidSub: "No paid subscription",
+    viewPlans: "View plans",
+    freeStart: "Free start",
+    freeFeature1: "172 alert templates with live previews",
+    freeFeature2: "54 overlay designs + OBS link",
+    freeFeature3: "Animated social media badges",
+    freeFeature4: "Multiple stream goals and TTS reader",
+    freeFeature5: "Direct TikTok and Kick linking",
+    actionsUsed: "enabled actions",
+    platformActivity: "Live platform activity",
+    registeredAccounts: "registered accounts",
+    configuredDashboards: "configured dashboards",
+    supportMsgs: "support messages",
+    signups7d: "Signups, last 7 days",
+    recentSignups: "Recent signups",
+    noRecent: "No recent signups yet.",
     overlayGalleryTitle: "Overlay designs gallery",
     overlayGallerySub: "Original overlay designs in Tik Fynum identity with live previews. Pick, customize, copy the OBS link.",
     designsCount: "designs",
@@ -774,6 +839,12 @@ export function Dashboard({
   const [ovCategory, setOvCategory] = useState<string>("all");
   const [ovSearch, setOvSearch] = useState("");
   const [ovPreview, setOvPreview] = useState<string | null>(null);
+  const statsQuery = useQuery({
+    queryKey: ["platform-stats", session.token],
+    queryFn: () => api.platformStats({ sessionToken: session.token }),
+    enabled: section === "overview",
+    refetchInterval: 60000,
+  });
   const overlayToken = overlayTokenQuery.data?.token ?? null;
   const inFrame = window.self !== window.top;
   const overlayLink = overlayToken
@@ -1072,12 +1143,238 @@ export function Dashboard({
             <p className="py-20 text-center text-[#b8b8bc]" role="status">{t.loading}</p>
           ) : section === "overview" ? (
             <main className="card-in space-y-4 pt-1">
-              <div>
-                <h1 className="text-[26px] font-bold leading-snug sm:text-[32px]">
-                  {t.welcome}{lang === "ar" ? "، " : ", "}{session.name} 👋
-                </h1>
-                <p className="mt-1.5 max-w-[560px] text-[15px] leading-relaxed text-[#b8b8bc]">{t.welcomeSub}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.04] py-1.5 pe-4 ps-1.5 text-[13px] font-semibold">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#bfff3c]/15 font-bold text-[#bfff3c]">
+                    {session.name.slice(0, 1)}
+                  </span>
+                  {session.name}
+                </span>
+                <div className="flex min-w-[240px] flex-1 items-center gap-2 sm:max-w-[420px]">
+                  <input
+                    aria-label={t.tiktokUser}
+                    dir="ltr"
+                    placeholder={t.tiktokUser}
+                    value={data.tiktokUsername}
+                    {...FIELDS.checkChannels.tiktokUsername}
+                    onChange={(e) => patch({ tiktokUsername: e.target.value.replace(/^@/, "").replace(/\s/g, "") })}
+                    className="h-11 min-w-0 flex-1 rounded-xl border border-white/12 bg-white/[0.04] px-3 text-[14px] text-white placeholder:text-[#8a8a90]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => data && checkMutation.mutate(data)}
+                    disabled={checkMutation.isPending}
+                    className="h-11 shrink-0 rounded-xl bg-[#bfff3c] px-5 text-[14px] font-bold text-black transition hover:brightness-110 disabled:opacity-50"
+                  >
+                    {checkMutation.isPending ? t.checking : t.connectBtn}
+                  </button>
+                </div>
+                <span
+                  className={`rounded-full px-3 py-1.5 text-[12px] font-bold ${
+                    channelCheck?.tiktok?.status === "ok" || channelCheck?.kick?.status === "ok"
+                      ? "bg-[#bfff3c]/15 text-[#bfff3c]"
+                      : "bg-red-500/15 text-red-400"
+                  }`}
+                >
+                  ● {channelCheck?.tiktok?.status === "ok" || channelCheck?.kick?.status === "ok" ? t.connected : t.notConnected}
+                </span>
+                <span className="rounded-full border border-white/12 px-3 py-1.5 text-[12px] font-semibold text-[#d6d6d9]">
+                  {lang === "ar" ? "AR عربي" : "EN English"}
+                </span>
               </div>
+
+              <section
+                className="relative overflow-hidden rounded-3xl border border-[#bfff3c]/25 p-5 sm:p-7"
+                style={{ background: "radial-gradient(120% 160% at 85% 0%, #1d3a08 0%, #0b0f06 55%, #07070c 100%)" }}
+                aria-label={t.streamSpace}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-5">
+                  <div className="min-w-[240px] flex-1">
+                    <p className="text-[12px] font-bold tracking-wide text-[#bfff3c]">
+                      Tik Fynum · {t.creatorStudio}
+                    </p>
+                    <h1 className="mt-2 text-[34px] font-black leading-tight sm:text-[44px]">{t.streamSpace}</h1>
+                    <p className="mt-2 max-w-[480px] text-[15px] leading-relaxed text-[#c9c9cd]">{t.streamSpaceSub}</p>
+                    <div className="mt-5 flex flex-wrap gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setSection("alerts")}
+                        className="h-12 rounded-2xl bg-[#bfff3c] px-6 text-[15px] font-bold text-black transition hover:brightness-110"
+                      >
+                        ✨ {t.alertsGalleryBtn}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSection("overlays")}
+                        className="h-12 rounded-2xl border border-white/20 bg-white/[0.05] px-6 text-[15px] font-semibold transition hover:bg-white/10"
+                      >
+                        {t.setupSceneBtn}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSection("streamDoctor")}
+                        className="h-12 rounded-2xl px-4 text-[15px] font-semibold text-[#d6d6d9] transition hover:bg-white/5"
+                      >
+                        {t.startGuideBtn}
+                      </button>
+                    </div>
+                  </div>
+                  <div className="badge-halo flex h-32 w-32 shrink-0 items-center justify-center rounded-full border-2 border-[#bfff3c]/60 bg-black/50 sm:h-40 sm:w-40" aria-hidden="true">
+                    <LogoMark className="h-20 w-20 sm:h-24 sm:w-24" />
+                  </div>
+                </div>
+                <div className="mt-6 grid grid-cols-3 gap-3 border-t border-white/10 pt-4 text-center">
+                  <div>
+                    <p className="text-[12px] text-[#9a9aa0]">{t.connected}</p>
+                    <p className={`mt-1 text-[16px] font-bold ${channelCheck?.kick?.live ? "text-red-400" : "text-white"}`}>
+                      {channelCheck?.kick?.live ? `● ${t.liveNow}` : channelCheck?.tiktok?.status === "ok" || channelCheck?.kick?.status === "ok" ? t.connected : t.notConnected}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[12px] text-[#9a9aa0]">👁 {t.viewersNow}</p>
+                    <p className="mt-1 text-[16px] font-bold" dir="ltr">
+                      {channelCheck?.kick?.viewers !== null && channelCheck?.kick?.viewers !== undefined
+                        ? channelCheck.kick.viewers.toLocaleString()
+                        : "—"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[12px] text-[#9a9aa0]">👥 {t.followersLabel}</p>
+                    <p className="mt-1 text-[16px] font-bold" dir="ltr">
+                      {channelCheck?.kick?.followers !== null && channelCheck?.kick?.followers !== undefined
+                        ? channelCheck.kick.followers.toLocaleString()
+                        : "—"}
+                    </p>
+                  </div>
+                </div>
+              </section>
+
+              <div className="grid gap-4 lg:grid-cols-2">
+                <section className={cardClass} aria-label={t.accountCard}>
+                  <div className="flex items-center justify-between gap-3">
+                    <h2 className="text-[17px] font-semibold">{t.accountCard}</h2>
+                    <span className="rounded-full bg-[#bfff3c]/12 px-3 py-1 text-[12px] font-bold text-[#bfff3c]">🛡 {t.signedInBadge}</span>
+                  </div>
+                  <div className="mt-4 flex items-center gap-3.5">
+                    <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#bfff3c]/15 text-[22px] font-black text-[#bfff3c]">
+                      {session.name.slice(0, 1)}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-[18px] font-bold">{session.name}</p>
+                      <p className="truncate text-[13px] text-[#9a9aa0]" dir="ltr">{session.email}</p>
+                    </div>
+                  </div>
+                  <div className="mt-5 flex flex-wrap gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setSection("settings")}
+                      className="h-11 rounded-xl border border-white/15 px-5 text-[14px] font-semibold transition hover:bg-white/8"
+                    >
+                      ✏️ {t.editAccount}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onLogout}
+                      className="h-11 rounded-xl px-5 text-[14px] font-semibold text-red-400 transition hover:bg-red-500/10"
+                    >
+                      {t.signOutBtn}
+                    </button>
+                  </div>
+                </section>
+                <section
+                  className={cardClass}
+                  style={{ background: "linear-gradient(135deg, #101408, #101013 60%)" }}
+                  aria-label={t.currentPlan}
+                >
+                  <h2 className="text-[17px] font-semibold">{t.currentPlan}</h2>
+                  <p className="mt-3 text-[24px] font-black">{t.freePlanName}</p>
+                  <p className="mt-1 text-[13px] text-[#9a9aa0]">{t.noPaidSub}</p>
+                  <button
+                    type="button"
+                    onClick={() => setSection("settings")}
+                    className="mt-5 h-12 w-full rounded-2xl bg-[#bfff3c] text-[15px] font-bold text-black transition hover:brightness-110"
+                  >
+                    ✨ {t.viewPlans}
+                  </button>
+                </section>
+              </div>
+
+              <section className={cardClass} aria-label={t.freeStart}>
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="text-[17px] font-semibold">🎁 {t.freeStart}</h2>
+                  <span className="text-[14px] font-bold text-[#bfff3c]" dir="ltr">
+                    {Object.values(data.actions).filter(Boolean).length} / 3 {t.actionsUsed}
+                  </span>
+                </div>
+                <ul className="mt-4 space-y-2.5 text-[14.5px] text-[#e8e8ea]">
+                  {[t.freeFeature1, t.freeFeature2, t.freeFeature3, t.freeFeature4, t.freeFeature5].map((f) => (
+                    <li key={f} className="flex items-center gap-2.5">
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#bfff3c]/15 text-[12px] font-bold text-[#bfff3c]">✓</span>
+                      {f}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+
+              <section className={cardClass} aria-label={t.platformActivity}>
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="text-[17px] font-semibold">📈 {t.platformActivity} Tik Fynum</h2>
+                  <span className="rounded-full bg-red-500/15 px-3 py-1 text-[12px] font-bold text-red-400">● {t.liveNow}</span>
+                </div>
+                <p className="mt-4 text-[13px] text-[#9a9aa0]">{t.registeredAccounts}</p>
+                <p className="text-[44px] font-black leading-none text-[#bfff3c]" dir="ltr">
+                  {(statsQuery.data?.accounts ?? 0).toLocaleString()}
+                </p>
+                <div className="mt-5 grid grid-cols-3 gap-3 text-center">
+                  <div className="rounded-2xl bg-white/[0.04] p-3.5">
+                    <p className="text-[20px] font-black" dir="ltr">{(statsQuery.data?.accounts ?? 0).toLocaleString()}</p>
+                    <p className="mt-1 text-[11px] text-[#9a9aa0]">{t.registeredAccounts}</p>
+                  </div>
+                  <div className="rounded-2xl bg-white/[0.04] p-3.5">
+                    <p className="text-[20px] font-black" dir="ltr">{(statsQuery.data?.dashboards ?? 0).toLocaleString()}</p>
+                    <p className="mt-1 text-[11px] text-[#9a9aa0]">{t.configuredDashboards}</p>
+                  </div>
+                  <div className="rounded-2xl bg-white/[0.04] p-3.5">
+                    <p className="text-[20px] font-black" dir="ltr">{(statsQuery.data?.supportMessages ?? 0).toLocaleString()}</p>
+                    <p className="mt-1 text-[11px] text-[#9a9aa0]">{t.supportMsgs}</p>
+                  </div>
+                </div>
+                <p className="mb-2 mt-5 text-[13px] font-medium text-[#9a9aa0]">{t.signups7d}</p>
+                <div className="flex h-20 items-end gap-2" dir="ltr" aria-label={t.signups7d}>
+                  {(statsQuery.data?.dailySignups ?? []).map((d) => {
+                    const max = Math.max(1, ...(statsQuery.data?.dailySignups ?? []).map((x) => x.count));
+                    return (
+                      <div key={d.day} className="flex flex-1 flex-col items-center gap-1.5">
+                        <span className="text-[11px] font-bold text-[#bfff3c]">{d.count}</span>
+                        <div
+                          className="w-full rounded-t-lg bg-gradient-to-t from-[#bfff3c]/30 to-[#bfff3c] transition-all"
+                          style={{ height: `${Math.max(6, (d.count / max) * 52)}px` }}
+                        />
+                        <span className="text-[9px] text-[#8a8a90]">{d.day.slice(5)}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+                <h3 className="mb-2 mt-5 text-[14px] font-semibold">{t.recentSignups}</h3>
+                {(statsQuery.data?.recent ?? []).length === 0 ? (
+                  <p className="text-[13px] text-[#9a9aa0]">{t.noRecent}</p>
+                ) : (
+                  <ul className="divide-y divide-white/5">
+                    {(statsQuery.data?.recent ?? []).map((r, i) => (
+                      <li key={i} className="flex items-center justify-between gap-3 py-2.5 text-[13.5px]">
+                        <span className="flex items-center gap-2.5">
+                          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#bfff3c]/12 text-[13px]">👤</span>
+                          <span dir="ltr" className="font-semibold">{r.name}</span>
+                        </span>
+                        <span className="text-[#9a9aa0]">
+                          {new Date(r.at).toLocaleDateString(lang === "ar" ? "ar" : "en")}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+
 
               <div className="grid gap-4 lg:grid-cols-2">
               <section className={cardClass} aria-label={t.setupTitle}>
