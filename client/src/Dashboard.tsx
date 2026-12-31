@@ -662,6 +662,38 @@ const icons: Record<Section, ReactNode> = {
   settings: (<><circle cx="12" cy="12" r="3" /><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z" /></>),
 };
 
+
+function BroadcastIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <circle cx="12" cy="12" r="2.4" fill="currentColor" />
+      <path d="M8.2 15.8a5.4 5.4 0 0 1 0-7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" opacity="0.85" />
+      <path d="M5.6 18.4a9.2 9.2 0 0 1 0-12.8M18.4 5.6a9.2 9.2 0 0 1 0 12.8" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" opacity="0.45" />
+    </svg>
+  );
+}
+
+function EyeIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <path d="M2.5 12S6 5.2 12 5.2 21.5 12 21.5 12 18 18.8 12 18.8 2.5 12 2.5 12Z" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" />
+      <circle cx="12" cy="12" r="3.2" fill="currentColor" />
+      <circle cx="13.1" cy="10.9" r="1" fill="#0b0b0d" />
+    </svg>
+  );
+}
+
+function PeopleIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <circle cx="9" cy="8.2" r="3.4" fill="currentColor" />
+      <path d="M2.8 19.6c.7-3.2 3.1-5 6.2-5s5.5 1.8 6.2 5" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
+      <circle cx="17.2" cy="9.4" r="2.6" fill="currentColor" opacity="0.65" />
+      <path d="M16.4 14.9c2.4.3 4.2 1.9 4.8 4.7" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" opacity="0.65" />
+    </svg>
+  );
+}
+
 function LogoMark({ className = "h-10 w-10" }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 64 64" aria-hidden="true">
@@ -1293,11 +1325,11 @@ export function Dashboard({
                     const tile =
                       "group relative overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] px-2 py-3.5 text-center shadow-[inset_0_1px_0_rgba(255,255,255,.07),0_14px_30px_-16px_rgba(0,0,0,.8)] backdrop-blur transition-all duration-500 hover:-translate-y-0.5 hover:border-[#bfff3c]/40";
                     const iconCircle =
-                      "mx-auto flex h-10 w-10 items-center justify-center rounded-full text-[17px] shadow-[0_0_20px_rgba(191,255,60,.25)] transition-transform duration-500 group-hover:scale-110";
+                      "logo-orbit mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-white/15 backdrop-blur transition-transform duration-500 group-hover:scale-110";
                     return (
                       <>
                         <div className={tile}>
-                          <span className={`${iconCircle} ${isLive ? "bg-red-500/20" : isConnected ? "bg-[#bfff3c]/15" : "bg-white/[0.06]"}`} aria-hidden="true">📡</span>
+                          <span className={`${iconCircle} ${isLive ? "bg-gradient-to-br from-red-400/35 to-red-600/15 text-red-300 shadow-[0_0_26px_rgba(239,68,68,.5)]" : isConnected ? "bg-gradient-to-br from-[#d8ff7a]/35 to-[#8fe000]/15 text-[#d8ff7a] shadow-[0_0_26px_rgba(191,255,60,.5)]" : "bg-gradient-to-br from-white/12 to-white/[0.03] text-zinc-300 shadow-[0_0_18px_rgba(255,255,255,.12)]"}`} aria-hidden="true"><BroadcastIcon className="h-6 w-6" /></span>
                           <p className="mt-2 text-[11px] font-medium text-[#9a9aa0]">{t.connected}</p>
                           <p className={`mt-1 flex items-center justify-center gap-1.5 text-[15px] font-black transition-colors duration-500 sm:text-[17px] ${isLive ? "text-red-400" : isConnected ? "text-[#bfff3c]" : "text-white"}`}>
                             <span className={`h-2.5 w-2.5 rounded-full ${isLive ? "pulse-dot bg-red-500" : isConnected ? "pulse-dot bg-[#bfff3c]" : "bg-zinc-500"}`} aria-hidden="true" />
@@ -1305,7 +1337,7 @@ export function Dashboard({
                           </p>
                         </div>
                         <div className={tile}>
-                          <span className={`${iconCircle} bg-sky-400/15 shadow-[0_0_20px_rgba(56,189,248,.3)]`} aria-hidden="true">👁</span>
+                          <span className={`${iconCircle} bg-gradient-to-br from-sky-300/35 to-sky-600/15 text-sky-300 shadow-[0_0_26px_rgba(56,189,248,.5)]`} aria-hidden="true"><EyeIcon className="h-6 w-6" /></span>
                           <p className="mt-2 text-[11px] font-medium text-[#9a9aa0]">{t.viewersNow}</p>
                           <p className="mt-1 bg-gradient-to-l from-white to-sky-300 bg-clip-text text-[15px] font-black text-transparent transition-all duration-500 sm:text-[19px]" dir="ltr">
                             {channelCheck?.kick?.status === "ok"
@@ -1318,7 +1350,7 @@ export function Dashboard({
                           </p>
                         </div>
                         <div className={tile}>
-                          <span className={`${iconCircle} bg-violet-400/15 shadow-[0_0_20px_rgba(167,139,250,.3)]`} aria-hidden="true">👥</span>
+                          <span className={`${iconCircle} bg-gradient-to-br from-violet-300/35 to-violet-600/15 text-violet-300 shadow-[0_0_26px_rgba(167,139,250,.5)]`} aria-hidden="true"><PeopleIcon className="h-6 w-6" /></span>
                           <p className="mt-2 text-[11px] font-medium text-[#9a9aa0]">{t.followersLabel}</p>
                           <p className="mt-1 bg-gradient-to-l from-white to-violet-300 bg-clip-text text-[15px] font-black text-transparent transition-all duration-500 sm:text-[19px]" dir="ltr">
                             {channelCheck?.kick?.followers !== null && channelCheck?.kick?.followers !== undefined
