@@ -1,7 +1,7 @@
 // Tik Fynum standalone server (Render): static client + POST /actions API.
-// Data lives in a local SQLite file (DB_PATH). On Render's free plan the
-// filesystem is ephemeral, so accounts/settings reset on redeploy/restart
-// unless a persistent disk or external database is attached.
+// Data layer: PostgreSQL when DATABASE_URL is set (persistent, e.g. Neon),
+// otherwise a local SQLite file (DB_PATH) for local runs. Tables are
+// created automatically on first start in both modes.
 import { createHash, pbkdf2Sync, randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -9,37 +9,76 @@ import { extname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 const PORT = process.env.PORT || 3000;
-const db = new DatabaseSync(process.env.DB_PATH || "./data.db");
-db.exec(`
-CREATE TABLE IF NOT EXISTS accounts (
-  id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,
-  email TEXT NOT NULL UNIQUE, salt TEXT NOT NULL, password_hash TEXT NOT NULL,
-  google_sub TEXT UNIQUE, created_at INTEGER NOT NULL DEFAULT 0);
-CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS sessions (
-  token_hash TEXT PRIMARY KEY, email TEXT NOT NULL,
-  created_at INTEGER NOT NULL DEFAULT 0, expires_at INTEGER NOT NULL);
-CREATE TABLE IF NOT EXISTS dashboard_settings (
-  email TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at INTEGER NOT NULL DEFAULT 0);
-CREATE TABLE IF NOT EXISTS support_messages (
-  id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT, message TEXT NOT NULL,
-  created_at INTEGER NOT NULL DEFAULT 0);
-`);
+const DATABASE_URL = process.env.DATABASE_URL || "";
+
+let pgPool = null;
+let sqlite = null;
+if (DATABASE_URL) {
+  const { default: pg } = await import("pg");
+  pgPool = new pg.Pool({
+    connectionString: DATABASE_URL,
+    ssl: /sslmode=require|neon\.tech/.test(DATABASE_URL)
+      ? { rejectUnauthorized: false }
+      : undefined,
+    max: 5,
+  });
+} else {
+  sqlite = new DatabaseSync(process.env.DB_PATH || "./data.db");
+}
+
+/** Runs SQL with ? placeholders on either backend; returns row objects. */
+async function query(sql, params = []) {
+  if (pgPool) {
+    let i = 0;
+    const text = sql.replace(/\?/g, () => `$${++i}`);
+    const res = await pgPool.query(text, params);
+    return res.rows;
+  }
+  const stmt = sqlite.prepare(sql);
+  if (/^\s*(select|insert)/i.test(sql) && /returning/i.test(sql)) return stmt.all(...params);
+  if (/^\s*select/i.test(sql)) return stmt.all(...params);
+  stmt.run(...params);
+  return [];
+}
+const one = async (sql, params) => (await query(sql, params))[0] ?? null;
+const run = (sql, params) => query(sql, params);
+
+async function initDb() {
+  const idCol = pgPool ? "SERIAL PRIMARY KEY" : "INTEGER PRIMARY KEY AUTOINCREMENT";
+  const tsCol = pgPool ? "DOUBLE PRECISION" : "INTEGER";
+  const statements = [
+    `CREATE TABLE IF NOT EXISTS accounts (
+      id ${idCol}, name TEXT NOT NULL,
+      email TEXT NOT NULL UNIQUE, salt TEXT NOT NULL, password_hash TEXT NOT NULL,
+      google_sub TEXT UNIQUE, created_at ${tsCol} NOT NULL DEFAULT 0)`,
+    `CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS sessions (
+      token_hash TEXT PRIMARY KEY, email TEXT NOT NULL,
+      created_at ${tsCol} NOT NULL DEFAULT 0, expires_at ${tsCol} NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS dashboard_settings (
+      email TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at ${tsCol} NOT NULL DEFAULT 0)`,
+    `CREATE TABLE IF NOT EXISTS support_messages (
+      id ${idCol}, email TEXT, message TEXT NOT NULL,
+      created_at ${tsCol} NOT NULL DEFAULT 0)`,
+  ];
+  for (const sql of statements) await query(sql);
+}
+await initDb();
+console.log(`Tik Fynum data layer: ${pgPool ? "PostgreSQL (DATABASE_URL)" : "local SQLite"}`);
 
 // Google credentials come from environment variables on the host.
 const ENV_SETTINGS = {
   google_client_id: process.env.GOOGLE_CLIENT_ID,
 };
-const getSetting = (key) =>
+const getSetting = async (key) =>
   ENV_SETTINGS[key] ??
-  db.prepare("SELECT value FROM settings WHERE key = ?").get(key)?.value ??
+  (await one("SELECT value FROM settings WHERE key = ?", [key]))?.value ??
   null;
 const setSetting = (key, value) =>
-  db
-    .prepare(
-      "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-    )
-    .run(key, value);
+  run(
+    "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+    [key, value],
+  );
 
 const normalizeEmail = (email) => String(email).trim().toLowerCase();
 const sha256Hex = (v) => createHash("sha256").update(v).digest("hex");
@@ -47,25 +86,26 @@ const hashPassword = (salt, password) =>
   pbkdf2Sync(password, salt, 100_000, 32, "sha256").toString("hex");
 const newSalt = () => randomBytes(16).toString("hex");
 
-function issueSession(email) {
+async function issueSession(email) {
   const token = randomBytes(32).toString("hex");
-  db.prepare(
+  await run(
     "INSERT INTO sessions (token_hash, email, created_at, expires_at) VALUES (?, ?, ?, ?)",
-  ).run(sha256Hex(token), normalizeEmail(email), Date.now(), Date.now() + 30 * 24 * 3600 * 1000);
+    [sha256Hex(token), normalizeEmail(email), Date.now(), Date.now() + 30 * 24 * 3600 * 1000],
+  );
   return token;
 }
-function resolveSession(token) {
+async function resolveSession(token) {
   if (!token) return null;
-  const row = db
-    .prepare("SELECT email, expires_at FROM sessions WHERE token_hash = ?")
-    .get(sha256Hex(token));
-  if (!row || row.expires_at <= Date.now()) return null;
+  const row = await one("SELECT email, expires_at FROM sessions WHERE token_hash = ?", [
+    sha256Hex(token),
+  ]);
+  if (!row || Number(row.expires_at) <= Date.now()) return null;
   return row.email;
 }
-const signedIn = (account) => ({
+const signedIn = async (account) => ({
   ok: true,
   error: null,
-  sessionToken: issueSession(account.email),
+  sessionToken: await issueSession(account.email),
   account,
 });
 const fail = (error) => ({ ok: false, error, sessionToken: null, account: null });
@@ -93,70 +133,64 @@ async function verifyGoogleIdToken(token, clientId) {
   }
 }
 
-function signInWithGoogleClaims(claims) {
+async function signInWithGoogleClaims(claims) {
   const email = normalizeEmail(claims.email);
-  const bySub = db.prepare("SELECT * FROM accounts WHERE google_sub = ?").get(claims.sub);
+  const bySub = await one("SELECT * FROM accounts WHERE google_sub = ?", [claims.sub]);
   if (bySub) return signedIn({ id: bySub.id, name: bySub.name, email: bySub.email });
-  const byEmail = db.prepare("SELECT * FROM accounts WHERE email = ?").get(email);
+  const byEmail = await one("SELECT * FROM accounts WHERE email = ?", [email]);
   if (byEmail) {
-    db.prepare("UPDATE accounts SET google_sub = ? WHERE id = ?").run(claims.sub, byEmail.id);
+    await run("UPDATE accounts SET google_sub = ? WHERE id = ?", [claims.sub, byEmail.id]);
     return signedIn({ id: byEmail.id, name: byEmail.name, email: byEmail.email });
   }
   const name = (claims.name || "").trim() || email.split("@")[0];
-  const info = db
-    .prepare(
-      "INSERT INTO accounts (name, email, salt, password_hash, google_sub, created_at) VALUES (?, ?, '', '', ?, ?)",
-    )
-    .run(name, email, claims.sub, Date.now());
-  return signedIn({ id: Number(info.lastInsertRowid), name, email });
+  const inserted = await one(
+    "INSERT INTO accounts (name, email, salt, password_hash, google_sub, created_at) VALUES (?, ?, '', '', ?, ?) RETURNING id",
+    [name, email, claims.sub, Date.now()],
+  );
+  return signedIn({ id: inserted.id, name, email });
 }
 
 const actions = {
   async signup({ name, email, password }) {
     email = normalizeEmail(email);
-    if (db.prepare("SELECT id FROM accounts WHERE email = ?").get(email))
+    if (await one("SELECT id FROM accounts WHERE email = ?", [email]))
       return fail("email_taken");
     const salt = newSalt();
-    const info = db
-      .prepare(
-        "INSERT INTO accounts (name, email, salt, password_hash, created_at) VALUES (?, ?, ?, ?, ?)",
-      )
-      .run(String(name).trim(), email, salt, hashPassword(salt, password), Date.now());
-    return signedIn({ id: Number(info.lastInsertRowid), name: String(name).trim(), email });
+    const inserted = await one(
+      "INSERT INTO accounts (name, email, salt, password_hash, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id",
+      [String(name).trim(), email, salt, hashPassword(salt, password), Date.now()],
+    );
+    return signedIn({ id: inserted.id, name: String(name).trim(), email });
   },
   async login({ email, password }) {
-    const row = db
-      .prepare("SELECT * FROM accounts WHERE email = ?")
-      .get(normalizeEmail(email));
+    const row = await one("SELECT * FROM accounts WHERE email = ?", [normalizeEmail(email)]);
     if (!row) return fail("not_found");
     if (hashPassword(row.salt, password) !== row.password_hash) return fail("wrong_password");
     return signedIn({ id: row.id, name: row.name, email: row.email });
   },
   async changePassword({ email, currentPassword, newPassword }) {
-    const row = db
-      .prepare("SELECT * FROM accounts WHERE email = ?")
-      .get(normalizeEmail(email));
+    const row = await one("SELECT * FROM accounts WHERE email = ?", [normalizeEmail(email)]);
     if (!row) return fail("not_found");
     if (hashPassword(row.salt, currentPassword) !== row.password_hash)
       return fail("wrong_password");
     const salt = newSalt();
-    db.prepare("UPDATE accounts SET salt = ?, password_hash = ? WHERE id = ?").run(
+    await run("UPDATE accounts SET salt = ?, password_hash = ? WHERE id = ?", [
       salt,
       hashPassword(salt, newPassword),
       row.id,
-    );
+    ]);
     return signedIn({ id: row.id, name: row.name, email: row.email });
   },
   async getGoogleConfig() {
-    return { clientId: getSetting("google_client_id") };
+    return { clientId: await getSetting("google_client_id") };
   },
   async reportSiteOrigin({ origin }) {
     if (typeof origin === "string" && /^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(origin.trim()))
-      setSetting("site_origin", origin.trim());
+      await setSetting("site_origin", origin.trim());
     return { ok: true };
   },
   async getGoogleSetup() {
-    return { clientId: getSetting("google_client_id"), siteOrigin: getSetting("site_origin") };
+    return { clientId: await getSetting("google_client_id"), siteOrigin: await getSetting("site_origin") };
   },
   async googleDiagnostics() {
     let jwksReachable = false;
@@ -169,11 +203,11 @@ const actions = {
       jwksReachable = res.ok;
     } catch {}
     return {
-      clientIdConfigured: Boolean(getSetting("google_client_id")),
-      siteOrigin: getSetting("site_origin"),
+      clientIdConfigured: Boolean(await getSetting("google_client_id")),
+      siteOrigin: await getSetting("site_origin"),
       jwksReachable,
       jwksStatus,
-      jwksCached: Boolean(getSetting("google_jwks")),
+      jwksCached: Boolean(await getSetting("google_jwks")),
     };
   },
   // Owner-only setup actions are disabled on the public deployment;
@@ -181,12 +215,22 @@ const actions = {
   async setGoogleClientId() {
     return { ok: false, error: "not_owner" };
   },
+  async googleSignIn({ credential }) {
+    const clientId = await getSetting("google_client_id");
+    if (!clientId) return fail("not_configured");
+    const { claims, error } = await verifyGoogleIdToken(credential, clientId);
+    if (!claims) return fail(error ?? "invalid_token");
+    return signInWithGoogleClaims(claims);
+  },
+  async reportGoogleJwks() {
+    // Token verification here goes through Google's tokeninfo endpoint,
+    // so no cached signing keys are needed on the public deployment.
+    return { ok: true };
+  },
   async getDashboardSettings({ sessionToken }) {
-    const email = resolveSession(sessionToken);
+    const email = await resolveSession(sessionToken);
     if (!email) return { data: null, error: "unauthorized" };
-    const row = db
-      .prepare("SELECT data FROM dashboard_settings WHERE email = ?")
-      .get(email);
+    const row = await one("SELECT data FROM dashboard_settings WHERE email = ?", [email]);
     if (!row) return { data: null, error: null };
     try {
       return { data: JSON.parse(row.data), error: null };
@@ -195,15 +239,16 @@ const actions = {
     }
   },
   async saveDashboardSettings({ sessionToken, data }) {
-    const email = resolveSession(sessionToken);
+    const email = await resolveSession(sessionToken);
     if (!email) return { ok: false, error: "unauthorized" };
-    db.prepare(
+    await run(
       "INSERT INTO dashboard_settings (email, data, updated_at) VALUES (?, ?, ?) ON CONFLICT(email) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at",
-    ).run(email, JSON.stringify(data), Date.now());
+      [email, JSON.stringify(data), Date.now()],
+    );
     return { ok: true, error: null };
   },
   async checkChannels({ sessionToken, tiktokUsername, kickUsername }) {
-    const email = resolveSession(sessionToken);
+    const email = await resolveSession(sessionToken);
     if (!email) return { error: "unauthorized", kick: null, tiktok: null };
     const valid = (u) => /^[A-Za-z0-9._-]{1,60}$/.test(u);
     let kick = null;
@@ -262,21 +307,21 @@ const actions = {
     return { error: null, kick, tiktok };
   },
   async getOverlayToken({ sessionToken }) {
-    const email = resolveSession(sessionToken);
+    const email = await resolveSession(sessionToken);
     if (!email) return { token: null, error: "unauthorized" };
     const key = `overlay_token:${email}`;
-    const existing = getSetting(key);
+    const existing = await getSetting(key);
     if (existing) return { token: existing, error: null };
     const token = randomBytes(16).toString("hex");
-    setSetting(key, token);
+    await setSetting(key, token);
     return { token, error: null };
   },
   async getOverlayState({ token }) {
-    const rows = db.prepare("SELECT key, value FROM settings WHERE key LIKE 'overlay_token:%'").all();
+    const rows = await query("SELECT key, value FROM settings WHERE key LIKE 'overlay_token:%'");
     const owner = rows.find((r) => r.value === token);
     if (!owner) return { error: "not_found", state: null };
     const email = owner.key.slice("overlay_token:".length);
-    const row = db.prepare("SELECT data FROM dashboard_settings WHERE email = ?").get(email);
+    const row = await one("SELECT data FROM dashboard_settings WHERE email = ?", [email]);
     let data = null;
     if (row) {
       try { data = JSON.parse(row.data); } catch { data = null; }
@@ -321,9 +366,10 @@ const actions = {
     };
   },
   async sendSupportMessage({ email, message }) {
-    db.prepare(
+    await run(
       "INSERT INTO support_messages (email, message, created_at) VALUES (?, ?, ?)",
-    ).run(email ? normalizeEmail(email) : null, String(message).trim(), Date.now());
+      [email ? normalizeEmail(email) : null, String(message).trim(), Date.now()],
+    );
     return { ok: true };
   },
 };

@@ -27,12 +27,14 @@ Optional environment variables for Google sign-in:
 - `GOOGLE_DEVICE_CLIENT_ID` — "TVs and Limited Input devices" OAuth client ID
 - `GOOGLE_DEVICE_CLIENT_SECRET` — its secret
 
-Note: data is stored in a local SQLite file. On Render's free plan the
-filesystem is ephemeral, so accounts and settings reset on redeploy/restart
-unless a persistent disk or external database is attached.
+Data storage: when `DATABASE_URL` is set (PostgreSQL, e.g. Neon), all
+accounts, sessions, settings and support messages live there permanently
+and tables are created automatically on first start. Without it, the
+server falls back to a local SQLite file (fine for local runs; on
+Render's free plan that filesystem is ephemeral).
 
 ## What's inside
 
 - `client/` — React + TypeScript + Tailwind client (login, dashboard)
-- `server.mjs` — standalone Node server (static client + `/actions` API, SQLite)
+- `server.mjs` — standalone Node server (static client + `/actions` API, PostgreSQL via `DATABASE_URL` or local SQLite)
 - `server/` + `drizzle/` — original typed actions/schema and SQL migrations

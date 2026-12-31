@@ -2,7 +2,9 @@
   "name": "tik-fynum",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.5" },
+  "engines": {
+    "node": ">=22.5"
+  },
   "scripts": {
     "build": "node build.mjs",
     "start": "node server.mjs"
@@ -10,7 +12,8 @@
   "dependencies": {
     "@tanstack/react-query": "5.100.10",
     "react": "19.2.5",
-    "react-dom": "19.2.5"
+    "react-dom": "19.2.5",
+    "pg": "^8.13.1"
   },
   "devDependencies": {
     "@tailwindcss/cli": "4.1.13",

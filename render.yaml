@@ -10,7 +10,5 @@ services:
         value: "24"
       - key: GOOGLE_CLIENT_ID
         sync: false
-      - key: GOOGLE_DEVICE_CLIENT_ID
-        sync: false
-      - key: GOOGLE_DEVICE_CLIENT_SECRET
+      - key: DATABASE_URL
         sync: false
