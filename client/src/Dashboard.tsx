@@ -21,7 +21,7 @@ type Section =
 type DashboardData = {
   tiktokUsername: string;
   kickUsername: string;
-  alerts: { enabled: boolean; style: "neon" | "minimal" | "gold"; sound: boolean; volume: number };
+  alerts: { enabled: boolean; style: "neon" | "minimal" | "gold"; sound: boolean; volume: number; template: string; favorites: string[]; library: string[] };
   overlays: { chat: boolean; goals: boolean; followers: boolean; accent: "lime" | "cyan" | "violet" | "pink" };
   goal: { title: string; target: number; current: number };
   commentator: { enabled: boolean; voice: "energetic" | "calm" | "funny"; frequency: number };
@@ -75,7 +75,7 @@ const SOCIAL_DEFAULTS: SocialSettings = {
 const DEFAULTS: DashboardData = {
   tiktokUsername: "",
   kickUsername: "",
-  alerts: { enabled: true, style: "neon", sound: true, volume: 70 },
+  alerts: { enabled: true, style: "neon", sound: true, volume: 70, template: "", favorites: [], library: [] },
   overlays: { chat: true, goals: true, followers: false, accent: "lime" },
   goal: { title: "", target: 100, current: 0 },
   commentator: { enabled: false, voice: "energetic", frequency: 5 },
@@ -231,6 +231,23 @@ const STRINGS = {
     frequencyHint: "من 1 (نادراً) إلى 10 (باستمرار)",
     testVoice: "تجربة الصوت",
     testPhrase: "يا سلام! وصلت هدية جديدة، شكراً لدعمكم!",
+    galleryTitle: "معرض الأليرتات",
+    gallerySub: "قوالب تنبيهات أصلية بهوية Tik Fynum، معاينة متحركة حية لكل قالب.",
+    tabGallery: "المعرض",
+    tabLibrary: "مكتبتي",
+    tabFavorites: "المفضلة",
+    filterAll: "الكل",
+    filterPopular: "الأكثر استخداماً",
+    filterNew: "جديد",
+    searchTemplates: "ابحث عن قالب…",
+    useTemplate: "استخدام",
+    inUse: "قيد الاستخدام ✓",
+    previewTemplate: "معاينة",
+    favorite: "مفضلة",
+    templatesCount: "قالب",
+    noTemplates: "ما في قوالب مطابقة. جرّب بحثاً أو فلتراً تاني.",
+    libraryEmpty: "مكتبتك فاضية. استخدم أي قالب من المعرض وبيظهر هون.",
+    favoritesEmpty: "ما عندك قوالب مفضلة لسا. اضغط قلب أي قالب ليظهر هون.",
     socialTitle: "شارات سوشل ميديا",
     socialSub: "شارات متحركة بحساباتك بتتبدّل على البث، بتصاميم Tik Fynum الأصلية. خصّصها وانسخ رابط OBS.",
     designSpin: "شارة دوّارة",
@@ -406,6 +423,23 @@ const STRINGS = {
     frequencyHint: "From 1 (rarely) to 10 (constantly)",
     testVoice: "Test voice",
     testPhrase: "Wow! A new gift just arrived, thank you for your support!",
+    galleryTitle: "Alerts gallery",
+    gallerySub: "Original alert templates in Tik Fynum identity, with a live animated preview for each.",
+    tabGallery: "Gallery",
+    tabLibrary: "My library",
+    tabFavorites: "Favorites",
+    filterAll: "All",
+    filterPopular: "Most used",
+    filterNew: "New",
+    searchTemplates: "Search templates…",
+    useTemplate: "Use",
+    inUse: "In use ✓",
+    previewTemplate: "Preview",
+    favorite: "Favorite",
+    templatesCount: "templates",
+    noTemplates: "No matching templates. Try another search or filter.",
+    libraryEmpty: "Your library is empty. Use any template from the gallery and it appears here.",
+    favoritesEmpty: "No favorite templates yet. Tap the heart on any template.",
     socialTitle: "Social media badges",
     socialSub: "Animated badges rotating your accounts on stream, in original Tik Fynum designs. Customize and copy the OBS link.",
     designSpin: "Rotating badge",
@@ -614,6 +648,13 @@ export function Dashboard({
           ? {
               ...DEFAULTS,
               ...saved,
+              alerts: {
+                ...DEFAULTS.alerts,
+                ...saved.alerts,
+                template: saved.alerts.template ?? "",
+                favorites: saved.alerts.favorites ?? [],
+                library: saved.alerts.library ?? [],
+              },
               actions: { ...DEFAULTS.actions, ...saved.actions },
               tts: { ...DEFAULTS.tts, ...saved.tts },
               chat: { ...DEFAULTS.chat, ...saved.chat },
@@ -657,6 +698,13 @@ export function Dashboard({
   });
   const [linkCopied, setLinkCopied] = useState(false);
   const [badgeCopied, setBadgeCopied] = useState<string | null>(null);
+  const [galleryTab, setGalleryTab] = useState<"gallery" | "library" | "favorites">("gallery");
+  const [galleryFilter, setGalleryFilter] = useState<"all" | "popular" | "favorites" | "new">("all");
+  const [galleryEvent, setGalleryEvent] = useState<string>("all");
+  const [galleryStyle, setGalleryStyle] = useState<string>("all");
+  const [gallerySearch, setGallerySearch] = useState("");
+  const [previewTpl, setPreviewTpl] = useState<string | null>(null);
+  const [previewReplay, setPreviewReplay] = useState(0);
   const overlayToken = overlayTokenQuery.data?.token ?? null;
   const inFrame = window.self !== window.top;
   const overlayLink = overlayToken
@@ -816,12 +864,12 @@ export function Dashboard({
                 <div className="space-y-0.5 pb-2">
                   {group.items.map((id) => {
                     const tool = SUBTOOLS.find((x) => x.id === id);
-                    const active = section === id;
+                    const active = section === id || (id === "smartAlerts" && section === "alerts");
                     return (
                       <button
                         key={id}
                         type="button"
-                        onClick={() => go(id)}
+                        onClick={() => go(id === "smartAlerts" ? "alerts" : id)}
                         aria-current={active ? "page" : undefined}
                         className={`relative flex w-full items-center gap-3 rounded-[14px] px-4 py-[8px] text-[14.5px] transition ${
                           active ? "bg-white/[0.09] font-bold text-white" : "font-medium text-[#d6d6d9] hover:bg-white/5"
@@ -1067,6 +1115,7 @@ export function Dashboard({
                 <h2 className="mb-3 text-[17px] font-semibold">{t.toolsTitle}</h2>
                 <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                   {([
+                    ["alerts", t.gallerySub],
                     ["actions", t.actionsSub],
                     ["overlays", t.overlaysDesc],
                     ["goals", t.goalsDesc],
@@ -1127,7 +1176,14 @@ export function Dashboard({
                   </button>
                 </div>
                 <div className="relative mt-4 flex min-h-[150px] items-center justify-center overflow-hidden rounded-2xl bg-[#0a0618]">
-                  {alertPreview > 0 && data.alerts.enabled ? (
+                  {alertPreview > 0 && data.alerts.enabled && templateById(data.alerts.template) ? (
+                    <AlertTemplatePreview
+                      template={templateById(data.alerts.template)!}
+                      lang={lang}
+                      big
+                      replayKey={alertPreview}
+                    />
+                  ) : alertPreview > 0 && data.alerts.enabled ? (
                     <div key={alertPreview} className={`card-in rounded-2xl px-6 py-4 text-center ${
                       data.alerts.style === "neon"
                         ? "border border-[#bfff3c]/70 bg-black/70 shadow-[0_0_35px_rgba(191,255,60,0.35)]"
@@ -1144,6 +1200,239 @@ export function Dashboard({
                   )}
                 </div>
               </section>
+              {(() => {
+                const query = gallerySearch.trim().toLowerCase();
+                const visible = ALERT_TEMPLATES.filter((tpl) => {
+                  if (galleryTab === "library" && !data.alerts.library.includes(tpl.id)) return false;
+                  if (galleryTab === "favorites" && !data.alerts.favorites.includes(tpl.id)) return false;
+                  if (galleryFilter === "popular" && !tpl.popular) return false;
+                  if (galleryFilter === "new" && !tpl.isNew) return false;
+                  if (galleryFilter === "favorites" && !data.alerts.favorites.includes(tpl.id)) return false;
+                  if (galleryEvent !== "all" && tpl.event !== galleryEvent) return false;
+                  if (galleryStyle !== "all" && tpl.style !== galleryStyle) return false;
+                  if (query) {
+                    const st = TEMPLATE_STYLES.find((x) => x.key === tpl.style);
+                    const ev = TEMPLATE_EVENTS.find((x) => x.key === tpl.event);
+                    const hay = `${st?.nameAr} ${st?.nameEn} ${st?.ar} ${st?.en} ${ev?.ar} ${ev?.en}`.toLowerCase();
+                    if (!hay.includes(query)) return false;
+                  }
+                  return true;
+                });
+                const chip = (active: boolean) =>
+                  `h-10 shrink-0 rounded-full px-4 text-[13px] font-semibold transition ${
+                    active ? "bg-[#bfff3c] text-black" : "border border-white/15 bg-white/[0.04] text-white hover:bg-white/[0.08]"
+                  }`;
+                const previewTemplate = previewTpl ? templateById(previewTpl) : null;
+                return (
+                  <section className={cardClass} aria-label={t.galleryTitle}>
+                    <div className="flex flex-wrap items-end justify-between gap-2">
+                      <div>
+                        <h2 className="text-[20px] font-bold">{t.galleryTitle}</h2>
+                        <p className="mt-1 text-[14px] text-[#b8b8bc]">{t.gallerySub}</p>
+                      </div>
+                      <span className="rounded-full bg-[#bfff3c]/12 px-3 py-1 text-[13px] font-bold text-[#bfff3c]">
+                        {ALERT_TEMPLATES.length} {t.templatesCount}
+                      </span>
+                    </div>
+                    <div className="mt-4 flex gap-2" role="tablist" aria-label={t.galleryTitle}>
+                      {(
+                        [
+                          ["gallery", t.tabGallery],
+                          ["library", t.tabLibrary],
+                          ["favorites", t.tabFavorites],
+                        ] as const
+                      ).map(([tab, label]) => (
+                        <button
+                          key={tab}
+                          type="button"
+                          role="tab"
+                          aria-selected={galleryTab === tab}
+                          onClick={() => setGalleryTab(tab)}
+                          className={chip(galleryTab === tab)}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    <input
+                      aria-label={t.searchTemplates}
+                      placeholder={t.searchTemplates}
+                      value={gallerySearch}
+                      onChange={(e) => setGallerySearch(e.target.value)}
+                      className={`${inputClass} mt-4`}
+                    />
+                    <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label={t.filterAll}>
+                      {(
+                        [
+                          ["all", t.filterAll],
+                          ["popular", t.filterPopular],
+                          ["favorites", t.tabFavorites],
+                          ["new", t.filterNew],
+                        ] as const
+                      ).map(([filter, label]) => (
+                        <button
+                          key={filter}
+                          type="button"
+                          role="radio"
+                          aria-checked={galleryFilter === filter}
+                          onClick={() => setGalleryFilter(filter)}
+                          className={chip(galleryFilter === filter)}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label={t.galleryTitle}>
+                      <button type="button" role="radio" aria-checked={galleryEvent === "all"} onClick={() => setGalleryEvent("all")} className={chip(galleryEvent === "all")}>
+                        {t.filterAll}
+                      </button>
+                      {TEMPLATE_EVENTS.map((ev) => (
+                        <button
+                          key={ev.key}
+                          type="button"
+                          role="radio"
+                          aria-checked={galleryEvent === ev.key}
+                          onClick={() => setGalleryEvent(ev.key)}
+                          className={chip(galleryEvent === ev.key)}
+                        >
+                          {ev.icon} {lang === "ar" ? ev.ar : ev.en}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label={t.styleLabel}>
+                      <button type="button" role="radio" aria-checked={galleryStyle === "all"} onClick={() => setGalleryStyle("all")} className={chip(galleryStyle === "all")}>
+                        {t.filterAll}
+                      </button>
+                      {TEMPLATE_STYLES.map((st) => (
+                        <button
+                          key={st.key}
+                          type="button"
+                          role="radio"
+                          aria-checked={galleryStyle === st.key}
+                          onClick={() => setGalleryStyle(st.key)}
+                          className={chip(galleryStyle === st.key)}
+                        >
+                          {lang === "ar" ? st.ar : st.en}
+                        </button>
+                      ))}
+                    </div>
+                    {previewTemplate && (
+                      <div className="mt-5 flex min-h-[150px] flex-col items-center justify-center gap-4 rounded-2xl bg-[#0a0618] p-6" aria-label={t.preview}>
+                        <AlertTemplatePreview template={previewTemplate} lang={lang} big replayKey={previewReplay} />
+                        <button
+                          type="button"
+                          onClick={() => setPreviewReplay((n) => n + 1)}
+                          className="h-10 rounded-full border border-white/20 px-5 text-[13px] font-semibold transition hover:bg-white/10"
+                        >
+                          ↻ {t.previewTemplate}
+                        </button>
+                      </div>
+                    )}
+                    {visible.length === 0 ? (
+                      <p className="mt-6 text-center text-[14px] text-[#9a9aa0]">
+                        {galleryTab === "library" ? t.libraryEmpty : galleryTab === "favorites" ? t.favoritesEmpty : t.noTemplates}
+                      </p>
+                    ) : (
+                      <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                        {visible.map((tpl) => {
+                          const st = TEMPLATE_STYLES.find((x) => x.key === tpl.style)!;
+                          const ev = TEMPLATE_EVENTS.find((x) => x.key === tpl.event)!;
+                          const isFav = data.alerts.favorites.includes(tpl.id);
+                          const isUsed = data.alerts.template === tpl.id;
+                          const name = lang === "ar" ? `${st.nameAr} — ${ev.ar}` : `${st.nameEn} — ${ev.en}`;
+                          return (
+                            <article
+                              key={tpl.id}
+                              className={`rounded-2xl border bg-white/[0.03] p-3.5 ${isUsed ? "border-[#bfff3c]/70" : "border-white/10"}`}
+                              aria-label={name}
+                            >
+                              <div className="flex min-h-[92px] items-center justify-center rounded-xl bg-[#0a0618] p-3">
+                                <AlertTemplatePreview template={tpl} lang={lang} />
+                              </div>
+                              <div className="mt-3 flex items-start justify-between gap-2">
+                                <h3 className="text-[14px] font-bold leading-snug">{name}</h3>
+                                <button
+                                  type="button"
+                                  aria-label={`${t.favorite} ${name}`}
+                                  aria-pressed={isFav}
+                                  onClick={() =>
+                                    patch({
+                                      alerts: {
+                                        ...data.alerts,
+                                        favorites: isFav
+                                          ? data.alerts.favorites.filter((f) => f !== tpl.id)
+                                          : [...data.alerts.favorites, tpl.id],
+                                      },
+                                    })
+                                  }
+                                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[16px] transition ${
+                                    isFav ? "bg-rose-500/20 text-rose-400" : "bg-white/5 text-[#9a9aa0] hover:text-rose-400"
+                                  }`}
+                                >
+                                  {isFav ? "♥" : "♡"}
+                                </button>
+                              </div>
+                              <div className="mt-1.5 flex flex-wrap gap-1.5 text-[11px] font-semibold">
+                                <span className="rounded-full bg-white/8 px-2.5 py-0.5 text-[#d6d6d9]">
+                                  {ev.icon} {lang === "ar" ? ev.ar : ev.en}
+                                </span>
+                                <span
+                                  className="rounded-full px-2.5 py-0.5"
+                                  style={{ backgroundColor: `${st.accent}22`, color: st.accent }}
+                                >
+                                  {lang === "ar" ? st.ar : st.en}
+                                </span>
+                                {tpl.isNew && (
+                                  <span className="rounded-full bg-violet-500/25 px-2.5 py-0.5 text-violet-300">{t.filterNew}</span>
+                                )}
+                                {tpl.popular && (
+                                  <span className="rounded-full bg-amber-500/20 px-2.5 py-0.5 text-amber-300">★ {t.filterPopular}</span>
+                                )}
+                              </div>
+                              <div className="mt-3 flex gap-2">
+                                <button
+                                  type="button"
+                                  aria-label={`${t.previewTemplate} ${name}`}
+                                  onClick={() => {
+                                    setPreviewTpl(tpl.id);
+                                    setPreviewReplay((n) => n + 1);
+                                  }}
+                                  className="h-10 flex-1 rounded-xl border border-white/15 text-[13px] font-semibold transition hover:bg-white/8"
+                                >
+                                  ▶ {t.previewTemplate}
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label={`${t.useTemplate} ${name}`}
+                                  disabled={isUsed}
+                                  onClick={() =>
+                                    patch({
+                                      alerts: {
+                                        ...data.alerts,
+                                        template: tpl.id,
+                                        library: data.alerts.library.includes(tpl.id)
+                                          ? data.alerts.library
+                                          : [...data.alerts.library, tpl.id],
+                                      },
+                                    })
+                                  }
+                                  className={`h-10 flex-1 rounded-xl text-[13px] font-bold transition ${
+                                    isUsed
+                                      ? "bg-[#bfff3c]/15 text-[#bfff3c]"
+                                      : "bg-[#bfff3c] text-black hover:brightness-110"
+                                  }`}
+                                >
+                                  {isUsed ? t.inUse : t.useTemplate}
+                                </button>
+                              </div>
+                            </article>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </section>
+                );
+              })()}
             </main>
           ) : section === "overlays" ? (
             <main className="card-in space-y-4 pt-1">
@@ -1874,6 +2163,112 @@ export function Dashboard({
 
 
 
+
+/* ---- Alert templates gallery (all designs original to Tik Fynum) ---- */
+
+export type TemplateEvent = "gift" | "follow" | "like" | "comment" | "share" | "join" | "subscribe" | "welcome";
+export type TemplateStyle =
+  | "gaming" | "cinematic" | "horror" | "classic" | "pink" | "fire"
+  | "ice" | "gold" | "cyberpunk" | "anime" | "luxury" | "royal";
+
+export const TEMPLATE_EVENTS: { key: TemplateEvent; ar: string; en: string; icon: string; sampleAr: string; sampleEn: string }[] = [
+  { key: "gift", ar: "هدية", en: "Gift", icon: "🎁", sampleAr: "وردة ×10", sampleEn: "Rose ×10" },
+  { key: "follow", ar: "متابعة", en: "Follow", icon: "➕", sampleAr: "متابع جديد", sampleEn: "New follower" },
+  { key: "like", ar: "إعجاب", en: "Like", icon: "❤️", sampleAr: "1000 إعجاب", sampleEn: "1000 likes" },
+  { key: "comment", ar: "تعليق", en: "Comment", icon: "💬", sampleAr: "تعليق مميز", sampleEn: "Top comment" },
+  { key: "share", ar: "مشاركة", en: "Share", icon: "↗️", sampleAr: "شارك البث", sampleEn: "Shared the stream" },
+  { key: "join", ar: "دخول", en: "Join", icon: "🚪", sampleAr: "دخل البث", sampleEn: "Joined the stream" },
+  { key: "subscribe", ar: "اشتراك", en: "Subscribe", icon: "⭐", sampleAr: "مشترك جديد", sampleEn: "New subscriber" },
+  { key: "welcome", ar: "ترحيب", en: "Welcome", icon: "👋", sampleAr: "أهلاً وسهلاً", sampleEn: "Welcome in" },
+];
+
+export const TEMPLATE_STYLES: {
+  key: TemplateStyle; ar: string; en: string; nameAr: string; nameEn: string;
+  from: string; to: string; accent: string; text: string; anim: string; shape: "pill" | "card" | "banner" | "orb";
+}[] = [
+  { key: "gaming", ar: "قيمنق", en: "Gaming", nameAr: "نبض الليمون", nameEn: "Lime Pulse", from: "#0d1f05", to: "#1d3a08", accent: "#bfff3c", text: "#ffffff", anim: "tpl-pop", shape: "pill" },
+  { key: "cinematic", ar: "سينمائي", en: "Cinematic", nameAr: "شاشة العرض", nameEn: "Big Screen", from: "#05070f", to: "#101a33", accent: "#7dd3fc", text: "#f0f7ff", anim: "tpl-slide", shape: "banner" },
+  { key: "horror", ar: "رعب", en: "Horror", nameAr: "همس الظلام", nameEn: "Dark Whisper", from: "#0a0000", to: "#2b0505", accent: "#ef4444", text: "#fecaca", anim: "tpl-shake", shape: "card" },
+  { key: "classic", ar: "كلاسيكي", en: "Classic", nameAr: "الكلاسيك الأنيق", nameEn: "Elegant Classic", from: "#171717", to: "#262626", accent: "#e5e5e5", text: "#ffffff", anim: "tpl-slide", shape: "card" },
+  { key: "pink", ar: "وردي", en: "Pink", nameAr: "سكر وردي", nameEn: "Pink Sugar", from: "#2b0716", to: "#4a0e2a", accent: "#f472b6", text: "#ffe4f1", anim: "tpl-float", shape: "pill" },
+  { key: "fire", ar: "ناري", en: "Fire", nameAr: "لهب الحماس", nameEn: "Flame Rush", from: "#1f0a00", to: "#431407", accent: "#fb923c", text: "#ffedd5", anim: "tpl-glow", shape: "card" },
+  { key: "ice", ar: "ثلجي", en: "Ice", nameAr: "بلّور الثلج", nameEn: "Ice Crystal", from: "#02141f", to: "#083344", accent: "#67e8f9", text: "#ecfeff", anim: "tpl-float", shape: "orb" },
+  { key: "gold", ar: "ذهبي", en: "Gold", nameAr: "لمعة الذهب", nameEn: "Golden Shine", from: "#1c1403", to: "#3a2a05", accent: "#fbbf24", text: "#fef3c7", anim: "tpl-glow", shape: "banner" },
+  { key: "cyberpunk", ar: "سايبربانك", en: "Cyberpunk", nameAr: "نيون المدينة", nameEn: "City Neon", from: "#0d0221", to: "#2a0a4a", accent: "#e879f9", text: "#fae8ff", anim: "tpl-pop", shape: "card" },
+  { key: "anime", ar: "أنمي", en: "Anime", nameAr: "نجمة الأنمي", nameEn: "Anime Star", from: "#160b2e", to: "#312e81", accent: "#a78bfa", text: "#ede9fe", anim: "tpl-pop", shape: "orb" },
+  { key: "luxury", ar: "فاخر", en: "Luxury", nameAr: "الحرير الأسود", nameEn: "Black Silk", from: "#000000", to: "#1a1a1a", accent: "#d4af37", text: "#f5f0e1", anim: "tpl-slide", shape: "banner" },
+  { key: "royal", ar: "ملكي", en: "Royal", nameAr: "تاج الملك", nameEn: "Royal Crown", from: "#12071f", to: "#2e1065", accent: "#c084fc", text: "#f3e8ff", anim: "tpl-glow", shape: "pill" },
+];
+
+export type AlertTemplate = {
+  id: string;
+  event: TemplateEvent;
+  style: TemplateStyle;
+  popular: boolean;
+  isNew: boolean;
+};
+
+export const ALERT_TEMPLATES: AlertTemplate[] = TEMPLATE_STYLES.flatMap((style, si) =>
+  TEMPLATE_EVENTS.map((event, ei) => ({
+    id: `${style.key}-${event.key}`,
+    event: event.key,
+    style: style.key,
+    popular: (si * 3 + ei) % 5 === 0,
+    isNew: (si + ei * 2) % 7 === 0,
+  })),
+);
+
+export function templateById(id: string | null | undefined): AlertTemplate | null {
+  return ALERT_TEMPLATES.find((tpl) => tpl.id === id) ?? null;
+}
+
+export function AlertTemplatePreview({
+  template,
+  lang,
+  big = false,
+  replayKey = 0,
+}: {
+  template: AlertTemplate;
+  lang: Lang;
+  big?: boolean;
+  replayKey?: number;
+}) {
+  const style = TEMPLATE_STYLES.find((s) => s.key === template.style) ?? TEMPLATE_STYLES[0]!;
+  const event = TEMPLATE_EVENTS.find((e) => e.key === template.event) ?? TEMPLATE_EVENTS[0]!;
+  const radius =
+    style.shape === "pill" ? "999px" : style.shape === "orb" ? "28px" : style.shape === "banner" ? "10px" : "18px";
+  return (
+    <div
+      key={replayKey}
+      className={`${style.anim} flex items-center gap-3 border-2 ${big ? "px-7 py-5" : "px-4 py-3"}`}
+      style={{
+        background: `linear-gradient(135deg, ${style.from}, ${style.to})`,
+        borderColor: style.accent,
+        borderRadius: radius,
+        color: style.text,
+        boxShadow: `0 0 ${big ? 42 : 24}px ${style.accent}55`,
+      }}
+    >
+      <span
+        aria-hidden="true"
+        className={`flex shrink-0 items-center justify-center rounded-full ${big ? "h-14 w-14 text-[28px]" : "h-10 w-10 text-[19px]"}`}
+        style={{ backgroundColor: `${style.accent}2e`, border: `2px solid ${style.accent}` }}
+      >
+        {event.icon}
+      </span>
+      <span className="min-w-0 leading-tight">
+        <span className={`block font-bold ${big ? "text-[21px]" : "text-[15px]"}`}>
+          {lang === "ar" ? event.sampleAr : event.sampleEn}
+        </span>
+        <span className={`block opacity-75 ${big ? "text-[15px]" : "text-[12px]"}`}>
+          {lang === "ar" ? "من مشاهدك المميز" : "from your top viewer"}
+        </span>
+      </span>
+    </div>
+  );
+}
+
+
 /** Animated social badge (Tik Fynum original designs) rotating enabled accounts. */
 export function SocialBadge({
   social,
@@ -1983,6 +2378,11 @@ export function OverlayPage({ token, badge }: { token: string; badge?: SocialDes
     : 0;
   return (
     <div dir="rtl" className="relative min-h-dvh bg-transparent font-sans text-white">
+      {state?.alerts.enabled && templateById(state.alerts.template) && (
+        <div className="absolute inset-x-0 top-24 flex justify-center px-6">
+          <AlertTemplatePreview template={templateById(state.alerts.template)!} lang="ar" big />
+        </div>
+      )}
       {state?.overlays.goals && (
         <div className="absolute inset-x-6 top-6 rounded-2xl bg-black/55 p-4 backdrop-blur-sm">
           <div className="flex items-center justify-between text-[15px] font-semibold">

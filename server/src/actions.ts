@@ -19,6 +19,9 @@ const dashboardDataSchema = z.object({
     style: z.enum(["neon", "minimal", "gold"]),
     sound: z.boolean(),
     volume: z.number().int().min(0).max(100),
+    template: z.string().max(60).optional(),
+    favorites: z.array(z.string().max(60)).max(200).optional(),
+    library: z.array(z.string().max(60)).max(200).optional(),
   }),
   overlays: z.object({
     chat: z.boolean(),
@@ -862,6 +865,7 @@ export const Actions = {
           alerts: z.object({
             enabled: z.boolean(),
             style: z.enum(["neon", "minimal", "gold"]),
+            template: z.string().nullable(),
           }),
           overlays: z.object({
             chat: z.boolean(),
@@ -950,6 +954,7 @@ export const Actions = {
           alerts: {
             enabled: data?.alerts.enabled ?? true,
             style: data?.alerts.style ?? "neon",
+            template: data?.alerts.template ?? null,
           },
           overlays: {
             chat: data?.overlays.chat ?? true,

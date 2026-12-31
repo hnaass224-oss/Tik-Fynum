@@ -385,7 +385,7 @@ const actions = {
         displayName: data?.bio?.displayName ?? "",
         tiktokUsername: data?.tiktokUsername ?? "",
         kickUsername: data?.kickUsername ?? "",
-        alerts: { enabled: data?.alerts?.enabled ?? true, style: data?.alerts?.style ?? "neon" },
+        alerts: { enabled: data?.alerts?.enabled ?? true, style: data?.alerts?.style ?? "neon", template: data?.alerts?.template ?? null },
         overlays: {
           chat: data?.overlays?.chat ?? true,
           goals: data?.overlays?.goals ?? true,
