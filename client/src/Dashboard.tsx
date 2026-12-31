@@ -667,8 +667,8 @@ function BroadcastIcon({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
       <circle cx="12" cy="12" r="2.4" fill="currentColor" />
-      <path d="M8.2 15.8a5.4 5.4 0 0 1 0-7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" opacity="0.85" />
-      <path d="M5.6 18.4a9.2 9.2 0 0 1 0-12.8M18.4 5.6a9.2 9.2 0 0 1 0 12.8" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" opacity="0.45" />
+      <path d="M8.2 15.8a5.4 5.4 0 0 1 0-7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" className="wave-1" />
+      <path d="M5.6 18.4a9.2 9.2 0 0 1 0-12.8M18.4 5.6a9.2 9.2 0 0 1 0 12.8" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" className="wave-2" />
     </svg>
   );
 }
@@ -1329,7 +1329,7 @@ export function Dashboard({
                     return (
                       <>
                         <div className={tile}>
-                          <span className={`${iconCircle} ${isLive ? "bg-gradient-to-br from-red-400/35 to-red-600/15 text-red-300 shadow-[0_0_26px_rgba(239,68,68,.5)]" : isConnected ? "bg-gradient-to-br from-[#d8ff7a]/35 to-[#8fe000]/15 text-[#d8ff7a] shadow-[0_0_26px_rgba(191,255,60,.5)]" : "bg-gradient-to-br from-white/12 to-white/[0.03] text-zinc-300 shadow-[0_0_18px_rgba(255,255,255,.12)]"}`} aria-hidden="true"><BroadcastIcon className="h-6 w-6" /></span>
+                          <span className={`${iconCircle} ${isLive ? "bg-gradient-to-br from-red-400/35 to-red-600/15 text-red-300 shadow-[0_0_26px_rgba(239,68,68,.5)]" : isConnected ? "bg-gradient-to-br from-[#d8ff7a]/35 to-[#8fe000]/15 text-[#d8ff7a] shadow-[0_0_26px_rgba(191,255,60,.5)]" : "bg-gradient-to-br from-white/12 to-white/[0.03] text-zinc-300 shadow-[0_0_18px_rgba(255,255,255,.12)]"}`} aria-hidden="true"><BroadcastIcon className="icon-breathe h-6 w-6" /></span>
                           <p className="mt-2 text-[11px] font-medium text-[#9a9aa0]">{t.connected}</p>
                           <p className={`mt-1 flex items-center justify-center gap-1.5 text-[15px] font-black transition-colors duration-500 sm:text-[17px] ${isLive ? "text-red-400" : isConnected ? "text-[#bfff3c]" : "text-white"}`}>
                             <span className={`h-2.5 w-2.5 rounded-full ${isLive ? "pulse-dot bg-red-500" : isConnected ? "pulse-dot bg-[#bfff3c]" : "bg-zinc-500"}`} aria-hidden="true" />
@@ -1337,7 +1337,7 @@ export function Dashboard({
                           </p>
                         </div>
                         <div className={tile}>
-                          <span className={`${iconCircle} bg-gradient-to-br from-sky-300/35 to-sky-600/15 text-sky-300 shadow-[0_0_26px_rgba(56,189,248,.5)]`} aria-hidden="true"><EyeIcon className="h-6 w-6" /></span>
+                          <span className={`${iconCircle} bg-gradient-to-br from-sky-300/35 to-sky-600/15 text-sky-300 shadow-[0_0_26px_rgba(56,189,248,.5)]`} aria-hidden="true"><EyeIcon className="icon-breathe h-6 w-6" /></span>
                           <p className="mt-2 text-[11px] font-medium text-[#9a9aa0]">{t.viewersNow}</p>
                           <p className="mt-1 bg-gradient-to-l from-white to-sky-300 bg-clip-text text-[15px] font-black text-transparent transition-all duration-500 sm:text-[19px]" dir="ltr">
                             {channelCheck?.kick?.status === "ok"
@@ -1350,7 +1350,7 @@ export function Dashboard({
                           </p>
                         </div>
                         <div className={tile}>
-                          <span className={`${iconCircle} bg-gradient-to-br from-violet-300/35 to-violet-600/15 text-violet-300 shadow-[0_0_26px_rgba(167,139,250,.5)]`} aria-hidden="true"><PeopleIcon className="h-6 w-6" /></span>
+                          <span className={`${iconCircle} bg-gradient-to-br from-violet-300/35 to-violet-600/15 text-violet-300 shadow-[0_0_26px_rgba(167,139,250,.5)]`} aria-hidden="true"><PeopleIcon className="icon-breathe h-6 w-6" /></span>
                           <p className="mt-2 text-[11px] font-medium text-[#9a9aa0]">{t.followersLabel}</p>
                           <p className="mt-1 bg-gradient-to-l from-white to-violet-300 bg-clip-text text-[15px] font-black text-transparent transition-all duration-500 sm:text-[19px]" dir="ltr">
                             {channelCheck?.kick?.followers !== null && channelCheck?.kick?.followers !== undefined
