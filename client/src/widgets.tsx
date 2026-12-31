@@ -31,6 +31,20 @@ export const WIDGET_GROUP_2: WidgetTab[] = [
   { key: "fountains", ar: "النوافير", en: "Fountains" },
 ];
 
+export const HEART_STYLES: { key: string; ar: string; en: string; colors: string[] }[] = [
+  { key: "pink", ar: "وردي", en: "Pink", colors: ["#f9a8d4", "#f472b6", "#ec4899", "#fbcfe8", "#fda4af"] },
+  { key: "red", ar: "أحمر", en: "Red", colors: ["#ef4444", "#dc2626", "#f87171", "#b91c1c", "#fca5a5"] },
+  { key: "gold", ar: "ذهبي", en: "Gold", colors: ["#fbbf24", "#f59e0b", "#fde68a", "#facc15", "#d97706"] },
+  { key: "rainbow", ar: "قوس قزح", en: "Rainbow", colors: ["#fb7185", "#facc15", "#4ade80", "#22d3ee", "#a78bfa", "#f472b6"] },
+];
+
+export const FOUNTAIN_STYLES: { key: string; ar: string; en: string; colors: string[] }[] = [
+  { key: "cyan", ar: "سماوي", en: "Cyan", colors: ["#22d3ee", "#38bdf8", "#67e8f9", "#0ea5e9"] },
+  { key: "violet", ar: "بنفسجي", en: "Violet", colors: ["#a78bfa", "#8b5cf6", "#c4b5fd", "#e879f9"] },
+  { key: "gold", ar: "ذهبي", en: "Gold", colors: ["#fbbf24", "#f59e0b", "#fde68a", "#facc15"] },
+  { key: "multi", ar: "متعدد", en: "Multi", colors: ["#22d3ee", "#38bdf8", "#a78bfa", "#f472b6", "#bfff3c", "#facc15"] },
+];
+
 export const WIDGET_NAMES: Record<WidgetKey, { ar: string; en: string }> = {
   podium: { ar: "لوحة شرف الداعمين", en: "Supporters honor board" },
   top3: { ar: "نجوم اللايف الثلاثة", en: "Top live stars" },
@@ -253,13 +267,14 @@ export function SupportersPodium({
 
 const HEART_COLORS = ["#fb7185", "#f43f5e", "#ec4899", "#f472b6", "#ef4444", "#fda4af", "#e879f9"];
 
-export function HeartsCrater({ lang, likes, demo }: { lang: "ar" | "en"; likes: number; demo: boolean }) {
+export function HeartsCrater({ lang, likes, demo, variant }: { lang: "ar" | "en"; likes: number; demo: boolean; variant?: string }) {
+  const palette = HEART_STYLES.find((x) => x.key === variant)?.colors ?? HEART_COLORS;
   const hearts = Array.from({ length: 30 }, (_, i) => {
     const seed = (i * 137) % 100;
     return {
       left: 6 + ((i * 29) % 88),
       size: 16 + (seed % 26),
-      color: HEART_COLORS[i % HEART_COLORS.length]!,
+      color: palette[i % palette.length]!,
       delay: (seed % 40) / 10,
       dur: 3.4 + (seed % 24) / 10,
       sway: (seed % 2 === 0 ? 1 : -1) * (12 + (seed % 30)),
@@ -303,11 +318,12 @@ export function HeartsCrater({ lang, likes, demo }: { lang: "ar" | "en"; likes: 
 
 const FOUNTAIN_COLORS = ["#22d3ee", "#38bdf8", "#a78bfa", "#f472b6", "#bfff3c", "#facc15"];
 
-export function LightFountains({ lang }: { lang: "ar" | "en" }) {
+export function LightFountains({ lang, variant }: { lang: "ar" | "en"; variant?: string }) {
+  const palette = FOUNTAIN_STYLES.find((x) => x.key === variant)?.colors ?? FOUNTAIN_COLORS;
   const jets = [
-    { left: 22, peak: -300, color: "#22d3ee" },
-    { left: 50, peak: -380, color: "#a78bfa" },
-    { left: 78, peak: -300, color: "#f472b6" },
+    { left: 22, peak: -300, color: palette[0]! },
+    { left: 50, peak: -380, color: palette[1 % palette.length]! },
+    { left: 78, peak: -300, color: palette[2 % palette.length]! },
   ];
   return (
     <div className="relative h-[400px] w-full max-w-[640px] overflow-hidden sm:h-[480px]" dir={lang === "ar" ? "rtl" : "ltr"}>
@@ -325,8 +341,8 @@ export function LightFountains({ lang }: { lang: "ar" | "en" }) {
                 className="fountain-drop absolute bottom-0 rounded-full"
                 style={{
                   width: 5 + (seed % 6), height: 5 + (seed % 6),
-                  backgroundColor: FOUNTAIN_COLORS[(i + ji * 2) % FOUNTAIN_COLORS.length],
-                  boxShadow: `0 0 12px ${FOUNTAIN_COLORS[(i + ji * 2) % FOUNTAIN_COLORS.length]}, 0 0 24px ${jet.color}88`,
+                  backgroundColor: palette[(i + ji * 2) % palette.length],
+                  boxShadow: `0 0 12px ${palette[(i + ji * 2) % palette.length]}, 0 0 24px ${jet.color}88`,
                   ["--dx" as string]: `${dx}px`,
                   ["--peak" as string]: `${jet.peak + (seed % 44)}px`,
                   ["--dur" as string]: `${2.2 + (seed % 16) / 10}s`,
@@ -357,6 +373,7 @@ export function WidgetPreview({
   goal,
   displayName,
   accent = "#bfff3c",
+  variant,
 }: {
   widget: WidgetKey;
   lang: "ar" | "en";
@@ -366,6 +383,7 @@ export function WidgetPreview({
   goal: { title: string; current: number; target: number };
   displayName: string;
   accent?: string;
+  variant?: string;
 }) {
   const ar = lang === "ar";
   if (widget === "podium") return <SupportersPodium lang={lang} supporters={supporters} demo={demo} replayKey={replayKey} />;
@@ -512,7 +530,7 @@ export function WidgetPreview({
     case "hearts":
       return (
         <div key={replayKey} className="widget-rise relative flex w-full flex-col items-center">
-          <HeartsCrater lang={lang} likes={rows.reduce((sum, r) => sum + r.points, 0)} demo={demo} />
+          <HeartsCrater lang={lang} likes={rows.reduce((sum, r) => sum + r.points, 0)} demo={demo} variant={variant} />
           {demo && (
             <span className="mt-1 rounded-full bg-[#bfff3c]/15 px-3 py-0.5 text-[11px] font-bold text-[#bfff3c]">
               {ar ? "معاينة تجريبية" : "Demo preview"}
@@ -523,7 +541,7 @@ export function WidgetPreview({
     case "fountains":
       return (
         <div key={replayKey} className="widget-rise relative flex w-full flex-col items-center">
-          <LightFountains lang={lang} />
+          <LightFountains lang={lang} variant={variant} />
           {demo && (
             <span className="mt-1 rounded-full bg-[#bfff3c]/15 px-3 py-0.5 text-[11px] font-bold text-[#bfff3c]">
               {ar ? "معاينة تجريبية" : "Demo preview"}
@@ -555,9 +573,9 @@ export function WidgetStageCard({
   children,
 }: {
   lang: "ar" | "en";
-  tabs: WidgetTab[];
-  active: WidgetKey | "all";
-  onTab: (key: WidgetKey | "all") => void;
+  tabs: { key: string; ar: string; en: string }[];
+  active: string;
+  onTab: (key: string) => void;
   designName: string;
   link: string | null;
   copied: boolean;
