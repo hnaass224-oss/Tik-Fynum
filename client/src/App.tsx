@@ -290,6 +290,8 @@ export function App() {
     /^#overlay=([A-Za-z0-9_-]+)(?:&badge=(spin|halo|fire)|&widget=(podium|top3|goldhall|giftcounter|frame|waiting|goalbar|chatbox|follower|viewers|socialbadge|wheel|hearts)(?:&style=([a-z]+))?)?$/,
   );
   if (overlayMatch?.[1]) {
+    document.documentElement.classList.add("overlay-mode");
+    document.body.classList.add("overlay-mode");
     return (
       <OverlayPage
         token={overlayMatch[1]}

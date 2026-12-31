@@ -191,3 +191,11 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .ring-expand, .ripple-ring, .sparkle-twinkle, .arc-flow, .heart-pulse { animation: none; }
 }
+
+/* Overlay mode (OBS / TikTok Studio browser source): fully transparent page */
+html.overlay-mode, html.overlay-mode body, html.overlay-mode #root,
+html.overlay-mode .hatch-space-root, html.overlay-mode [data-generated-space-root] {
+  background: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}

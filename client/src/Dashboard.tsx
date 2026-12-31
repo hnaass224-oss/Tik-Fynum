@@ -2109,6 +2109,11 @@ export function Dashboard({
                       labels={stageLabels}
                     >
                       <WidgetPreview widget="hearts" lang={lang} supporters={supporters} demo={widgetDemo3} replayKey={widgetTest3} goal={data.goal} displayName={data.bio.displayName} accent={ACCENTS[data.overlays.accent]} variant={heartsStyle} />
+                      <p className="mt-3 max-w-[680px] text-center text-[13px] leading-relaxed text-[#a8a29e]">
+                        {lang === "ar"
+                          ? "القلوب بتتحرك تلقائياً هلق، وبتشتغل مع التكبيس (لايكات اللايف) بس يكتمل ربط TikTok الرسمي."
+                          : "Hearts animate automatically for now, and will react to live likes (tap-tap) once the official TikTok link is complete."}
+                      </p>
                     </WidgetStageCard>
                   </>
                 );
