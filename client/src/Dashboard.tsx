@@ -1337,17 +1337,7 @@ export function Dashboard({
                     </p>
                     <h1 className="mt-2 bg-gradient-to-l from-white via-white to-[#bfff3c] bg-clip-text text-[38px] font-black leading-tight text-transparent sm:text-[52px]">{t.streamSpace}</h1>
                     <p className="mt-2 max-w-[480px] text-[15px] leading-relaxed text-[#c9c9cd]">{t.streamSpaceSub}</p>
-                    <div className="mt-4 flex flex-wrap gap-2">
-                    <span className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-semibold ${channelCheck?.tiktok?.status === "ok" ? "border-[#bfff3c]/40 bg-[#bfff3c]/10 text-[#d8ffa0]" : "border-white/12 bg-white/[0.04] text-[#9a9aa0]"}`}>
-                      <span className={`h-2 w-2 rounded-full ${channelCheck?.tiktok?.status === "ok" ? "pulse-dot bg-[#bfff3c]" : "bg-zinc-500"}`} />
-                      TikTok{data.tiktokUsername ? ` @${data.tiktokUsername}` : ""} · {channelCheck?.tiktok?.status === "ok" ? t.connected : t.notConnected}
-                    </span>
-                    <span className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-semibold ${channelCheck?.kick?.status === "ok" ? "border-[#bfff3c]/40 bg-[#bfff3c]/10 text-[#d8ffa0]" : "border-white/12 bg-white/[0.04] text-[#9a9aa0]"}`}>
-                      <span className={`h-2 w-2 rounded-full ${channelCheck?.kick?.live ? "pulse-dot bg-red-500" : channelCheck?.kick?.status === "ok" ? "pulse-dot bg-[#bfff3c]" : "bg-zinc-500"}`} />
-                      Kick{data.kickUsername ? ` @${data.kickUsername}` : ""} · {channelCheck?.kick?.live ? t.liveNow : channelCheck?.kick?.status === "ok" ? t.connected : t.notConnected}
-                    </span>
-                  </div>
-                  <div className="mt-5 flex flex-wrap gap-2.5">
+                    <div className="mt-5 flex flex-wrap gap-2.5">
                       <button
                         type="button"
                         onClick={() => setSection("alerts")}
@@ -1442,6 +1432,16 @@ export function Dashboard({
                       <p className="truncate text-[18px] font-bold">{session.name}</p>
                       <p className="truncate text-[13px] text-[#9a9aa0]" dir="ltr">{session.email}</p>
                     </div>
+                  </div>
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <span className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-semibold ${channelCheck?.tiktok?.status === "ok" ? "border-[#bfff3c]/40 bg-[#bfff3c]/10 text-[#d8ffa0]" : "border-white/12 bg-white/[0.04] text-[#9a9aa0]"}`}>
+                      <span className={`h-2 w-2 rounded-full ${channelCheck?.tiktok?.status === "ok" ? "pulse-dot bg-[#bfff3c]" : "bg-zinc-500"}`} />
+                      TikTok{data.tiktokUsername ? ` @${data.tiktokUsername}` : ""} · {channelCheck?.tiktok?.status === "ok" ? t.connected : t.notConnected}
+                    </span>
+                    <span className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-semibold ${channelCheck?.kick?.status === "ok" ? "border-[#bfff3c]/40 bg-[#bfff3c]/10 text-[#d8ffa0]" : "border-white/12 bg-white/[0.04] text-[#9a9aa0]"}`}>
+                      <span className={`h-2 w-2 rounded-full ${channelCheck?.kick?.live ? "pulse-dot bg-red-500" : channelCheck?.kick?.status === "ok" ? "pulse-dot bg-[#bfff3c]" : "bg-zinc-500"}`} />
+                      Kick{data.kickUsername ? ` @${data.kickUsername}` : ""} · {channelCheck?.kick?.live ? t.liveNow : channelCheck?.kick?.status === "ok" ? t.connected : t.notConnected}
+                    </span>
                   </div>
                   <div className="mt-5 flex flex-wrap gap-2.5">
                     <button
@@ -1574,9 +1574,9 @@ export function Dashboard({
 
 
               <div className="grid gap-4 lg:grid-cols-2">
-              <section className={cardClass} aria-label={t.setupTitle}>
+              <section className="glass-card home-rise" style={{ animationDelay: "240ms" }} aria-label={t.setupTitle}>
                 <div className="flex items-center justify-between gap-3">
-                  <h2 className="text-[17px] font-semibold">{t.setupTitle}</h2>
+                  <h2 className="flex items-center gap-3 text-[17px] font-semibold"><span className="logo-orbit flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/15 backdrop-blur bg-gradient-to-br from-teal-300/30 to-teal-600/10 text-teal-300 shadow-[0_0_22px_rgba(45,212,191,.4)]"><SparkIcon className="icon-breathe h-5.5 w-5.5" /></span>{t.setupTitle}</h2>
                   <span className="text-[15px] font-bold text-[#bfff3c]">{setupPct}%</span>
                 </div>
                 <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-valuenow={setupPct} aria-valuemin={0} aria-valuemax={100} aria-label={t.setupTitle}>
@@ -1598,8 +1598,8 @@ export function Dashboard({
                 )}
               </section>
 
-              <section className={cardClass} aria-label={t.channelsTitle}>
-                <h2 className="text-[17px] font-semibold">{t.channelsTitle}</h2>
+              <section className="glass-card home-rise" style={{ animationDelay: "280ms" }} aria-label={t.channelsTitle}>
+                <h2 className="flex items-center gap-3 text-[17px] font-semibold"><span className="logo-orbit flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/15 backdrop-blur bg-gradient-to-br from-[#d8ff7a]/30 to-[#8fe000]/10 text-[#d8ff7a] shadow-[0_0_22px_rgba(191,255,60,.4)]"><BroadcastIcon className="icon-breathe h-5.5 w-5.5" /></span>{t.channelsTitle}</h2>
                 <p className="mt-1 text-sm leading-relaxed text-[#b8b8bc]">{t.channelsSub}</p>
                 <div className="mt-3 grid gap-3">
                   <div>
@@ -1675,7 +1675,7 @@ export function Dashboard({
               </div>
 
               <section aria-label={t.toolsTitle}>
-                <h2 className="mb-3 text-[17px] font-semibold">{t.toolsTitle}</h2>
+                <h2 className="mb-3 flex items-center gap-3 text-[17px] font-semibold"><span className="logo-orbit flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/15 backdrop-blur bg-gradient-to-br from-violet-300/30 to-violet-600/10 text-violet-300 shadow-[0_0_22px_rgba(167,139,250,.4)]"><GemIcon className="icon-breathe h-5.5 w-5.5" /></span>{t.toolsTitle}</h2>
                 <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                   {([
                     ["alerts", t.gallerySub],
@@ -1686,8 +1686,8 @@ export function Dashboard({
                     ["bio", t.bioDesc],
                   ] as [Section, string][]).map(([id, desc]) => (
                     <button key={id} type="button" onClick={() => setSection(id)} aria-label={`${allLabels[id]} — ${t.open}`}
-                      className="rounded-2xl border border-white/10 bg-[#101013] p-4 text-start transition hover:border-[#bfff3c]/50">
-                      <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#bfff3c]/15 text-[#bfff3c]">
+                      className="glass-card home-rise text-start">
+                      <span className="logo-orbit flex h-12 w-12 items-center justify-center rounded-full border border-white/15 bg-gradient-to-br from-[#d8ff7a]/30 to-[#8fe000]/10 text-[#d8ff7a] shadow-[0_0_22px_rgba(191,255,60,.4)] backdrop-blur">
                         <Icon className="h-6 w-6">{icons[id]}</Icon>
                       </span>
                       <span className="mt-3 block text-[16px] font-semibold">{allLabels[id]}</span>
