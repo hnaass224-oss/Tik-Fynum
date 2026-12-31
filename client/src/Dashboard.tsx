@@ -1284,33 +1284,49 @@ export function Dashboard({
                     <LogoMark className="h-20 w-20 sm:h-24 sm:w-24" />
                   </div>
                 </div>
-                <div className="mt-6 grid grid-cols-3 gap-3 border-t border-white/10 pt-4 text-center">
-                  <div>
-                    <p className="text-[12px] text-[#9a9aa0]">{t.connected}</p>
-                    <p className={`mt-1 text-[16px] font-bold ${channelCheck?.kick?.live ? "text-red-400" : "text-white"}`}>
-                      {channelCheck?.kick?.live ? `● ${t.liveNow}` : channelCheck?.tiktok?.status === "ok" || channelCheck?.kick?.status === "ok" ? t.connected : t.notConnected}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-[12px] text-[#9a9aa0]">👁 {t.viewersNow}</p>
-                    <p className="mt-1 text-[16px] font-bold" dir="ltr">
-                      {channelCheck?.kick?.status === "ok"
-                        ? channelCheck.kick.live
-                          ? (channelCheck.kick.viewers ?? 0).toLocaleString()
-                          : `0 · ${t.notLiveNow}`
-                        : "—"}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-[12px] text-[#9a9aa0]">👥 {t.followersLabel}</p>
-                    <p className="mt-1 text-[16px] font-bold" dir="ltr">
-                      {channelCheck?.kick?.followers !== null && channelCheck?.kick?.followers !== undefined
-                        ? channelCheck.kick.followers.toLocaleString()
-                        : channelCheck?.kick?.status === "ok"
-                          ? t.followersNA
-                          : "—"}
-                    </p>
-                  </div>
+                <div className="mt-6 grid grid-cols-3 gap-2.5 sm:gap-3">
+                  {(() => {
+                    const isConnected = channelCheck?.tiktok?.status === "ok" || channelCheck?.kick?.status === "ok";
+                    const isLive = !!channelCheck?.kick?.live;
+                    const tile =
+                      "group relative overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] px-2 py-3.5 text-center shadow-[inset_0_1px_0_rgba(255,255,255,.07),0_14px_30px_-16px_rgba(0,0,0,.8)] backdrop-blur transition-all duration-500 hover:-translate-y-0.5 hover:border-[#bfff3c]/40";
+                    const iconCircle =
+                      "mx-auto flex h-10 w-10 items-center justify-center rounded-full text-[17px] shadow-[0_0_20px_rgba(191,255,60,.25)] transition-transform duration-500 group-hover:scale-110";
+                    return (
+                      <>
+                        <div className={tile}>
+                          <span className={`${iconCircle} ${isLive ? "bg-red-500/20" : isConnected ? "bg-[#bfff3c]/15" : "bg-white/[0.06]"}`} aria-hidden="true">📡</span>
+                          <p className="mt-2 text-[11px] font-medium text-[#9a9aa0]">{t.connected}</p>
+                          <p className={`mt-1 flex items-center justify-center gap-1.5 text-[15px] font-black transition-colors duration-500 sm:text-[17px] ${isLive ? "text-red-400" : isConnected ? "text-[#bfff3c]" : "text-white"}`}>
+                            <span className={`h-2.5 w-2.5 rounded-full ${isLive ? "pulse-dot bg-red-500" : isConnected ? "pulse-dot bg-[#bfff3c]" : "bg-zinc-500"}`} aria-hidden="true" />
+                            {isLive ? t.liveNow : isConnected ? t.connected : t.notConnected}
+                          </p>
+                        </div>
+                        <div className={tile}>
+                          <span className={`${iconCircle} bg-sky-400/15 shadow-[0_0_20px_rgba(56,189,248,.3)]`} aria-hidden="true">👁</span>
+                          <p className="mt-2 text-[11px] font-medium text-[#9a9aa0]">{t.viewersNow}</p>
+                          <p className="mt-1 bg-gradient-to-l from-white to-sky-300 bg-clip-text text-[15px] font-black text-transparent transition-all duration-500 sm:text-[19px]" dir="ltr">
+                            {channelCheck?.kick?.status === "ok"
+                              ? channelCheck.kick.live
+                                ? (channelCheck.kick.viewers ?? 0).toLocaleString()
+                                : `0 · ${t.notLiveNow}`
+                              : "—"}
+                          </p>
+                        </div>
+                        <div className={tile}>
+                          <span className={`${iconCircle} bg-violet-400/15 shadow-[0_0_20px_rgba(167,139,250,.3)]`} aria-hidden="true">👥</span>
+                          <p className="mt-2 text-[11px] font-medium text-[#9a9aa0]">{t.followersLabel}</p>
+                          <p className="mt-1 bg-gradient-to-l from-white to-violet-300 bg-clip-text text-[15px] font-black text-transparent transition-all duration-500 sm:text-[19px]" dir="ltr">
+                            {channelCheck?.kick?.followers !== null && channelCheck?.kick?.followers !== undefined
+                              ? channelCheck.kick.followers.toLocaleString()
+                              : channelCheck?.kick?.status === "ok"
+                                ? t.followersNA
+                                : "—"}
+                          </p>
+                        </div>
+                      </>
+                    );
+                  })()}
                 </div>
                 {!data.tiktokUsername.trim() && !data.kickUsername.trim() && (
                   <p className="mt-4 rounded-xl bg-white/[0.04] px-4 py-3 text-center text-[13px] text-[#c9c9cd]">👆 {t.connectHint}</p>
