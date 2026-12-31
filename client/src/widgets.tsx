@@ -6,7 +6,7 @@ import kingImg from "./assets/king";
 export type WidgetKey =
   | "podium" | "top3" | "goldhall" | "giftcounter" | "frame" | "waiting" | "hearts"
   | "goalbar" | "chatbox" | "follower" | "viewers" | "socialbadge" | "wheel"
-  | "lastlike" | "newfollower" | "topgift" | "followerscount"
+  | "lastlike" | "newfollower" | "topgift" | "followerscount" | "tree"
   | "fireworks" | "heartsfountain" | "giftbar" | "topgiftweek" | "lastgift" | "likescolumn" | "coinjar";
 
 export type WidgetTab = { key: WidgetKey | "all"; ar: string; en: string };
@@ -61,6 +61,7 @@ export const WIDGET_NAMES: Record<WidgetKey, { ar: string; en: string }> = {
   newfollower: { ar: "المتابعة", en: "New follower" },
   topgift: { ar: "توب غيفت بالبث المباشر", en: "Top gift of the live" },
   followerscount: { ar: "عدد المتابعين الكلي (المباشر)", en: "Total followers (live)" },
+  tree: { ar: "شجرة الداعمين", en: "Supporters tree" },
   fireworks: { ar: "المفرقعات النارية", en: "Fireworks" },
   heartsfountain: { ar: "نافورة القلوب", en: "Hearts fountain" },
   giftbar: { ar: "شريط الهدايا", en: "Gift bar" },
@@ -294,9 +295,9 @@ function GlossyHeart({ size, color, id }: { size: number; color: string; id: str
 }
 
 /** Transparent hearts only — no base, no background; ready to sit over a live stream. */
-export function HeartsCrater({ lang, variant, preview }: { lang: "ar" | "en"; variant?: string; preview?: boolean }) {
+export function HeartsCrater({ lang, variant, preview, count = 30 }: { lang: "ar" | "en"; variant?: string; preview?: boolean; count?: number }) {
   const palette = HEART_STYLES.find((x) => x.key === variant)?.colors ?? HEART_COLORS;
-  const hearts = Array.from({ length: 30 }, (_, i) => {
+  const hearts = Array.from({ length: Math.max(4, Math.min(60, count)) }, (_, i) => {
     const seed = (i * 137) % 100;
     return {
       left: 4 + ((i * 29) % 90),
@@ -350,6 +351,7 @@ export function WidgetPreview({
   accent = "#bfff3c",
   variant,
   forOverlay,
+  settings,
 }: {
   widget: WidgetKey;
   lang: "ar" | "en";
@@ -361,6 +363,7 @@ export function WidgetPreview({
   accent?: string;
   variant?: string;
   forOverlay?: boolean;
+  settings?: CardSettings;
 }) {
   const ar = lang === "ar";
   if (widget === "podium") return <SupportersPodium lang={lang} supporters={supporters} demo={demo} replayKey={replayKey} />;
@@ -507,7 +510,7 @@ export function WidgetPreview({
     case "hearts":
       return (
         <div key={replayKey} className="widget-rise relative flex w-full flex-col items-center">
-          <HeartsCrater lang={lang} variant={variant} preview={!forOverlay} />
+          <HeartsCrater lang={lang} variant={variant} preview={!forOverlay} count={typeof settings?.count === "number" ? settings.count : 30} />
           {demo && (
             <span className="mt-1 rounded-full bg-[#bfff3c]/15 px-3 py-0.5 text-[11px] font-bold text-[#bfff3c]">
               {ar ? "معاينة تجريبية" : "Demo preview"}
@@ -522,11 +525,11 @@ export function WidgetPreview({
     case "topgift":
       return wrap(<TopGiftDesign lang={lang} variant={variant} name={rows[0]?.name ?? displayName} points={rows[0]?.points ?? 0} demo={demo || rows.length === 0} />);
     case "followerscount":
-      return wrap(<><FollowersCountDesign lang={lang} variant={variant} count={0} demo />{forOverlay && <span className="mt-3 rounded-md bg-black/60 px-2.5 py-1 text-[11px] font-bold text-white/85">{ar ? "بيانات تجريبية — بتشتغل حقيقياً بس يكتمل ربط TikTok" : "Demo data — goes live when TikTok linking completes"}</span>}</>);
+      return wrap(<><FollowersCountDesign lang={lang} variant={variant} count={0} demo title={typeof settings?.title === "string" ? settings.title : undefined} color={typeof settings?.color1 === "string" ? settings.color1 : undefined} showIcon={settings?.showIcon !== false} showTitle={settings?.showTitle !== false} />{forOverlay && <span className="mt-3 rounded-md bg-black/60 px-2.5 py-1 text-[11px] font-bold text-white/85">{ar ? "بيانات تجريبية — بتشتغل حقيقياً بس يكتمل ربط TikTok" : "Demo data — goes live when TikTok linking completes"}</span>}</>);
     case "fireworks":
       return wrap(<FireworksDesign lang={lang} variant={variant} />);
     case "heartsfountain":
-      return <div key={replayKey} className="widget-rise relative flex w-full flex-col items-center"><HeartsCrater lang={lang} variant={variant} preview={!forOverlay} /></div>;
+      return <div key={replayKey} className="widget-rise relative flex w-full flex-col items-center"><HeartsCrater lang={lang} variant={variant} preview={!forOverlay} count={typeof settings?.count === "number" ? settings.count : 30} /></div>;
     case "giftbar":
       return wrap(<GiftBarDesign lang={lang} variant={variant} name={rows[0]?.name ?? displayName} demo={demo || rows.length === 0} />);
     case "topgiftweek":
@@ -668,6 +671,11 @@ export function WidgetStageCard({
 /* ---- TikStream-structure overlay cards (original Tik Fynum designs) ---- */
 
 export type CardDesign = { key: string; ar: string; en: string };
+export type CardSettings = Record<string, string | number | boolean>;
+export function parseCardSettings(raw: string | undefined): CardSettings {
+  if (!raw) return {};
+  try { const v = JSON.parse(raw) as unknown; return v && typeof v === "object" ? (v as CardSettings) : {}; } catch { return {}; }
+}
 
 export const LIKE_DESIGNS: CardDesign[] = [
   { key: "glassheart", ar: "قلب الزجاج", en: "Glass heart" },
@@ -865,7 +873,7 @@ export function TopGiftDesign({ lang, variant, name, points, demo, title }: { la
   );
 }
 
-export function FollowersCountDesign({ lang, variant, count, demo }: { lang: "ar" | "en"; variant?: string; count: number; demo: boolean }) {
+export function FollowersCountDesign({ lang, variant, count, demo, title, color, showIcon = true, showTitle = true }: { lang: "ar" | "en"; variant?: string; count: number; demo: boolean; title?: string; color?: string; showIcon?: boolean; showTitle?: boolean }) {
   const ar = lang === "ar";
   const value = demo ? 12840 : count;
   const styles: Record<string, string> = {
@@ -876,9 +884,9 @@ export function FollowersCountDesign({ lang, variant, count, demo }: { lang: "ar
   };
   return (
     <div className={`widget-rise flex w-full max-w-[460px] items-center justify-between gap-4 rounded-full border-2 px-7 py-4 ${styles[variant ?? "glowbar"] ?? styles.glowbar}`} dir={ar ? "rtl" : "ltr"}>
-      <span className="flex items-center gap-2.5 text-[16px] font-black text-white">
-        <span aria-hidden="true" className="pulse-dot h-3 w-3 rounded-full bg-red-500" />
-        {ar ? "عدد المتابعين الكلي" : "Total followers"}
+      <span className="flex items-center gap-2.5 text-[16px] font-black" style={{ color: color ?? "#ffffff" }}>
+        {showIcon && <span aria-hidden="true" className="pulse-dot h-3 w-3 rounded-full bg-red-500" />}
+        {showTitle ? (title || (ar ? "إجمالي المتابعين" : "Total followers")) : ""}
       </span>
       <span className="text-[32px] font-black leading-none text-white" dir="ltr" style={{ textShadow: "0 0 24px rgba(255,255,255,0.55)" }}>
         {value.toLocaleString()}
@@ -889,7 +897,7 @@ export function FollowersCountDesign({ lang, variant, count, demo }: { lang: "ar
 
 /** Card in the reference structure: title, big preview with arrows + demo badge, design picker, link row. */
 export function OverlayCard({
-  lang, title, icon, designs, active, onSelect, link, copied, onCopy, onTest, soundOn, onToggleSound, demo, children, note,
+  lang, title, icon, designs, active, onSelect, link, copied, onCopy, onTest, soundOn, onToggleSound, demo, children, note, onSettings,
 }: {
   lang: "ar" | "en";
   title: string;
@@ -906,6 +914,7 @@ export function OverlayCard({
   demo: boolean;
   children: ReactNode;
   note?: string;
+  onSettings?: () => void;
 }) {
   const ar = lang === "ar";
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -967,7 +976,7 @@ export function OverlayCard({
           </p>
           <button type="button" aria-label={ar ? "اختبار" : "Test"} onClick={onTest}
             className="flex w-12 shrink-0 items-center justify-center rounded-xl border border-cyan-300/40 bg-cyan-400/10 text-[16px] text-cyan-200 transition hover:bg-cyan-400/25">▶</button>
-          <button type="button" aria-label={ar ? "إعدادات" : "Settings"} aria-expanded={settingsOpen} onClick={() => setSettingsOpen((v) => !v)}
+          <button type="button" aria-label={ar ? "إعدادات" : "Settings"} aria-expanded={settingsOpen} onClick={() => (onSettings ? onSettings() : setSettingsOpen((v) => !v))}
             className={`flex w-12 shrink-0 items-center justify-center rounded-xl border text-[17px] transition ${settingsOpen ? "border-cyan-300/60 bg-cyan-400/15 text-cyan-200" : "border-white/15 bg-white/5 text-white/70 hover:bg-white/10"}`}>
             ⚙
           </button>
@@ -1004,6 +1013,28 @@ export const FIREWORKS_DESIGNS: CardDesign[] = [
   { key: "rose", ar: "وردة", en: "Rose" },
   { key: "paws", ar: "كفوف", en: "Paws" },
   { key: "crystal", ar: "كريستال", en: "Crystal" },
+  { key: "spiral", ar: "حلزونية", en: "Spiral" },
+  { key: "comet", ar: "مذنّب", en: "Comet" },
+  { key: "butterfly", ar: "فراشة", en: "Butterfly" },
+  { key: "crown", ar: "تاج", en: "Crown" },
+  { key: "wave", ar: "موجة", en: "Wave" },
+  { key: "galaxy", ar: "مجرة", en: "Galaxy" },
+  { key: "frame-lime", ar: "إطار ليموني", en: "Lime frame" },
+  { key: "frame-gold", ar: "إطار ذهبي", en: "Gold frame" },
+  { key: "frame-pink", ar: "إطار وردي", en: "Pink frame" },
+  { key: "frame-cyan", ar: "إطار سماوي", en: "Cyan frame" },
+  { key: "frame-violet", ar: "إطار بنفسجي", en: "Violet frame" },
+  { key: "frame-red", ar: "إطار أحمر", en: "Red frame" },
+  { key: "frame-rainbow", ar: "إطار قوس قزح", en: "Rainbow frame" },
+  { key: "frame-crystal", ar: "إطار كريستال", en: "Crystal frame" },
+  { key: "frame-fire", ar: "إطار ناري", en: "Fire frame" },
+  { key: "frame-ice", ar: "إطار جليدي", en: "Ice frame" },
+  { key: "frame-rose", ar: "إطار ورد", en: "Rose frame" },
+  { key: "frame-star", ar: "إطار نجوم", en: "Star frame" },
+  { key: "frame-heart", ar: "إطار قلوب", en: "Heart frame" },
+  { key: "frame-royal", ar: "إطار ملكي", en: "Royal frame" },
+  { key: "frame-neon", ar: "إطار نيون", en: "Neon frame" },
+  { key: "frame-sakura", ar: "إطار ساكورا", en: "Sakura frame" },
 ];
 export const GIFTBAR_DESIGNS: CardDesign[] = [
   { key: "curtain", ar: "ستارة المسرح", en: "Stage curtain" },
@@ -1019,6 +1050,20 @@ export const LIKES_DESIGNS: CardDesign[] = [
   { key: "cyan", ar: "سماوي", en: "Cyan" },
   { key: "violet", ar: "بنفسجي", en: "Violet" },
   { key: "rainbow", ar: "قوس قزح", en: "Rainbow" },
+  { key: "lime", ar: "ليموني", en: "Lime" },
+  { key: "blue", ar: "أزرق", en: "Blue" },
+  { key: "green", ar: "أخضر", en: "Green" },
+  { key: "orange", ar: "برتقالي", en: "Orange" },
+  { key: "white", ar: "أبيض", en: "White" },
+  { key: "teal", ar: "فيروزي", en: "Teal" },
+  { key: "icon-heart", ar: "إطار قلب", en: "Heart frame" },
+  { key: "icon-star", ar: "إطار نجمة", en: "Star frame" },
+  { key: "icon-crown", ar: "إطار تاج", en: "Crown frame" },
+  { key: "icon-fire", ar: "إطار نار", en: "Fire frame" },
+  { key: "icon-gem", ar: "إطار جوهرة", en: "Gem frame" },
+  { key: "icon-rose", ar: "إطار وردة", en: "Rose frame" },
+  { key: "icon-neon", ar: "إطار نيون", en: "Neon frame" },
+  { key: "icon-gold", ar: "إطار ذهبي", en: "Gold frame" },
 ];
 export const COINJAR_DESIGNS: CardDesign[] = [
   { key: "glassvase", ar: "المزهرية الزجاجية", en: "Glass vase" },
@@ -1168,7 +1213,18 @@ export function CoinJarDesign({ lang, variant, points, demo }: { lang: "ar" | "e
   );
 }
 
-export function SupporterTreeBanner({ lang, supporters }: { lang: "ar" | "en"; supporters: Supporter[] }) {
+export function SupporterTreeBanner({ lang, supporters, onSettings, treeSettings, onTreeChange, link, copied, onCopy }: {
+  lang: "ar" | "en"; supporters: Supporter[];
+  onSettings?: () => void; treeSettings?: CardSettings;
+  onTreeChange?: (values: CardSettings) => void;
+  link?: string; copied?: boolean; onCopy?: () => void;
+}) {
+  const goal = typeof treeSettings?.goal === "number" ? treeSettings.goal : 10000;
+  const current = typeof treeSettings?.current === "number" ? treeSettings.current : supporters.reduce((a, x) => a + x.points, 0);
+  const pct = Math.min(100, Math.round((current / Math.max(1, goal)) * 100));
+  const treeColors: Record<string, string> = { green: "#4ade80", cherry: "#f9a8d4", autumn: "#fb923c", snow: "#e0f2fe", olive: "#a3b18a", palm: "#2dd4bf" };
+  const leaf = treeColors[String(treeSettings?.treeType ?? "green")] ?? "#4ade80";
+  const setTree = (patch: CardSettings) => onTreeChange?.({ ...(treeSettings ?? {}), ...patch });
   const ar = lang === "ar";
   const names = supporters.length > 0 ? supporters.slice(0, 7) : [];
   return (
@@ -1177,12 +1233,12 @@ export function SupporterTreeBanner({ lang, supporters }: { lang: "ar" | "en"; s
       <div className="flex flex-col items-center text-center">
         <div aria-hidden="true" className="relative flex h-36 w-56 items-end justify-center">
           <span className="absolute bottom-0 h-16 w-3 rounded bg-gradient-to-t from-amber-900 to-amber-700" />
-          <span className="absolute bottom-12 h-28 w-28 rounded-full bg-emerald-500/25 blur-md" />
+          <span className="absolute bottom-12 h-28 w-28 rounded-full blur-md" style={{ background: `${leaf}40` }} />
           {(names.length > 0 ? names : [null, null, null, null, null, null, null]).map((s, i) => {
             const pos = [[50, 6], [26, 22], [74, 22], [14, 48], [86, 48], [36, 52], [64, 52]][i]!;
             return (
               <span key={i} className="absolute -translate-x-1/2" style={{ left: `${pos[0]}%`, top: `${pos[1]}%` }} title={s?.name ?? ""}>
-                <Avatar size={i === 0 ? 52 : 40} ring="#4ade80" />
+                <Avatar size={i === 0 ? 52 : 40} ring={leaf} />
               </span>
             );
           })}
@@ -1194,6 +1250,63 @@ export function SupporterTreeBanner({ lang, supporters }: { lang: "ar" | "en"; s
           {names.length > 0
             ? (ar ? "أعلى داعمينك بيكبروا على الشجرة مع كل هدية." : "Your top supporters grow on the tree with every gift.")
             : (ar ? "أعلى داعمينك بيظهروا على الشجرة بس توصل أول أحداث دعم حقيقية." : "Your top supporters will appear on the tree once real support events arrive.")}
+        </p>
+        {treeSettings?.showBar !== false && (
+          <div className="mt-4 w-full max-w-md">
+            <div className="h-3 overflow-hidden rounded-full bg-black/50" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={ar ? "تقدم الشجرة" : "Tree progress"}>
+              <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: `linear-gradient(90deg, ${leaf}, #bfff3c)` }} />
+            </div>
+            {treeSettings?.showNumbers !== false && (
+              <p className="mt-1.5 text-[13px] font-bold text-emerald-100/90" dir="ltr">{current.toLocaleString()} / {goal.toLocaleString()} · {pct}%</p>
+            )}
+          </div>
+        )}
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+          {[1000, 5000, 10000, 30000, 100000].map((g) => (
+            <button key={g} type="button" onClick={() => setTree({ goal: g })}
+              className={`rounded-full px-3.5 py-1.5 text-[13px] font-black transition ${goal === g ? "bg-[#bfff3c] text-black" : "bg-white/10 text-white hover:bg-white/20"}`}>
+              {g.toLocaleString()}
+            </button>
+          ))}
+        </div>
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+          {[
+            { label: ar ? "تجربة هدية صغيرة" : "Test small gift", add: 100 },
+            { label: ar ? "تجربة هدية متوسطة" : "Test medium gift", add: 1000 },
+            { label: ar ? "تجربة هدية كبيرة" : "Test big gift", add: 5000 },
+          ].map((b) => (
+            <button key={b.label} type="button" onClick={() => setTree({ current: Math.min(goal, current + b.add) })}
+              className="rounded-xl bg-white/10 px-3.5 py-2 text-[13px] font-bold text-white transition hover:bg-white/20">
+              🎁 {b.label}
+            </button>
+          ))}
+          <button type="button" onClick={() => setTree({ current: goal })}
+            className="rounded-xl bg-emerald-400 px-3.5 py-2 text-[13px] font-black text-black transition hover:brightness-110">
+            {ar ? "أكمل الشجرة" : "Complete the tree"}
+          </button>
+          <button type="button" onClick={() => setTree({ current: 0 })}
+            className="rounded-xl border border-white/25 px-3.5 py-2 text-[13px] font-bold text-white transition hover:bg-white/10">
+            {ar ? "ابدأ من جديد" : "Start over"}
+          </button>
+          {onSettings && (
+            <button type="button" onClick={onSettings}
+              className="rounded-xl bg-[#bfff3c] px-4 py-2 text-[13px] font-black text-black transition hover:brightness-110">
+              ⚙ {ar ? "إعدادات الشجرة" : "Tree settings"}
+            </button>
+          )}
+        </div>
+        {link && (
+          <div className="mt-4 flex w-full max-w-md items-center gap-2" dir="ltr">
+            <input readOnly value={link} aria-label={ar ? "رابط OBS لشجرة الداعمين" : "Supporters tree OBS link"}
+              className="min-w-0 flex-1 rounded-xl border border-white/20 bg-black/50 px-3 py-2.5 text-left text-[12px] text-emerald-100" />
+            <button type="button" onClick={onCopy}
+              className={`shrink-0 rounded-xl px-4 py-2.5 text-[13px] font-black transition ${copied ? "bg-emerald-400 text-black" : "bg-yellow-400 text-black hover:brightness-110"}`}>
+              {copied ? (ar ? "اننسخ ✓" : "Copied ✓") : (ar ? "نسخ الرابط" : "Copy link")}
+            </button>
+          </div>
+        )}
+        <p className="mt-3 text-[12px] text-emerald-100/70">
+          {ar ? "حط رابط OBS كمصدر متصفح، والمقاس 1920×1080 للعرضي أو 1080×1920 للطولي." : "Add the OBS link as a browser source; size 1920×1080 landscape or 1080×1920 portrait."}
         </p>
       </div>
     </section>

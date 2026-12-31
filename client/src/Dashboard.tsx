@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api } from "./api";
 import {
   COINJAR_DESIGNS, FIREWORKS_DESIGNS, FOLLOWERS_DESIGNS, FOLLOW_DESIGNS, GIFTBAR_DESIGNS,
   FOUNTAIN_DESIGNS, HEART_STYLES, LASTGIFT_DESIGNS, LIKES_DESIGNS, LIKE_DESIGNS, OverlayCard,
   PODIUM_DESIGNS, SupporterTreeBanner, TOPGIFTWEEK_DESIGNS, TOPGIFT_DESIGNS, WIDGET_NAMES, WidgetPreview,
-  playWidgetChime, supportersFromEvents, type CardDesign, type WidgetKey,
+  parseCardSettings, playWidgetChime, supportersFromEvents, type CardDesign, type WidgetKey,
 } from "./widgets";
 
 const FIELDS: any = new Proxy({}, { get: () => new Proxy({}, { get: () => ({}) }) });
@@ -949,6 +950,13 @@ export function Dashboard({
   const [cardStyle, setCardStyle] = useState<Record<string, string>>({});
   const [cardDemo, setCardDemo] = useState<Record<string, boolean>>({});
   const [cardTest, setCardTest] = useState<Record<string, number>>({});
+  const [settingsCard, setSettingsCard] = useState<string | null>(null);
+  const cardSettings = (key: string) => parseCardSettings(data?.toolTexts[`ovset:${key}`]);
+  const saveCardSettings = (key: string, values: Record<string, string | number | boolean>) => {
+    if (!data) return;
+    patch({ toolTexts: { ...data.toolTexts, [`ovset:${key}`]: JSON.stringify(values) } });
+    setSettingsCard(null);
+  };
   const statsQuery = useQuery({
     queryKey: ["platform-stats", session.token],
     queryFn: () => api.platformStats({ sessionToken: session.token }),
@@ -2064,7 +2072,19 @@ export function Dashboard({
                 ];
                 return (
                   <>
-                  <SupporterTreeBanner lang={lang} supporters={supporters} />
+                  {settingsCard && CARD_SETTING_FIELDS[settingsCard] && (
+                    <CardSettingsModal
+                      lang={lang}
+                      title={settingsCard === "tree" ? (lang === "ar" ? "شجرة الداعمين" : "Supporters tree") : (WIDGET_NAMES[settingsCard as WidgetKey]?.[lang] ?? settingsCard)}
+                      fields={CARD_SETTING_FIELDS[settingsCard]!}
+                      initial={cardSettings(settingsCard)}
+                      onCancel={() => setSettingsCard(null)}
+                      onSave={(values) => saveCardSettings(settingsCard, values)}
+                    />
+                  )}
+                  <SupporterTreeBanner lang={lang} supporters={supporters} onSettings={() => setSettingsCard("tree")} treeSettings={cardSettings("tree")}
+                    onTreeChange={(values) => data && patch({ toolTexts: { ...data.toolTexts, "ovset:tree": JSON.stringify(values) } })}
+                    link={linkFor("tree") ?? undefined} copied={widgetCopied === "tree"} onCopy={() => void copyWidget("tree")} />
                   <div className="grid gap-5 xl:grid-cols-2">
                     {cards.map((card) => {
                       const style = styleOf(card.key, card.designs);
@@ -2087,8 +2107,11 @@ export function Dashboard({
                           onToggleSound={() => setWidgetSound((v) => !v)}
                           demo={card.key === "podium" || card.key === "hearts" ? (cardDemo[card.key] ?? supporters.length === 0) : true}
                           note={card.note}
+                          onSettings={() => setSettingsCard(card.key)}
                         >
-                          <WidgetPreview widget={widgetKey} lang={lang} supporters={supporters} demo={cardDemo[card.key] ?? false} replayKey={cardTest[card.key] ?? 0} goal={data.goal} displayName={data.bio.displayName} accent={ACCENTS[data.overlays.accent]} variant={linkStyle} />
+                          <div style={{ transform: `scale(${typeof cardSettings(card.key).size === "number" ? (cardSettings(card.key).size as number) / 100 : 1})`, transition: "transform .3s" }}>
+                            <WidgetPreview widget={widgetKey} lang={lang} supporters={supporters} demo={cardDemo[card.key] ?? false} replayKey={cardTest[card.key] ?? 0} goal={data.goal} displayName={data.bio.displayName} accent={ACCENTS[data.overlays.accent]} variant={linkStyle} settings={cardSettings(card.key)} />
+                          </div>
                         </OverlayCard>
                       );
                     })}
@@ -3374,6 +3397,232 @@ export function SocialBadge({
   );
 }
 
+
+type SettingField = {
+  key: string; ar: string; en: string;
+  type: "slider" | "toggle" | "color" | "select" | "text" | "number";
+  min?: number; max?: number; unit?: string;
+  options?: { key: string; ar: string; en: string }[];
+  def: string | number | boolean;
+};
+const S = (key: string, ar: string, en: string, def: number, min: number, max: number, unit = "%"): SettingField =>
+  ({ key, ar, en, type: "slider", def, min, max, unit });
+const T = (key: string, ar: string, en: string, def = true): SettingField => ({ key, ar, en, type: "toggle", def });
+const C = (key: string, ar: string, en: string, def: string): SettingField => ({ key, ar, en, type: "color", def });
+const common = (sizeDef = 100): SettingField[] => [
+  S("size", "الحجم", "Size", sizeDef, 40, 200),
+  S("speed", "السرعة", "Speed", 50, 10, 200),
+  C("color1", "لون الاسم", "Name color", "#ffffff"),
+  C("color2", "لون العدّاد", "Counter color", "#f472b6"),
+  { key: "font", ar: "نوع الخط", en: "Font", type: "select", def: "plex", options: [
+    { key: "plex", ar: "IBM Plex عربي", en: "IBM Plex Arabic" },
+    { key: "system", ar: "خط النظام", en: "System" },
+    { key: "bold", ar: "عريض", en: "Bold" },
+  ]},
+  T("sound", "الصوت", "Sound"),
+  S("volume", "مستوى الصوت", "Volume", 70, 0, 100),
+];
+export const CARD_SETTING_FIELDS: Record<string, SettingField[]> = {
+  fireworks: [
+    { key: "minCoins", ar: "الحد الأدنى للعملات", en: "Minimum coins", type: "number", def: 1, min: 1, max: 100000 },
+    S("size", "حجم المفرقعة", "Firework size", 130, 40, 250),
+    S("count", "العدد", "Count", 26, 4, 80, ""),
+    S("speed", "السرعة", "Speed", 50, 10, 200),
+    S("sparks", "الشرار", "Sparks", 50, 0, 100),
+    S("angle", "الزاوية", "Angle", 0, -90, 90, "°"),
+    S("duration", "المدة", "Duration", 4, 1, 15, "s"),
+    S("delay", "التأخير", "Delay", 0, 0, 10, "s"),
+    S("power", "القوة", "Power", 50, 10, 100),
+    S("avatarSize", "حجم الصورة", "Picture size", 130, 40, 250),
+    S("fontSize", "حجم الخط", "Font size", 130, 40, 250),
+    { key: "namePos", ar: "موضع الاسم", en: "Name position", type: "select", def: "center", options: [
+      { key: "center", ar: "وسط", en: "Center" }, { key: "left", ar: "يسار", en: "Left" }, { key: "right", ar: "يمين", en: "Right" },
+    ]},
+    C("color1", "لون الاسم", "Name color", "#ffffff"),
+    C("color2", "لون العدّاد", "Counter color", "#facc15"),
+    T("sound", "الصوت", "Sound"),
+    { key: "soundType", ar: "نوع الصوت", en: "Sound type", type: "select", def: "boom", options: [
+      { key: "boom", ar: "انفجار", en: "Boom" }, { key: "chime", ar: "رنين", en: "Chime" }, { key: "pop", ar: "فرقعة", en: "Pop" },
+    ]},
+    S("volume", "مستوى الصوت", "Volume", 70, 0, 100),
+    T("showName", "إظهار الاسم", "Show name"),
+    T("showAvatar", "إظهار الصورة", "Show picture"),
+    T("showCounter", "عدّاد التكرار", "Repeat counter"),
+    T("showValue", "قيمة الهدية", "Gift value"),
+    T("bgFlash", "وميض الخلفية", "Background flash", false),
+    T("shake", "الاهتزاز", "Shake", false),
+  ],
+  heartsfountain: [
+    { key: "color", ar: "لون القلوب", en: "Hearts color", type: "select", def: "pink", options: [
+      { key: "pink", ar: "وردي", en: "Pink" }, { key: "red", ar: "أحمر", en: "Red" },
+      { key: "purple", ar: "أرجواني", en: "Purple" }, { key: "gold", ar: "ذهبي", en: "Gold" },
+      { key: "blue", ar: "أزرق", en: "Blue" }, { key: "green", ar: "أخضر", en: "Green" },
+      { key: "white", ar: "أبيض", en: "White" }, { key: "rainbow", ar: "قوس قزح", en: "Rainbow" },
+    ]},
+    { key: "shape", ar: "الشكل", en: "Shape", type: "select", def: "heart", options: [
+      { key: "heart", ar: "قلب", en: "Heart" }, { key: "star", ar: "نجمة", en: "Star" },
+      { key: "rose", ar: "وردة", en: "Rose" }, { key: "diamond", ar: "ماسة", en: "Diamond" },
+      { key: "butterfly", ar: "فراشة", en: "Butterfly" }, { key: "bubble", ar: "فقاعة", en: "Bubble" },
+      { key: "coin", ar: "عملة", en: "Coin" },
+    ]},
+    S("count", "عدد القلوب", "Hearts count", 30, 4, 60, ""),
+    S("speed", "السرعة", "Speed", 50, 10, 200),
+    S("size", "الحجم", "Size", 100, 40, 200),
+    S("height", "الارتفاع", "Height", 80, 20, 100),
+    T("sound", "الصوت", "Sound"),
+    S("volume", "مستوى الصوت", "Volume", 60, 0, 100),
+  ],
+  hearts: [
+    S("count", "عدد القلوب", "Hearts count", 30, 4, 60, ""),
+    S("speed", "السرعة", "Speed", 50, 10, 200),
+    S("size", "الحجم", "Size", 100, 40, 200),
+    T("sound", "الصوت", "Sound"),
+    S("volume", "مستوى الصوت", "Volume", 60, 0, 100),
+  ],
+  lastlike: [...common(), S("duration", "مدة الظهور", "Show duration", 5, 1, 30, "s"), T("showName", "إظهار الاسم", "Show name"), T("showAvatar", "إظهار الصورة", "Show picture"), T("showCounter", "إظهار العدّاد", "Show counter")],
+  newfollower: [...common(), S("duration", "مدة الظهور", "Show duration", 5, 1, 30, "s"), T("showName", "إظهار الاسم", "Show name"), T("showAvatar", "إظهار الصورة", "Show picture")],
+  followerscount: [
+    { key: "title", ar: "العنوان", en: "Title", type: "text", def: "إجمالي المتابعين" },
+    ...common(),
+    T("showIcon", "إظهار الأيقونة", "Show icon"),
+    T("showTitle", "إظهار العنوان", "Show title"),
+  ],
+  topgift: [{ key: "title", ar: "العنوان", en: "Title", type: "text", def: "TOP GIFT" }, ...common(), T("showAvatar", "إظهار الصورة", "Show picture"), T("showName", "إظهار الاسم", "Show name"), T("showValue", "إظهار القيمة", "Show value")],
+  topgiftweek: [{ key: "title", ar: "العنوان", en: "Title", type: "text", def: "أعلى هدية هذا الأسبوع" }, ...common(), T("showAvatar", "إظهار الصورة", "Show picture"), T("showName", "إظهار الاسم", "Show name"), T("showValue", "إظهار القيمة", "Show value")],
+  lastgift: [{ key: "title", ar: "العنوان", en: "Title", type: "text", def: "آخر هدية" }, ...common(), T("showAvatar", "إظهار الصورة", "Show picture"), T("showName", "إظهار الاسم", "Show name"), T("showValue", "إظهار القيمة", "Show value")],
+  giftbar: [...common().map((f) => f.key === "speed" ? { ...f, ar: "سرعة التمرير", en: "Scroll speed" } : f), T("showName", "إظهار الاسم", "Show name"), T("showValue", "إظهار القيمة", "Show value")],
+  likescolumn: [
+    { key: "goal", ar: "هدف اللايكات", en: "Likes goal", type: "number", def: 10000, min: 100, max: 10000000 },
+    S("size", "الحجم", "Size", 100, 40, 200),
+    S("height", "الارتفاع", "Height", 80, 20, 100),
+    S("speed", "السرعة", "Speed", 50, 10, 200),
+    T("showNumber", "إظهار الرقم", "Show number"),
+    T("showIcon", "إظهار الأيقونة", "Show icon"),
+    T("sound", "الصوت", "Sound"),
+    S("volume", "مستوى الصوت", "Volume", 60, 0, 100),
+  ],
+  coinjar: [...common(), T("showNumber", "إظهار الرقم", "Show number"), T("showIcon", "إظهار الأيقونة", "Show icon")],
+  podium: [...common(), T("showName", "إظهار الأسماء", "Show names"), T("showValue", "إظهار النقاط", "Show points")],
+  tree: [
+    { key: "goal", ar: "هدف الشجرة (عملات)", en: "Tree goal (coins)", type: "number", def: 10000, min: 100, max: 10000000 },
+    S("size", "حجم الشجرة", "Tree size", 100, 40, 200),
+    T("centered", "في الوسط", "Centered"),
+    { key: "orientation", ar: "شكل البث", en: "Stream shape", type: "select", def: "landscape", options: [
+      { key: "landscape", ar: "عرضي 1920×1080", en: "Landscape 1920×1080" },
+      { key: "portrait", ar: "طولي 1080×1920", en: "Portrait 1080×1920" },
+    ]},
+    { key: "previewBg", ar: "خلفية المعاينة", en: "Preview background", type: "select", def: "game", options: [
+      { key: "game", ar: "لعبة", en: "Game" }, { key: "camera", ar: "كاميرا", en: "Camera" }, { key: "light", ar: "فاتحة", en: "Light" },
+    ]},
+    { key: "treeType", ar: "نوع الشجرة", en: "Tree type", type: "select", def: "green", options: [
+      { key: "green", ar: "خضراء", en: "Green" }, { key: "cherry", ar: "زهر الكرز", en: "Cherry blossom" },
+      { key: "autumn", ar: "خريف", en: "Autumn" }, { key: "snow", ar: "ثلج", en: "Snow" },
+      { key: "olive", ar: "زيتون", en: "Olive" }, { key: "palm", ar: "نخلة", en: "Palm" },
+    ]},
+    T("rotateType", "نوع جديد مع كل شجرة", "New type with each tree", false),
+    T("growGifts", "تنمو بالهدايا دائماً", "Always grows with gifts"),
+    T("growLikes", "تنمو بالإعجابات", "Grows with likes", false),
+    T("growFollows", "تنمو بالمتابعات", "Grows with follows", false),
+    T("showBar", "إظهار الشريط", "Show bar"),
+    T("showNumbers", "إظهار الأرقام", "Show numbers"),
+    T("showAvatars", "إظهار صور الداعمين", "Show supporter pictures"),
+    { key: "writeLang", ar: "لغة الكتابة", en: "Writing language", type: "select", def: "ar", options: [
+      { key: "ar", ar: "العربية", en: "Arabic" }, { key: "en", ar: "English", en: "English" },
+    ]},
+    T("sound", "الصوت مفعّل", "Sound enabled"),
+    S("volume", "مستوى الصوت", "Volume", 60, 0, 100),
+  ],
+};
+
+function CardSettingsModal({ lang, title, fields, initial, onCancel, onSave }: {
+  lang: Lang; title: string; fields: SettingField[];
+  initial: Record<string, string | number | boolean>;
+  onCancel: () => void;
+  onSave: (values: Record<string, string | number | boolean>) => void;
+}) {
+  const ar = lang === "ar";
+  const [values, setValues] = useState<Record<string, string | number | boolean>>(() => {
+    const base: Record<string, string | number | boolean> = {};
+    for (const f of fields) base[f.key] = initial[f.key] ?? f.def;
+    return base;
+  });
+  const set = (key: string, value: string | number | boolean) => setValues((v) => ({ ...v, [key]: value }));
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-0 backdrop-blur-sm sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={title}>
+      <div className="max-h-[92dvh] w-full max-w-[560px] overflow-y-auto rounded-t-[24px] border border-white/12 bg-[#111827] p-5 shadow-2xl sm:rounded-[24px]" dir={ar ? "rtl" : "ltr"}>
+        <h2 className="text-[19px] font-black text-white">⚙ {ar ? "إعدادات" : "Settings"} · {title}</h2>
+        <div className="mt-4 space-y-4">
+          {fields.map((f) => (
+            <div key={f.key}>
+              {f.type === "toggle" ? (
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[14px] font-bold text-white">{ar ? f.ar : f.en}</span>
+                  <button type="button" role="switch" aria-checked={values[f.key] === true} aria-label={ar ? f.ar : f.en}
+                    onClick={() => set(f.key, values[f.key] !== true)}
+                    className={`relative h-7 w-12 shrink-0 rounded-full transition ${values[f.key] === true ? "bg-[#bfff3c]" : "bg-white/20"}`}>
+                    <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${values[f.key] === true ? "start-6" : "start-1"}`} />
+                  </button>
+                </div>
+              ) : f.type === "color" ? (
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[14px] font-bold text-white">{ar ? f.ar : f.en}</span>
+                  <span className="flex items-center gap-2">
+                    <span dir="ltr" className="text-[12px] text-[#94a3b8]">{String(values[f.key])}</span>
+                    <input type="color" aria-label={ar ? f.ar : f.en} value={String(values[f.key])}
+                      onChange={(e) => set(f.key, e.target.value)} className="h-9 w-14 cursor-pointer rounded-lg border border-white/20 bg-transparent" />
+                  </span>
+                </div>
+              ) : f.type === "select" ? (
+                <label className="block">
+                  <span className="mb-1.5 block text-[14px] font-bold text-white">{ar ? f.ar : f.en}</span>
+                  <select aria-label={ar ? f.ar : f.en} value={String(values[f.key])} onChange={(e) => set(f.key, e.target.value)}
+                    className="w-full rounded-xl border border-white/15 bg-black/40 px-3 py-2.5 text-[14px] text-white">
+                    {(f.options ?? []).map((o) => <option key={o.key} value={o.key}>{ar ? o.ar : o.en}</option>)}
+                  </select>
+                </label>
+              ) : f.type === "text" ? (
+                <label className="block">
+                  <span className="mb-1.5 block text-[14px] font-bold text-white">{ar ? f.ar : f.en}</span>
+                  <input aria-label={ar ? f.ar : f.en} value={String(values[f.key])} maxLength={60}
+                    onChange={(e) => set(f.key, e.target.value)}
+                    className="w-full rounded-xl border border-white/15 bg-black/40 px-3 py-2.5 text-[14px] text-white" />
+                </label>
+              ) : f.type === "number" ? (
+                <label className="block">
+                  <span className="mb-1.5 block text-[14px] font-bold text-white">{ar ? f.ar : f.en}</span>
+                  <input type="number" aria-label={ar ? f.ar : f.en} value={Number(values[f.key])} min={f.min} max={f.max}
+                    onChange={(e) => set(f.key, Math.max(f.min ?? 0, Math.min(f.max ?? 999999999, Number(e.target.value) || 0)))}
+                    className="w-full rounded-xl border border-white/15 bg-black/40 px-3 py-2.5 text-[14px] text-white" />
+                </label>
+              ) : (
+                <label className="block">
+                  <span className="mb-1.5 flex items-center justify-between text-[14px] font-bold text-white">
+                    {ar ? f.ar : f.en}
+                    <span dir="ltr" className="rounded-md bg-white/10 px-2 py-0.5 text-[12px] font-black text-cyan-200">{Number(values[f.key])}{f.unit ?? ""}</span>
+                  </span>
+                  <input type="range" aria-label={ar ? f.ar : f.en} value={Number(values[f.key])} min={f.min} max={f.max}
+                    onChange={(e) => set(f.key, Number(e.target.value))} className="w-full accent-[#bfff3c]" />
+                </label>
+              )}
+            </div>
+          ))}
+        </div>
+        <div className="sticky bottom-0 mt-6 flex gap-3 bg-[#111827] pb-1 pt-3">
+          <button type="button" onClick={onCancel}
+            className="h-[48px] flex-1 rounded-xl border border-white/20 text-[15px] font-bold text-white transition hover:bg-white/10">
+            {ar ? "إلغاء" : "Cancel"}
+          </button>
+          <button type="button" onClick={() => onSave(values)}
+            className="btn-lime h-[48px] flex-[2] rounded-xl text-[15px] font-black text-black">
+            {ar ? "حفظ" : "Save"}
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
 export function OverlayPage({ token, badge, widget, style }: { token: string; badge?: SocialDesign | null; widget?: WidgetKey | null; style?: string | null }) {
   const query = useQuery({
     queryKey: ["overlay-state", token],
@@ -3392,6 +3641,7 @@ export function OverlayPage({ token, badge, widget, style }: { token: string; ba
     return (
       <div dir="rtl" className="flex min-h-dvh items-center justify-center bg-transparent p-6 font-sans text-white">
         {state ? (
+          <div style={{ transform: `scale(${typeof parseCardSettings(state.overlaySettings?.[`ovset:${widget}`]).size === "number" ? (parseCardSettings(state.overlaySettings?.[`ovset:${widget}`]).size as number) / 100 : 1})` }}>
           <WidgetPreview
             widget={widget}
             lang="ar"
@@ -3402,7 +3652,9 @@ export function OverlayPage({ token, badge, widget, style }: { token: string; ba
             accent={ACCENTS[state.overlays.accent]}
             variant={style ?? undefined}
             forOverlay
+            settings={parseCardSettings(state.overlaySettings?.[`ovset:${widget}`])}
           />
+          </div>
         ) : (
           <p className="text-[15px] text-white/70">{query.isLoading ? "…" : "رابط الأوفرلاي غير صالح"}</p>
         )}

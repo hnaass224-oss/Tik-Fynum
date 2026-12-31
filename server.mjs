@@ -403,6 +403,7 @@ const actions = {
           current: data?.goal?.current ?? 0,
         },
         events: Array.isArray(data?.events) ? data.events.map((e) => ({ label: String(e.label ?? ""), at: Number(e.at ?? 0) })) : [],
+        overlaySettings: Object.fromEntries(Object.entries(data?.toolTexts ?? {}).filter(([k]) => k.startsWith("ovset:"))),
       },
     };
   },
