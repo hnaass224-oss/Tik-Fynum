@@ -29,8 +29,6 @@ CREATE TABLE IF NOT EXISTS support_messages (
 // Google credentials come from environment variables on the host.
 const ENV_SETTINGS = {
   google_client_id: process.env.GOOGLE_CLIENT_ID,
-  google_device_client_id: process.env.GOOGLE_DEVICE_CLIENT_ID,
-  google_device_client_secret: process.env.GOOGLE_DEVICE_CLIENT_SECRET,
 };
 const getSetting = (key) =>
   ENV_SETTINGS[key] ??
@@ -150,12 +148,7 @@ const actions = {
     return signedIn({ id: row.id, name: row.name, email: row.email });
   },
   async getGoogleConfig() {
-    return {
-      clientId: getSetting("google_client_id"),
-      deviceConfigured: Boolean(
-        getSetting("google_device_client_id") && getSetting("google_device_client_secret"),
-      ),
-    };
+    return { clientId: getSetting("google_client_id") };
   },
   async reportSiteOrigin({ origin }) {
     if (typeof origin === "string" && /^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(origin.trim()))
@@ -188,100 +181,6 @@ const actions = {
   async setGoogleClientId() {
     return { ok: false, error: "not_owner" };
   },
-  async setGoogleDeviceCredentials() {
-    return { ok: false, error: "not_owner" };
-  },
-  async reportGoogleJwks() {
-    return { ok: true };
-  },
-  async googleSignIn({ credential }) {
-    const clientId = getSetting("google_client_id");
-    if (!clientId) return fail("not_configured");
-    const { claims, error } = await verifyGoogleIdToken(credential, clientId);
-    if (!claims) return fail(error ?? "invalid_token");
-    return signInWithGoogleClaims(claims);
-  },
-  async startGoogleDeviceSignIn() {
-    const failStart = (error) => ({
-      ok: false, error, userCode: null, verificationUrl: null,
-      expiresIn: null, interval: null, attemptToken: null,
-    });
-    const clientId = getSetting("google_device_client_id");
-    if (!clientId || !getSetting("google_device_client_secret")) return failStart("not_configured");
-    let data;
-    try {
-      const res = await fetch("https://oauth2.googleapis.com/device/code", {
-        method: "POST",
-        headers: { "content-type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({ client_id: clientId, scope: "openid email profile" }),
-        signal: AbortSignal.timeout(10000),
-      });
-      data = await res.json();
-      if (!res.ok || !data.device_code || !data.user_code)
-        return failStart(data.error ?? `google_${res.status}`);
-    } catch {
-      return failStart("google_unreachable");
-    }
-    const attemptToken = randomBytes(32).toString("hex");
-    setSetting(
-      `google_device_pending:${sha256Hex(attemptToken)}`,
-      JSON.stringify({
-        deviceCode: data.device_code,
-        expiresAt: Date.now() + (data.expires_in ?? 1800) * 1000,
-      }),
-    );
-    return {
-      ok: true,
-      error: null,
-      userCode: data.user_code,
-      verificationUrl: data.verification_url ?? "https://www.google.com/device",
-      expiresIn: data.expires_in ?? 1800,
-      interval: data.interval ?? 5,
-      attemptToken,
-    };
-  },
-  async pollGoogleDeviceSignIn({ attemptToken }) {
-    const err = (error) => ({ status: "error", error, sessionToken: null, account: null });
-    const clientId = getSetting("google_device_client_id");
-    const clientSecret = getSetting("google_device_client_secret");
-    if (!clientId || !clientSecret) return err("not_configured");
-    const pendingKey = `google_device_pending:${sha256Hex(attemptToken)}`;
-    const pendingRaw = getSetting(pendingKey);
-    if (!pendingRaw) return err("no_pending");
-    let pending;
-    try {
-      pending = JSON.parse(pendingRaw);
-    } catch {
-      return err("no_pending");
-    }
-    if (pending.expiresAt <= Date.now()) return err("expired_token");
-    let data;
-    try {
-      const res = await fetch("https://oauth2.googleapis.com/token", {
-        method: "POST",
-        headers: { "content-type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({
-          client_id: clientId,
-          client_secret: clientSecret,
-          device_code: pending.deviceCode,
-          grant_type: "urn:ietf:params:oauth:grant-type:device_code",
-        }),
-        signal: AbortSignal.timeout(10000),
-      });
-      data = await res.json();
-    } catch {
-      return { status: "pending", error: null, sessionToken: null, account: null };
-    }
-    if (data.error === "authorization_pending" || data.error === "slow_down")
-      return { status: "pending", error: null, sessionToken: null, account: null };
-    if (!data.id_token) return err(data.error ?? "no_id_token");
-    const { claims, error } = await verifyGoogleIdToken(data.id_token, clientId);
-    if (!claims) return err(error ?? "invalid_token");
-    db.prepare("DELETE FROM settings WHERE key = ?").run(pendingKey);
-    const result = signInWithGoogleClaims(claims);
-    if (!result.ok || !result.account) return err(result.error ?? "failed");
-    return { status: "done", error: null, sessionToken: result.sessionToken, account: result.account };
-  },
   async getDashboardSettings({ sessionToken }) {
     const email = resolveSession(sessionToken);
     if (!email) return { data: null, error: "unauthorized" };
@@ -302,6 +201,124 @@ const actions = {
       "INSERT INTO dashboard_settings (email, data, updated_at) VALUES (?, ?, ?) ON CONFLICT(email) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at",
     ).run(email, JSON.stringify(data), Date.now());
     return { ok: true, error: null };
+  },
+  async checkChannels({ sessionToken, tiktokUsername, kickUsername }) {
+    const email = resolveSession(sessionToken);
+    if (!email) return { error: "unauthorized", kick: null, tiktok: null };
+    const valid = (u) => /^[A-Za-z0-9._-]{1,60}$/.test(u);
+    let kick = null;
+    const kickUser = String(kickUsername ?? "").replace(/^@/, "");
+    if (kickUser) {
+      if (!valid(kickUser)) {
+        kick = { status: "invalid", username: null, followers: null, live: false, viewers: null, title: null };
+      } else {
+        try {
+          const res = await fetch(`https://kick.com/api/v2/channels/${encodeURIComponent(kickUser)}`, {
+            headers: { "user-agent": "Mozilla/5.0" },
+            signal: AbortSignal.timeout(10000),
+          });
+          if (res.status === 404) {
+            kick = { status: "not_found", username: null, followers: null, live: false, viewers: null, title: null };
+          } else if (!res.ok) {
+            kick = { status: "error", username: null, followers: null, live: false, viewers: null, title: null };
+          } else {
+            const d = await res.json();
+            kick = {
+              status: "ok",
+              username: d.user?.username ?? kickUser,
+              followers: [d.followers_count, d.followersCount, d.followers, d.user?.followers_count].find((v) => typeof v === "number") ?? null,
+              live: Boolean(d.livestream?.is_live),
+              viewers: typeof d.livestream?.viewer_count === "number" ? d.livestream.viewer_count : null,
+              title: d.livestream?.session_title ?? null,
+            };
+          }
+        } catch {
+          kick = { status: "error", username: null, followers: null, live: false, viewers: null, title: null };
+        }
+      }
+    }
+    let tiktok = null;
+    const ttUser = String(tiktokUsername ?? "").replace(/^@/, "");
+    if (ttUser) {
+      if (!valid(ttUser)) {
+        tiktok = { status: "invalid", authorName: null };
+      } else {
+        try {
+          const res = await fetch(`https://www.tiktok.com/oembed?url=${encodeURIComponent(`https://www.tiktok.com/@${ttUser}`)}`, {
+            headers: { "user-agent": "Mozilla/5.0" },
+            signal: AbortSignal.timeout(10000),
+          });
+          if (!res.ok) {
+            tiktok = { status: res.status === 404 ? "not_found" : "error", authorName: null };
+          } else {
+            const d = await res.json();
+            tiktok = { status: "ok", authorName: d.author_name ?? ttUser };
+          }
+        } catch {
+          tiktok = { status: "error", authorName: null };
+        }
+      }
+    }
+    return { error: null, kick, tiktok };
+  },
+  async getOverlayToken({ sessionToken }) {
+    const email = resolveSession(sessionToken);
+    if (!email) return { token: null, error: "unauthorized" };
+    const key = `overlay_token:${email}`;
+    const existing = getSetting(key);
+    if (existing) return { token: existing, error: null };
+    const token = randomBytes(16).toString("hex");
+    setSetting(key, token);
+    return { token, error: null };
+  },
+  async getOverlayState({ token }) {
+    const rows = db.prepare("SELECT key, value FROM settings WHERE key LIKE 'overlay_token:%'").all();
+    const owner = rows.find((r) => r.value === token);
+    if (!owner) return { error: "not_found", state: null };
+    const email = owner.key.slice("overlay_token:".length);
+    const row = db.prepare("SELECT data FROM dashboard_settings WHERE email = ?").get(email);
+    let data = null;
+    if (row) {
+      try { data = JSON.parse(row.data); } catch { data = null; }
+    }
+    let kickLive = null;
+    const kickUser = String(data?.kickUsername ?? "").replace(/^@/, "");
+    if (/^[A-Za-z0-9._-]{1,60}$/.test(kickUser)) {
+      try {
+        const res = await fetch(`https://kick.com/api/v2/channels/${encodeURIComponent(kickUser)}`, {
+          headers: { "user-agent": "Mozilla/5.0" },
+          signal: AbortSignal.timeout(8000),
+        });
+        if (res.ok) {
+          const d = await res.json();
+          kickLive = {
+            live: Boolean(d.livestream?.is_live),
+            viewers: typeof d.livestream?.viewer_count === "number" ? d.livestream.viewer_count : null,
+          };
+        }
+      } catch { kickLive = null; }
+    }
+    return {
+      error: null,
+      state: {
+        kickLive,
+        displayName: data?.bio?.displayName ?? "",
+        tiktokUsername: data?.tiktokUsername ?? "",
+        kickUsername: data?.kickUsername ?? "",
+        alerts: { enabled: data?.alerts?.enabled ?? true, style: data?.alerts?.style ?? "neon" },
+        overlays: {
+          chat: data?.overlays?.chat ?? true,
+          goals: data?.overlays?.goals ?? true,
+          followers: data?.overlays?.followers ?? false,
+          accent: data?.overlays?.accent ?? "lime",
+        },
+        goal: {
+          title: data?.goal?.title ?? "",
+          target: data?.goal?.target ?? 100,
+          current: data?.goal?.current ?? 0,
+        },
+      },
+    };
   },
   async sendSupportMessage({ email, message }) {
     db.prepare(

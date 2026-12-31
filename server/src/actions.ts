@@ -123,9 +123,6 @@ const normalizeEmail = (email: string) => email.trim().toLowerCase();
 const GOOGLE_CLIENT_ID_KEY = "google_client_id";
 const SITE_ORIGIN_KEY = "site_origin";
 const GOOGLE_JWKS_KEY = "google_jwks";
-const GOOGLE_DEVICE_CLIENT_ID_KEY = "google_device_client_id";
-const GOOGLE_DEVICE_CLIENT_SECRET_KEY = "google_device_client_secret";
-const GOOGLE_DEVICE_PENDING_KEY = "google_device_pending";
 const CLIENT_ID_PATTERN = /^[\w-]+\.apps\.googleusercontent\.com$/;
 const ORIGIN_PATTERN = /^(https:\/\/[a-z0-9.-]+(:\d+)?|http:\/\/localhost(:\d+)?)$/i;
 
@@ -427,11 +424,10 @@ export const Actions = {
   }),
 
   getGoogleConfig: defineAction({
-    description: "Returns the configured Google OAuth client ID (null if not connected) and whether code-based Google sign-in is configured.",
+    description: "Returns the configured Google OAuth client ID (null if not connected).",
     request: z.object({}),
     response: z.object({
       clientId: z.string().nullable(),
-      deviceConfigured: z.boolean(),
     }),
     async handler(ctx) {
       const db = ctx.db<typeof schema>();
@@ -439,10 +435,6 @@ export const Actions = {
       const byKey = new Map(rows.map((r) => [r.key, r.value]));
       return {
         clientId: byKey.get(GOOGLE_CLIENT_ID_KEY) ?? null,
-        deviceConfigured: Boolean(
-          byKey.get(GOOGLE_DEVICE_CLIENT_ID_KEY) &&
-            byKey.get(GOOGLE_DEVICE_CLIENT_SECRET_KEY),
-        ),
       };
     },
   }),
@@ -614,186 +606,6 @@ export const Actions = {
     },
   }),
 
-  setGoogleDeviceCredentials: defineAction({
-    description:
-      "Saves the owner's Google OAuth client for code-based sign-in (TVs and Limited Input devices type; owner only). The secret is stored server-side and never returned to the client.",
-    request: z.object({
-      clientId: z.string().trim().min(10).max(200),
-      clientSecret: z.string().trim().min(10).max(200),
-    }),
-    response: z.object({ ok: z.boolean(), error: z.string().nullable() }),
-    async handler(ctx, args) {
-      if (!isOwnerOrOwnersAgent(ctx)) return { ok: false, error: "not_owner" };
-      const clientId = args.clientId.trim();
-      if (!CLIENT_ID_PATTERN.test(clientId)) return { ok: false, error: "invalid_client_id" };
-      const db = ctx.db<typeof schema>();
-      await db.batch([
-        db
-          .insert(schema.settings)
-          .values({ key: GOOGLE_DEVICE_CLIENT_ID_KEY, value: clientId })
-          .onConflictDoUpdate({ target: schema.settings.key, set: { value: clientId } }),
-        db
-          .insert(schema.settings)
-          .values({ key: GOOGLE_DEVICE_CLIENT_SECRET_KEY, value: args.clientSecret.trim() })
-          .onConflictDoUpdate({
-            target: schema.settings.key,
-            set: { value: args.clientSecret.trim() },
-          }),
-      ]);
-      ctx.invalidateQueries();
-      return { ok: true, error: null };
-    },
-  }),
-
-  startGoogleDeviceSignIn: defineAction({
-    description:
-      "Starts code-based Google sign-in: asks Google for a short user code the person approves at google.com/device. Works where Google's sign-in script cannot load (embedded app frames).",
-    request: z.object({}),
-    response: z.object({
-      ok: z.boolean(),
-      error: z.string().nullable(),
-      userCode: z.string().nullable(),
-      verificationUrl: z.string().nullable(),
-      expiresIn: z.number().nullable(),
-      interval: z.number().nullable(),
-      attemptToken: z.string().nullable(),
-    }),
-    async handler(ctx) {
-      const fail = (error: string) => ({
-        ok: false,
-        error,
-        userCode: null,
-        verificationUrl: null,
-        expiresIn: null,
-        interval: null,
-        attemptToken: null,
-      });
-      const db = ctx.db<typeof schema>();
-      const rows = await db.select().from(schema.settings);
-      const byKey = new Map(rows.map((r) => [r.key, r.value]));
-      const clientId = byKey.get(GOOGLE_DEVICE_CLIENT_ID_KEY);
-      if (!clientId || !byKey.get(GOOGLE_DEVICE_CLIENT_SECRET_KEY)) {
-        return fail("not_configured");
-      }
-      let data: {
-        device_code?: string;
-        user_code?: string;
-        verification_url?: string;
-        expires_in?: number;
-        interval?: number;
-        error?: string;
-      };
-      try {
-        const res = await fetch("https://oauth2.googleapis.com/device/code", {
-          method: "POST",
-          headers: { "content-type": "application/x-www-form-urlencoded" },
-          body: new URLSearchParams({ client_id: clientId, scope: "openid email profile" }),
-          signal: AbortSignal.timeout(10000),
-        });
-        data = (await res.json()) as typeof data;
-        if (!res.ok || !data.device_code || !data.user_code) {
-          return fail(data.error ?? `google_${res.status}`);
-        }
-      } catch {
-        return fail("google_unreachable");
-      }
-      // Bind this attempt to an unguessable token returned only to the
-      // browser that started it; polling requires it, and each attempt
-      // gets its own row so nobody can overwrite or claim another's.
-      const attemptToken = [...crypto.getRandomValues(new Uint8Array(32))]
-        .map((b) => b.toString(16).padStart(2, "0"))
-        .join("");
-      const pendingKey = `${GOOGLE_DEVICE_PENDING_KEY}:${await sha256Hex(attemptToken)}`;
-      const pending = JSON.stringify({
-        deviceCode: data.device_code,
-        expiresAt: Date.now() + (data.expires_in ?? 1800) * 1000,
-      });
-      await db
-        .insert(schema.settings)
-        .values({ key: pendingKey, value: pending })
-        .onConflictDoUpdate({ target: schema.settings.key, set: { value: pending } });
-      ctx.invalidateQueries();
-      return {
-        ok: true,
-        error: null,
-        userCode: data.user_code,
-        verificationUrl: data.verification_url ?? "https://www.google.com/device",
-        expiresIn: data.expires_in ?? 1800,
-        interval: data.interval ?? 5,
-        attemptToken,
-      };
-    },
-  }),
-
-  pollGoogleDeviceSignIn: defineAction({
-    description:
-      "Checks whether the person approved the Google sign-in code yet; on approval verifies the Google ID token and signs them in (creating or linking the account).",
-    request: z.object({ attemptToken: z.string().min(32).max(128) }),
-    response: z.object({
-      status: z.string(),
-      error: z.string().nullable(),
-      sessionToken: z.string().nullable(),
-      account: z
-        .object({ id: z.number(), name: z.string(), email: z.string() })
-        .nullable(),
-    }),
-    async handler(ctx, args) {
-      const db = ctx.db<typeof schema>();
-      const rows = await db.select().from(schema.settings);
-      const byKey = new Map(rows.map((r) => [r.key, r.value]));
-      const clientId = byKey.get(GOOGLE_DEVICE_CLIENT_ID_KEY);
-      const clientSecret = byKey.get(GOOGLE_DEVICE_CLIENT_SECRET_KEY);
-      const pendingKey = `${GOOGLE_DEVICE_PENDING_KEY}:${await sha256Hex(args.attemptToken)}`;
-      const pendingRaw = byKey.get(pendingKey);
-      if (!clientId || !clientSecret) return { status: "error", error: "not_configured", sessionToken: null, account: null };
-      if (!pendingRaw) return { status: "error", error: "no_pending", sessionToken: null, account: null };
-      let pending: { deviceCode: string; expiresAt: number };
-      try {
-        pending = JSON.parse(pendingRaw) as { deviceCode: string; expiresAt: number };
-      } catch {
-        return { status: "error", error: "no_pending", sessionToken: null, account: null };
-      }
-      if (pending.expiresAt <= Date.now()) {
-        return { status: "error", error: "expired_token", sessionToken: null, account: null };
-      }
-      let data: { id_token?: string; error?: string };
-      try {
-        const res = await fetch("https://oauth2.googleapis.com/token", {
-          method: "POST",
-          headers: { "content-type": "application/x-www-form-urlencoded" },
-          body: new URLSearchParams({
-            client_id: clientId,
-            client_secret: clientSecret,
-            device_code: pending.deviceCode,
-            grant_type: "urn:ietf:params:oauth:grant-type:device_code",
-          }),
-          signal: AbortSignal.timeout(10000),
-        });
-        data = (await res.json()) as typeof data;
-      } catch {
-        return { status: "pending", error: null, sessionToken: null, account: null };
-      }
-      if (data.error === "authorization_pending" || data.error === "slow_down") {
-        return { status: "pending", error: null, sessionToken: null, account: null };
-      }
-      if (!data.id_token) {
-        return { status: "error", error: data.error ?? "no_id_token", sessionToken: null, account: null };
-      }
-      const { claims, error } = await verifyGoogleIdToken(
-        data.id_token,
-        clientId,
-        byKey.get(GOOGLE_JWKS_KEY) ?? null,
-      );
-      if (!claims) return { status: "error", error: error ?? "invalid_token", sessionToken: null, account: null };
-      await db.delete(schema.settings).where(eq(schema.settings.key, pendingKey));
-      const result = await signInWithGoogleClaims(ctx, claims);
-      if (!result.ok || !result.account) {
-        return { status: "error", error: result.error ?? "failed", sessionToken: null, account: null };
-      }
-      return { status: "done", error: null, sessionToken: result.sessionToken, account: result.account };
-    },
-  }),
-
   getDashboardSettings: defineAction({
     description: "Returns the signed-in account's saved dashboard tool settings, or null if none saved yet.",
     request: z.object({ sessionToken: z.string().min(32).max(128) }),
@@ -836,6 +648,224 @@ export const Actions = {
         });
       ctx.invalidateQueries();
       return { ok: true, error: null };
+    },
+  }),
+
+  checkChannels: defineAction({
+    description:
+      "Checks the signed-in account's TikTok and Kick channels live: Kick live status, viewers and followers from Kick's public API; TikTok account existence and display name from TikTok oEmbed.",
+    request: z.object({
+      sessionToken: z.string().min(32).max(128),
+      tiktokUsername: z.string().trim().max(60),
+      kickUsername: z.string().trim().max(60),
+    }),
+    response: z.object({
+      error: z.string().nullable(),
+      kick: z
+        .object({
+          status: z.string(),
+          username: z.string().nullable(),
+          followers: z.number().nullable(),
+          live: z.boolean(),
+          viewers: z.number().nullable(),
+          title: z.string().nullable(),
+        })
+        .nullable(),
+      tiktok: z
+        .object({ status: z.string(), authorName: z.string().nullable() })
+        .nullable(),
+    }),
+    async handler(ctx, args) {
+      const email = await resolveSession(ctx, args.sessionToken);
+      if (!email) return { error: "unauthorized", kick: null, tiktok: null };
+      const valid = (u: string) => /^[A-Za-z0-9._-]{1,60}$/.test(u);
+      let kick = null;
+      const kickUser = args.kickUsername.replace(/^@/, "");
+      if (kickUser) {
+        if (!valid(kickUser)) {
+          kick = { status: "invalid", username: null, followers: null, live: false, viewers: null, title: null };
+        } else {
+          try {
+            const res = await fetch(
+              `https://kick.com/api/v2/channels/${encodeURIComponent(kickUser)}`,
+              { headers: { "user-agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(10000) },
+            );
+            if (res.status === 404) {
+              kick = { status: "not_found", username: null, followers: null, live: false, viewers: null, title: null };
+            } else if (!res.ok) {
+              kick = { status: "error", username: null, followers: null, live: false, viewers: null, title: null };
+            } else {
+              const d = (await res.json()) as {
+                followers_count?: number;
+                followersCount?: number;
+                user?: { username?: string; followers_count?: number };
+                followers?: number;
+                livestream?: { is_live?: boolean; viewer_count?: number; session_title?: string } | null;
+              };
+              kick = {
+                status: "ok",
+                username: d.user?.username ?? kickUser,
+                followers:
+                  [d.followers_count, d.followersCount, d.followers, d.user?.followers_count].find(
+                    (v) => typeof v === "number",
+                  ) ?? null,
+                live: Boolean(d.livestream?.is_live),
+                viewers: typeof d.livestream?.viewer_count === "number" ? d.livestream.viewer_count : null,
+                title: d.livestream?.session_title ?? null,
+              };
+            }
+          } catch {
+            kick = { status: "error", username: null, followers: null, live: false, viewers: null, title: null };
+          }
+        }
+      }
+      let tiktok = null;
+      const ttUser = args.tiktokUsername.replace(/^@/, "");
+      if (ttUser) {
+        if (!valid(ttUser)) {
+          tiktok = { status: "invalid", authorName: null };
+        } else {
+          try {
+            const res = await fetch(
+              `https://www.tiktok.com/oembed?url=${encodeURIComponent(`https://www.tiktok.com/@${ttUser}`)}`,
+              { headers: { "user-agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(10000) },
+            );
+            if (!res.ok) {
+              tiktok = { status: res.status === 404 ? "not_found" : "error", authorName: null };
+            } else {
+              const d = (await res.json()) as { author_name?: string };
+              tiktok = { status: "ok", authorName: d.author_name ?? ttUser };
+            }
+          } catch {
+            tiktok = { status: "error", authorName: null };
+          }
+        }
+      }
+      return { error: null, kick, tiktok };
+    },
+  }),
+
+  getOverlayToken: defineAction({
+    description:
+      "Returns the signed-in account's personal overlay token, creating it on first use. The token goes in the overlay URL used as an OBS browser source.",
+    request: z.object({ sessionToken: z.string().min(32).max(128) }),
+    response: z.object({ token: z.string().nullable(), error: z.string().nullable() }),
+    async handler(ctx, args) {
+      const email = await resolveSession(ctx, args.sessionToken);
+      if (!email) return { token: null, error: "unauthorized" };
+      const db = ctx.db<typeof schema>();
+      const key = `overlay_token:${email}`;
+      const [row] = await db.select().from(schema.settings).where(eq(schema.settings.key, key));
+      if (row) return { token: row.value, error: null };
+      const token = [...crypto.getRandomValues(new Uint8Array(16))]
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+      await db.insert(schema.settings).values({ key, value: token });
+      ctx.invalidateQueries();
+      return { token, error: null };
+    },
+  }),
+
+  getOverlayState: defineAction({
+    description:
+      "Public overlay feed: given an account's overlay token, returns the display settings the OBS overlay page renders (alerts style, goal, accent). No account data beyond what the overlay shows on stream.",
+    request: z.object({ token: z.string().min(16).max(128) }),
+    response: z.object({
+      error: z.string().nullable(),
+      state: z
+        .object({
+          displayName: z.string(),
+          tiktokUsername: z.string(),
+          kickUsername: z.string(),
+          alerts: z.object({
+            enabled: z.boolean(),
+            style: z.enum(["neon", "minimal", "gold"]),
+          }),
+          overlays: z.object({
+            chat: z.boolean(),
+            goals: z.boolean(),
+            followers: z.boolean(),
+            accent: z.enum(["lime", "cyan", "violet", "pink"]),
+          }),
+          goal: z.object({
+            title: z.string(),
+            target: z.number(),
+            current: z.number(),
+          }),
+          kickLive: z
+            .object({ live: z.boolean(), viewers: z.number().nullable() })
+            .nullable(),
+        })
+        .nullable(),
+    }),
+    async handler(ctx, args) {
+      const db = ctx.db<typeof schema>();
+      const rows = await db.select().from(schema.settings);
+      const owner = rows.find(
+        (r) => r.key.startsWith("overlay_token:") && r.value === args.token,
+      );
+      if (!owner) return { error: "not_found", state: null };
+      const email = owner.key.slice("overlay_token:".length);
+      const [row] = await db
+        .select()
+        .from(schema.dashboardSettings)
+        .where(eq(schema.dashboardSettings.email, email));
+      let data: z.infer<typeof dashboardDataSchema> | null = null;
+      if (row) {
+        try {
+          data = dashboardDataSchema.parse(JSON.parse(row.data));
+        } catch {
+          data = null;
+        }
+      }
+      let kickLive: { live: boolean; viewers: number | null } | null = null;
+      const kickUser = (data?.kickUsername ?? "").replace(/^@/, "");
+      if (/^[A-Za-z0-9._-]{1,60}$/.test(kickUser)) {
+        try {
+          const res = await fetch(
+            `https://kick.com/api/v2/channels/${encodeURIComponent(kickUser)}`,
+            { headers: { "user-agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(8000) },
+          );
+          if (res.ok) {
+            const d = (await res.json()) as {
+              livestream?: { is_live?: boolean; viewer_count?: number } | null;
+            };
+            kickLive = {
+              live: Boolean(d.livestream?.is_live),
+              viewers:
+                typeof d.livestream?.viewer_count === "number"
+                  ? d.livestream.viewer_count
+                  : null,
+            };
+          }
+        } catch {
+          kickLive = null;
+        }
+      }
+      return {
+        error: null,
+        state: {
+          kickLive,
+          displayName: data?.bio.displayName ?? "",
+          tiktokUsername: data?.tiktokUsername ?? "",
+          kickUsername: data?.kickUsername ?? "",
+          alerts: {
+            enabled: data?.alerts.enabled ?? true,
+            style: data?.alerts.style ?? "neon",
+          },
+          overlays: {
+            chat: data?.overlays.chat ?? true,
+            goals: data?.overlays.goals ?? true,
+            followers: data?.overlays.followers ?? false,
+            accent: data?.overlays.accent ?? "lime",
+          },
+          goal: {
+            title: data?.goal.title ?? "",
+            target: data?.goal.target ?? 100,
+            current: data?.goal.current ?? 0,
+          },
+        },
+      };
     },
   }),
 

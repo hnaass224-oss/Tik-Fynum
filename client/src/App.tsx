@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import loginBg from "./assets/login-bg";
-import { Dashboard } from "./Dashboard";
+import { Dashboard, OverlayPage } from "./Dashboard";
 
 const FIELDS: Record<string, Record<string, Record<string, string | number | boolean>>> = new Proxy({}, { get: () => new Proxy({}, { get: () => ({}) }) });
 
@@ -48,20 +48,11 @@ const STRINGS = {
     googleInvalidId: "هاد مو Client ID صحيح. لازم ينتهي بـ apps.googleusercontent.com",
     googleNotOwner: "حفظ الربط متاح لصاحب الموقع بس.",
     googleFailed: "ما زبط الدخول عبر Google. جرّب مرة تانية، وإذا تكرر ابعتلنا نص هالرسالة.",
-    googleLoadFailed: "زر Google المباشر ما بيتحمّل داخل التطبيق، فاستخدم الدخول بالرمز تحت.",
+    googleLoadFailed: "دخول Google ما بيتحمّل داخل التطبيق. افتح الموقع الحي واضغط زر Google واختار إيميلك:",
     googleLoadFailedPlain: "ما قدرنا نحمّل زر Google. جرّب مرة تانية، أو ادخل بالبريد وكلمة المرور.",
     googlePopupClosed: "انسكرت نافذة Google قبل ما يكتمل الدخول. اضغط الزر واختار حسابك مرة تانية.",
     googleVerifyFailed: "وصلنا رد Google بس ما قدرنا نتحقق منه هلق. جرّب مرة تانية بعد شوي.",
     googleLoading: "عم نجهّز Google…",
-    deviceButton: "الدخول عبر Google برمز",
-    deviceTitle: "الدخول برمز Google",
-    deviceStep1: "اضغط زر «فتح صفحة Google» تحت، واختار حسابك.",
-    deviceStep2: "بس تطلب الصفحة رمزاً، اكتب هاد الرمز:",
-    deviceOpen: "فتح صفحة Google",
-    deviceWaiting: "عم ننتظر موافقتك… بس توافق، الدخول بيكمل هون لحاله.",
-    deviceCancel: "إلغاء",
-    deviceFailed: "ما كمل الدخول بالرمز. جرّب مرة تانية.",
-    deviceExpired: "انتهت صلاحية الرمز. اطلب رمزاً جديداً.",
     noAccount: "ليس لديك حساب؟",
     createNew: "أنشئ حساباً جديداً",
     haveAccount: "لديك حساب بالفعل؟",
@@ -125,20 +116,11 @@ const STRINGS = {
     googleInvalidId: "That isn't a valid Client ID. It must end with apps.googleusercontent.com",
     googleNotOwner: "Only the site owner can save the connection.",
     googleFailed: "Google sign-in didn't go through. Try again, and if it repeats send us this message exactly.",
-    googleLoadFailed: "The direct Google button can't load inside the app, so use the code sign-in below.",
+    googleLoadFailed: "Google sign-in can't load inside the app. Open the live site, tap the Google button and pick your email:",
     googleLoadFailedPlain: "We couldn't load the Google button. Try again, or sign in with email and password.",
     googlePopupClosed: "The Google window closed before sign-in finished. Tap the button and pick your account again.",
     googleVerifyFailed: "Google answered but we couldn't verify it just now. Try again in a moment.",
     googleLoading: "Preparing Google…",
-    deviceButton: "Sign in with a Google code",
-    deviceTitle: "Sign in with a Google code",
-    deviceStep1: "Tap “Open Google page” below and pick your account.",
-    deviceStep2: "When the page asks for a code, enter this code:",
-    deviceOpen: "Open Google page",
-    deviceWaiting: "Waiting for your approval… once you approve, sign-in completes here by itself.",
-    deviceCancel: "Cancel",
-    deviceFailed: "Code sign-in didn't complete. Try again.",
-    deviceExpired: "That code expired. Request a new one.",
     noAccount: "Don't have an account?",
     createNew: "Create a new account",
     haveAccount: "Already have an account?",
@@ -303,6 +285,12 @@ function loadGoogleIdentity(): Promise<GoogleIdApi> {
 }
 
 export function App() {
+  const overlayMatch = window.location.hash.match(/^#overlay=([A-Za-z0-9_-]+)$/);
+  if (overlayMatch?.[1]) return <OverlayPage token={overlayMatch[1]} />;
+  return <MainApp />;
+}
+
+function MainApp() {
   const [lang, setLang] = useState<Lang>(() =>
     localStorage.getItem("stream-tools-lang") === "en" ? "en" : "ar",
   );
@@ -321,12 +309,6 @@ export function App() {
   const [googleButtonReady, setGoogleButtonReady] = useState(false);
   const [googleLoadFailed, setGoogleLoadFailed] = useState(false);
   const [googleRetry, setGoogleRetry] = useState(0);
-  const [device, setDevice] = useState<{
-    userCode: string;
-    verificationUrl: string;
-    interval: number;
-    attemptToken: string;
-  } | null>(null);
   const [googleError, setGoogleError] = useState("");
   const [originCopied, setOriginCopied] = useState(false);
   const siteOrigin = window.location.origin;
@@ -338,9 +320,6 @@ export function App() {
     queryFn: () => api.getGoogleConfig({}),
   });
   const googleClientId = googleConfig.data?.clientId ?? null;
-  const deviceConfigured = googleConfig.data?.deviceConfigured ?? false;
-  const deviceConfiguredRef = useRef(deviceConfigured);
-  deviceConfiguredRef.current = deviceConfigured;
 
   const t = STRINGS[lang];
   const dir = lang === "ar" ? "rtl" : "ltr";
@@ -489,11 +468,7 @@ export function App() {
       .catch(() => {
         if (cancelled) return;
         setGoogleLoadFailed(true);
-        // With code sign-in configured there is nothing to warn about:
-        // that button below is the Google sign-in in this app.
-        if (!deviceConfiguredRef.current) {
-          setGoogleError(stringsRef.current.googleLoadFailedPlain);
-        }
+        setGoogleError(stringsRef.current.googleLoadFailed);
       });
     return () => {
       cancelled = true;
@@ -513,72 +488,6 @@ export function App() {
     setGoogleError("");
     setGoogleRetry((n) => n + 1);
   }
-
-  // Code-based Google sign-in: the fallback that works where Google's
-  // sign-in script cannot load at all (this app's embedded frame blocks
-  // it, which is the error the owner kept hitting). The server asks
-  // Google for a short code; the person approves it on Google's page;
-  // we poll the server until sign-in completes here.
-  const startDevice = useMutation({
-    mutationFn: () => api.startGoogleDeviceSignIn({}),
-    onSuccess: (res) => {
-      if (!res.ok || !res.userCode || !res.verificationUrl || !res.attemptToken) {
-        const s = stringsRef.current;
-        setGoogleError(res.error ? `${s.deviceFailed} (${res.error})` : s.deviceFailed);
-        return;
-      }
-      setGoogleError("");
-      setDevice({
-        userCode: res.userCode,
-        verificationUrl: res.verificationUrl,
-        interval: Math.max(res.interval ?? 5, 3),
-        attemptToken: res.attemptToken,
-      });
-    },
-    onError: () => setGoogleError(stringsRef.current.deviceFailed),
-  });
-
-  useEffect(() => {
-    if (!device || session) return;
-    let cancelled = false;
-    let timer: number | undefined;
-    const poll = async () => {
-      try {
-        const res = await api.pollGoogleDeviceSignIn({ attemptToken: device.attemptToken });
-        if (cancelled) return;
-        if (res.status === "done" && res.account && res.sessionToken) {
-          const next = { name: res.account.name, email: res.account.email, token: res.sessionToken };
-          localStorage.setItem("stream-tools-session", JSON.stringify(next));
-          setDevice(null);
-          setSession(next);
-          setError("");
-          setGoogleError("");
-          setNotice("");
-          return;
-        }
-        if (res.status === "error") {
-          const s = stringsRef.current;
-          setDevice(null);
-          setGoogleError(
-            res.error === "expired_token"
-              ? s.deviceExpired
-              : res.error
-                ? `${s.deviceFailed} (${res.error})`
-                : s.deviceFailed,
-          );
-          return;
-        }
-      } catch {
-        // Transient: keep polling until the code expires server-side.
-      }
-      if (!cancelled) timer = window.setTimeout(() => void poll(), device.interval * 1000);
-    };
-    timer = window.setTimeout(() => void poll(), device.interval * 1000);
-    return () => {
-      cancelled = true;
-      if (timer) window.clearTimeout(timer);
-    };
-  }, [device, session]);
 
   function switchMode(next: Mode) {
     setMode(next);
@@ -816,12 +725,12 @@ export function App() {
                 ref={gisButtonRef}
                 aria-label={t.google}
                 className={
-                  googleButtonReady && !googleSignIn.isPending && !device
+                  googleButtonReady && !googleSignIn.isPending
                     ? "flex min-h-[44px] w-full justify-center [&_iframe]:max-w-full"
                     : "hidden"
                 }
               />
-              {device ? null : googleSignIn.isPending ? (
+              {googleSignIn.isPending ? (
                 <div
                   role="status"
                   className="flex h-[52px] w-full items-center justify-center gap-3 rounded-xl border border-[#3a3a3f] text-[15px] font-medium text-white"
@@ -830,7 +739,7 @@ export function App() {
                   <GoogleG />
                 </div>
               ) : (
-                !googleButtonReady && !deviceConfigured && (
+                !googleButtonReady && (
                   <button
                     type="button"
                     onClick={onGoogleFallbackClick}
@@ -860,64 +769,19 @@ export function App() {
               )}
 
               {googleError && (
-                <p role="alert" className="mt-3 rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
-                  {googleError}
-                </p>
-              )}
-
-              {deviceConfigured && !device && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setError("");
-                    setNotice("");
-                    startDevice.mutate();
-                  }}
-                  disabled={startDevice.isPending}
-                  className={
-                    googleButtonReady
-                      ? "mt-3 flex h-[48px] w-full items-center justify-center gap-3 rounded-xl border border-[#3a3a3f] bg-transparent text-[14px] font-medium text-white transition hover:bg-white/5 active:scale-[0.99] disabled:opacity-60"
-                      : "flex h-[52px] w-full items-center justify-center gap-3 rounded-xl bg-white text-[15px] font-semibold text-black transition hover:bg-[#e8e8e8] active:scale-[0.99] disabled:opacity-60"
-                  }
-                >
-                  {startDevice.isPending ? t.googleLoading : t.deviceButton}
-                  <GoogleG />
-                </button>
-              )}
-
-              {device && (
-                <div className="card-in mt-4 rounded-xl border border-white/12 bg-white/[0.04] px-4 py-4 text-start">
-                  <h2 className="text-[15px] font-semibold text-white">{t.deviceTitle}</h2>
-                  <ol className="mt-2 list-decimal space-y-1.5 ps-5 text-sm leading-relaxed text-[#c9c9cd]">
-                    <li>{t.deviceStep1}</li>
-                    <li>{t.deviceStep2}</li>
-                  </ol>
-                  <p
-                    dir="ltr"
-                    className="mt-3 rounded-xl border border-[#2c2c30] bg-[#131315] px-4 py-3 text-center font-mono text-[26px] font-bold tracking-[0.2em] text-white"
-                  >
-                    {device.userCode}
-                  </p>
-                  <a
-                    href={device.verificationUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="mt-3 flex h-[52px] w-full items-center justify-center rounded-xl bg-white text-[15px] font-semibold text-black transition hover:bg-[#e8e8e8] active:scale-[0.99]"
-                  >
-                    {t.deviceOpen}
-                  </a>
-                  <p role="status" className="mt-3 text-sm leading-relaxed text-[#c9c9cd]">
-                    {t.deviceWaiting}
-                  </p>
-                  <div className="mt-2 text-center">
-                    <button
-                      type="button"
-                      onClick={() => setDevice(null)}
-                      className="text-[13px] text-[#9a9aa0] underline-offset-4 transition hover:text-white hover:underline"
+                <div role="alert" className="mt-3 rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+                  <p>{googleError}</p>
+                  {googleLoadFailed && (
+                    <a
+                      href="https://tik-fynum.onrender.com"
+                      target="_blank"
+                      rel="noreferrer"
+                      dir="ltr"
+                      className="mt-1.5 inline-block font-semibold text-white underline underline-offset-4"
                     >
-                      {t.deviceCancel}
-                    </button>
-                  </div>
+                      tik-fynum.onrender.com
+                    </a>
+                  )}
                 </div>
               )}
 

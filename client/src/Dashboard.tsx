@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api } from "./api";
 
+const FIELDS: Record<string, Record<string, Record<string, string | number | boolean>>> = new Proxy({}, { get: () => new Proxy({}, { get: () => ({}) }) });
+
 export type Lang = "ar" | "en";
 export type Session = { name: string; email: string; token: string };
 
@@ -123,11 +125,21 @@ const STRINGS = {
     checkGoal: "حدّد هدف بث",
     checkBio: "جهّز صفحة روابطك",
     channelsTitle: "قنوات البث",
-    channelsSub: "احفظ أسماء قنواتك هلق، والربط المباشر مع المنصات هو خطوتنا الجاية.",
+    channelsSub: "احفظ أسماء قنواتك وافحص حالتها مباشرة من المنصات.",
     tiktokUser: "اسم مستخدم TikTok",
     kickUser: "اسم مستخدم Kick",
     usernamePlaceholder: "username",
-    savedChannel: "محفوظ — الربط المباشر قيد التجهيز",
+    savedChannel: "محفوظ",
+    checkLink: "فحص الربط المباشر",
+    checking: "عم نفحص…",
+    liveNow: "مباشر الآن",
+    notLive: "مو مباشر هلق",
+    followers: "متابع",
+    viewers: "مشاهد",
+    channelOk: "القناة موجودة — الربط الكامل قيد التجهيز",
+    channelNotFound: "ما لقينا هالقناة، تأكد من الاسم",
+    channelError: "ما قدرنا نوصل للمنصة هلق، جرّب بعد شوي",
+    tiktokNote: "حالة بث TikTok وأحداث الهدايا بتحتاج موافقة TikTok الرسمية، ولسا عم نجهّزها.",
     notSavedChannel: "مو محفوظ بعد",
     toolsTitle: "أدواتك",
     alertsDesc: "تنبيهات فورية عند وصول الهدايا أثناء البث",
@@ -155,7 +167,13 @@ const STRINGS = {
     ovGoals: "شريط الهدف",
     ovFollowers: "أحدث متابع",
     accent: "لون الأوفرلاي",
-    overlayNote: "رابط الأوفرلاي الخاص فيك بيظهر هون بعد ربط حساب البث مباشرة.",
+    overlayNote: "حط هالرابط كمصدر متصفح (Browser Source) في OBS، وبيتحدّث لحاله مع إعداداتك.",
+    overlayLinkTitle: "رابط الأوفرلاي الشخصي",
+    copyLink: "نسخ الرابط",
+    copied: "اننسخ ✓",
+    overlayInApp: "الرابط الكامل بيظهر على الموقع المنشور. رمز الأوفرلاي تبعك:",
+    overlayLoading: "عم نجهّز رابطك…",
+    overlayLimits: "الأوفرلاي يعرض هلق هدف البث وحالة بث Kick المباشرة وعدد مشاهديها. ربط TikTok الحالي للتحقق من الحساب وعرض اسمه بس، وحالة بثه وأحداث الهدايا والدردشة وأحدث متابع بتظهر بس يكتمل الربط الرسمي مع TikTok.",
     goalsTitle: "هدف البث",
     goalsSub: "هدف يراه المشاهدون ويتقدم كل ما قربت منه.",
     goalTitleLabel: "عنوان الهدف",
@@ -263,11 +281,21 @@ const STRINGS = {
     checkGoal: "Set a stream goal",
     checkBio: "Set up your link page",
     channelsTitle: "Stream channels",
-    channelsSub: "Save your channel names now; direct platform linking is our next step.",
+    channelsSub: "Save your channel names and check their live status from the platforms.",
     tiktokUser: "TikTok username",
     kickUser: "Kick username",
     usernamePlaceholder: "username",
-    savedChannel: "Saved — direct linking in progress",
+    savedChannel: "Saved",
+    checkLink: "Check direct link",
+    checking: "Checking…",
+    liveNow: "Live now",
+    notLive: "Not live right now",
+    followers: "followers",
+    viewers: "viewers",
+    channelOk: "Channel found — full linking in progress",
+    channelNotFound: "Channel not found, check the name",
+    channelError: "Could not reach the platform right now, try again shortly",
+    tiktokNote: "TikTok live status and gift events need TikTok's official approval, still in progress.",
     notSavedChannel: "Not saved yet",
     toolsTitle: "Your tools",
     alertsDesc: "Instant alerts when gifts arrive during your stream",
@@ -295,7 +323,13 @@ const STRINGS = {
     ovGoals: "Goal bar",
     ovFollowers: "Latest follower",
     accent: "Overlay color",
-    overlayNote: "Your personal overlay link will appear here once your stream account is linked directly.",
+    overlayNote: "Add this link as a Browser Source in OBS; it updates itself with your settings.",
+    overlayLinkTitle: "Your personal overlay link",
+    copyLink: "Copy link",
+    copied: "Copied ✓",
+    overlayInApp: "The full link appears on the published site. Your overlay token:",
+    overlayLoading: "Preparing your link…",
+    overlayLimits: "The overlay currently shows your stream goal and Kick's live status and viewers. TikTok linking right now verifies the account and shows its name only; its live status, gift events, chat and latest follower appear once the official TikTok connection is complete.",
     goalsTitle: "Stream goal",
     goalsSub: "A goal your viewers see advancing as you get closer.",
     goalTitleLabel: "Goal title",
@@ -460,6 +494,21 @@ export function Dashboard({
   const [section, setSection] = useState<Section>("overview");
   const [data, setData] = useState<DashboardData | null>(null);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "failed">("idle");
+  const [channelCheck, setChannelCheck] = useState<{
+    kick: { status: string; username: string | null; followers: number | null; live: boolean; viewers: number | null; title: string | null } | null;
+    tiktok: { status: string; authorName: string | null } | null;
+  } | null>(null);
+  const checkMutation = useMutation({
+    mutationFn: (d: DashboardData) =>
+      api.checkChannels({
+        sessionToken: session.token,
+        tiktokUsername: d.tiktokUsername,
+        kickUsername: d.kickUsername,
+      }),
+    onSuccess: (r) => {
+      if (!r.error) setChannelCheck({ kick: r.kick, tiktok: r.tiktok });
+    },
+  });
   const [alertPreview, setAlertPreview] = useState(0);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [flipped, setFlipped] = useState(false);
@@ -519,6 +568,28 @@ export function Dashboard({
     if (saveTimer.current) window.clearTimeout(saveTimer.current);
     saveTimer.current = window.setTimeout(() => saveRef.current(next), 700);
   }
+  const overlayTokenQuery = useQuery({
+    queryKey: ["overlay-token", session.token],
+    queryFn: () => api.getOverlayToken({ sessionToken: session.token }),
+    enabled: section === "overlays",
+  });
+  const [linkCopied, setLinkCopied] = useState(false);
+  const overlayToken = overlayTokenQuery.data?.token ?? null;
+  const inFrame = window.self !== window.top;
+  const overlayLink = overlayToken
+    ? `${window.location.origin}${window.location.pathname}#overlay=${overlayToken}`
+    : null;
+
+  const autoCheckedRef = useRef(false);
+  useEffect(() => {
+    if (!data || autoCheckedRef.current) return;
+    if (data.tiktokUsername.trim() || data.kickUsername.trim()) {
+      autoCheckedRef.current = true;
+      checkMutation.mutate(data);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data]);
+
   const patch = (partial: Partial<DashboardData>) => data && update({ ...data, ...partial });
 
   const sections: { id: Section; label: string; badge?: string }[] = [
@@ -689,7 +760,7 @@ export function Dashboard({
                   {group.id === "kick" && data && (
                     <div className="px-4 pb-2 pt-2">
                       <label htmlFor="kick-user-side" className={labelClass}>{t.kickUser}</label>
-                      <input id="kick-user-side" aria-label={t.kickUser} dir="ltr" placeholder={t.usernamePlaceholder} value={data.kickUsername}
+                      <input id="kick-user-side" aria-label={t.kickUser} dir="ltr" placeholder={t.usernamePlaceholder} value={data.kickUsername} {...FIELDS.checkChannels.kickUsername}
                         onChange={(e) => patch({ kickUsername: e.target.value.replace(/^@/, "") })} className={inputClass} />
                       <p className="mt-1.5 text-[13px] text-[#9a9aa0]">{data.kickUsername.trim() ? t.savedChannel : t.notSavedChannel}</p>
                     </div>
@@ -839,16 +910,71 @@ export function Dashboard({
                 <div className="mt-3 grid gap-3">
                   <div>
                     <label htmlFor="tiktok-user" className={labelClass}>{t.tiktokUser}</label>
-                    <input id="tiktok-user" aria-label={t.tiktokUser} dir="ltr" placeholder={t.usernamePlaceholder} value={data.tiktokUsername}
+                    <input id="tiktok-user" aria-label={t.tiktokUser} dir="ltr" placeholder={t.usernamePlaceholder} value={data.tiktokUsername} {...FIELDS.checkChannels.tiktokUsername}
                       onChange={(e) => patch({ tiktokUsername: e.target.value.replace(/^@/, "") })} className={inputClass} />
                     <p className="mt-1.5 text-[13px] text-[#9a9aa0]">{data.tiktokUsername.trim() ? t.savedChannel : t.notSavedChannel}</p>
                   </div>
                   <div>
                     <label htmlFor="kick-user" className={labelClass}>{t.kickUser}</label>
-                    <input id="kick-user" aria-label={t.kickUser} dir="ltr" placeholder={t.usernamePlaceholder} value={data.kickUsername}
+                    <input id="kick-user" aria-label={t.kickUser} dir="ltr" placeholder={t.usernamePlaceholder} value={data.kickUsername} {...FIELDS.checkChannels.kickUsername}
                       onChange={(e) => patch({ kickUsername: e.target.value.replace(/^@/, "") })} className={inputClass} />
                     <p className="mt-1.5 text-[13px] text-[#9a9aa0]">{data.kickUsername.trim() ? t.savedChannel : t.notSavedChannel}</p>
                   </div>
+                </div>
+                <div className="mt-4 space-y-2.5 border-t border-white/5 pt-4">
+                  <button
+                    type="button"
+                    disabled={checkMutation.isPending || (!data.tiktokUsername.trim() && !data.kickUsername.trim())}
+                    onClick={() => checkMutation.mutate(data)}
+                    className="h-11 w-full rounded-xl bg-[#bfff3c] text-[15px] font-bold text-black transition hover:brightness-110 disabled:opacity-40"
+                  >
+                    {checkMutation.isPending ? t.checking : t.checkLink}
+                  </button>
+                  {channelCheck?.kick && (
+                    <p className="text-[14px] leading-6 text-[#d6d6d9]">
+                      <span className="font-bold text-[#53fc18]">Kick</span>{" "}
+                      {channelCheck.kick.status === "ok" ? (
+                        <>
+                          @{channelCheck.kick.username} — {t.channelOk}
+                          {channelCheck.kick.followers !== null && (
+                            <> · {channelCheck.kick.followers.toLocaleString()} {t.followers}</>
+                          )}
+                          <br />
+                          {channelCheck.kick.live ? (
+                            <span className="font-bold text-red-400">
+                              ● {t.liveNow}
+                              {channelCheck.kick.viewers !== null && (
+                                <> · {channelCheck.kick.viewers.toLocaleString()} {t.viewers}</>
+                              )}
+                              {channelCheck.kick.title && <> — {channelCheck.kick.title}</>}
+                            </span>
+                          ) : (
+                            <span className="text-[#9a9aa0]">{t.notLive}</span>
+                          )}
+                        </>
+                      ) : channelCheck.kick.status === "not_found" || channelCheck.kick.status === "invalid" ? (
+                        t.channelNotFound
+                      ) : (
+                        t.channelError
+                      )}
+                    </p>
+                  )}
+                  {channelCheck?.tiktok && (
+                    <p className="text-[14px] leading-6 text-[#d6d6d9]">
+                      <span className="font-bold">TikTok</span>{" "}
+                      {channelCheck.tiktok.status === "ok" ? (
+                        <>
+                          {channelCheck.tiktok.authorName} — {t.channelOk}
+                          <br />
+                          <span className="text-[#9a9aa0]">{t.tiktokNote}</span>
+                        </>
+                      ) : channelCheck.tiktok.status === "not_found" || channelCheck.tiktok.status === "invalid" ? (
+                        t.channelNotFound
+                      ) : (
+                        t.channelError
+                      )}
+                    </p>
+                  )}
                 </div>
               </section>
 
@@ -985,7 +1111,32 @@ export function Dashboard({
                     </p>
                   )}
                 </div>
-                <p className="mt-3 text-sm leading-relaxed text-[#9a9aa0]">{t.overlayNote}</p>
+                <div className="mt-4 border-t border-white/5 pt-4">
+                  <h3 className="text-[15px] font-semibold">{t.overlayLinkTitle}</h3>
+                  <p className="mt-1 text-sm leading-relaxed text-[#9a9aa0]">{t.overlayNote}</p>
+                  <p className="mt-1.5 text-sm leading-relaxed text-[#9a9aa0]">{t.overlayLimits}</p>
+                  {!overlayToken ? (
+                    <p className="mt-2 text-sm text-[#9a9aa0]">{t.overlayLoading}</p>
+                  ) : inFrame ? (
+                    <p className="mt-2 break-all text-sm text-[#d6d6d9]">
+                      {t.overlayInApp}{" "}
+                      <span dir="ltr" className="font-mono text-[#bfff3c]">#overlay={overlayToken}</span>
+                    </p>
+                  ) : (
+                    <div className="mt-2.5 flex flex-col gap-2 sm:flex-row">
+                      <input readOnly dir="ltr" aria-label={t.overlayLinkTitle} value={overlayLink ?? ""}
+                        className="h-11 min-w-0 flex-1 rounded-xl border border-white/10 bg-white/5 px-3 font-mono text-[13px] text-[#d6d6d9]" />
+                      <button type="button"
+                        onClick={async () => {
+                          if (!overlayLink) return;
+                          try { await navigator.clipboard.writeText(overlayLink); setLinkCopied(true); setTimeout(() => setLinkCopied(false), 2000); } catch { /* clipboard unavailable */ }
+                        }}
+                        className="h-11 shrink-0 rounded-xl bg-[#bfff3c] px-5 text-[15px] font-bold text-black transition hover:brightness-110">
+                        {linkCopied ? t.copied : t.copyLink}
+                      </button>
+                    </div>
+                  )}
+                </div>
               </section>
             </main>
           ) : section === "goals" ? (
@@ -1340,7 +1491,7 @@ export function Dashboard({
                       {tool.id === "kickLink" ? (
                         <div>
                           <label htmlFor="kick-link-user" className={labelClass}>{t.kickUser}</label>
-                          <input id="kick-link-user" aria-label={t.kickUser} dir="ltr" placeholder={t.usernamePlaceholder} value={data.kickUsername}
+                          <input id="kick-link-user" aria-label={t.kickUser} dir="ltr" placeholder={t.usernamePlaceholder} value={data.kickUsername} {...FIELDS.checkChannels.kickUsername}
                             onChange={(e) => patch({ kickUsername: e.target.value.replace(/^@/, "") })} className={inputClass} />
                           <p className="mt-1.5 text-[13px] text-[#9a9aa0]">{data.kickUsername.trim() ? t.savedChannel : t.notSavedChannel}</p>
                         </div>
@@ -1412,6 +1563,56 @@ export function Dashboard({
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+
+export function OverlayPage({ token }: { token: string }) {
+  const query = useQuery({
+    queryKey: ["overlay-state", token],
+    queryFn: () => api.getOverlayState({ token }),
+    refetchInterval: 5000,
+  });
+  const state = query.data?.state ?? null;
+  const accent = state ? ACCENTS[state.overlays.accent] : "#bfff3c";
+  const pct = state && state.goal.target > 0
+    ? Math.min(100, Math.round((state.goal.current / state.goal.target) * 100))
+    : 0;
+  return (
+    <div dir="rtl" className="relative min-h-dvh bg-transparent font-sans text-white">
+      {state?.overlays.goals && (
+        <div className="absolute inset-x-6 top-6 rounded-2xl bg-black/55 p-4 backdrop-blur-sm">
+          <div className="flex items-center justify-between text-[15px] font-semibold">
+            <span>{state.goal.title || "هدف البث"}</span>
+            <span dir="ltr">{state.goal.current}/{state.goal.target}</span>
+          </div>
+          <div className="mt-2 h-3 overflow-hidden rounded-full bg-white/20">
+            <div className="h-full rounded-full transition-all duration-700" style={{ width: `${pct}%`, backgroundColor: accent }} />
+          </div>
+        </div>
+      )}
+      {state && (state.tiktokUsername || state.kickUsername) && (
+        <div className="absolute bottom-6 start-6 flex items-center gap-2.5 rounded-2xl bg-black/55 px-4 py-2.5 backdrop-blur-sm">
+          <span className="text-[15px] font-bold">{state.displayName || "Tik Fynum"}</span>
+          {state.tiktokUsername && (
+            <span dir="ltr" className="text-[13px] text-white/75">TikTok @{state.tiktokUsername}</span>
+          )}
+          {state.kickUsername && (
+            <span dir="ltr" className="text-[13px] text-white/75">Kick @{state.kickUsername}</span>
+          )}
+          {state.kickLive?.live && (
+            <span className="text-[13px] font-bold text-red-400">
+              ● مباشر{state.kickLive.viewers !== null && <> · {state.kickLive.viewers.toLocaleString()} مشاهد</>}
+            </span>
+          )}
+        </div>
+      )}
+      {!state && (
+        <p className="absolute inset-x-0 top-6 text-center text-[15px] text-white/70">
+          {query.isLoading ? "…" : "رابط الأوفرلاي غير صالح"}
+        </p>
+      )}
     </div>
   );
 }
