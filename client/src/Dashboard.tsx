@@ -2,8 +2,10 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api } from "./api";
 import {
-  HEART_STYLES, WIDGET_GROUP_1, WIDGET_GROUP_2, WIDGET_NAMES, WidgetPreview, WidgetStageCard,
-  playWidgetChime, supportersFromEvents, type WidgetKey,
+  COINJAR_DESIGNS, FIREWORKS_DESIGNS, FOLLOWERS_DESIGNS, FOLLOW_DESIGNS, GIFTBAR_DESIGNS,
+  FOUNTAIN_DESIGNS, HEART_STYLES, LASTGIFT_DESIGNS, LIKES_DESIGNS, LIKE_DESIGNS, OverlayCard,
+  PODIUM_DESIGNS, SupporterTreeBanner, TOPGIFTWEEK_DESIGNS, TOPGIFT_DESIGNS, WIDGET_NAMES, WidgetPreview,
+  playWidgetChime, supportersFromEvents, type CardDesign, type WidgetKey,
 } from "./widgets";
 
 const FIELDS: any = new Proxy({}, { get: () => new Proxy({}, { get: () => ({}) }) });
@@ -942,18 +944,11 @@ export function Dashboard({
   const [gallerySearch, setGallerySearch] = useState("");
   const [previewTpl, setPreviewTpl] = useState<string | null>(null);
   const [previewReplay, setPreviewReplay] = useState(0);
-  const [widgetTab1, setWidgetTab1] = useState<WidgetKey | "all">("all");
-  const [widgetTab2, setWidgetTab2] = useState<WidgetKey | "all">("all");
-  const [widgetRevealed2, setWidgetRevealed2] = useState(false);
-  const [widgetTest1, setWidgetTest1] = useState(0);
-  const [widgetTest2, setWidgetTest2] = useState(0);
-  const [widgetDemo1, setWidgetDemo1] = useState(false);
-  const [widgetDemo2, setWidgetDemo2] = useState(false);
   const [widgetSound, setWidgetSound] = useState(true);
   const [widgetCopied, setWidgetCopied] = useState<string | null>(null);
-  const [heartsStyle, setHeartsStyle] = useState("pink");
-  const [widgetTest3, setWidgetTest3] = useState(0);
-  const [widgetDemo3, setWidgetDemo3] = useState(false);
+  const [cardStyle, setCardStyle] = useState<Record<string, string>>({});
+  const [cardDemo, setCardDemo] = useState<Record<string, boolean>>({});
+  const [cardTest, setCardTest] = useState<Record<string, number>>({});
   const statsQuery = useQuery({
     queryKey: ["platform-stats", session.token],
     queryFn: () => api.platformStats({ sessionToken: session.token }),
@@ -2025,8 +2020,6 @@ export function Dashboard({
               </div>
               {(() => {
                 const supporters = supportersFromEvents(data.events);
-                const widget1: WidgetKey = widgetTab1 === "all" ? "podium" : widgetTab1;
-                const widget2: WidgetKey = widgetTab2 === "all" ? "goalbar" : widgetTab2;
                 const linkFor = (key: WidgetKey, style?: string) =>
                   overlayToken
                     ? `${inFrame ? "https://tik-fynum.onrender.com" : window.location.origin}${inFrame ? "/" : window.location.pathname}#overlay=${overlayToken}&widget=${key}${style ? `&style=${style}` : ""}`
@@ -2053,70 +2046,53 @@ export function Dashboard({
                     setTimeout(() => setWidgetCopied(null), 2500);
                   }
                 };
-                const stageLabels = { test: t.widgetTest, sound: t.widgetSound, copy: t.copyLink, copied: t.copied, peek: t.widgetPeek, loading: t.overlayLoading };
+                const styleOf = (key: string, designs: CardDesign[]) => cardStyle[key] ?? designs[0]!.key;
+                const cards: { key: WidgetKey; icon: string; designs: CardDesign[]; note?: string }[] = [
+                  { key: "fireworks", icon: "🎆", designs: FIREWORKS_DESIGNS },
+                  { key: "heartsfountain", icon: "💗", designs: FOUNTAIN_DESIGNS, note: lang === "ar" ? "قلوب شفافة لحالها فوق بثك، وبتشتغل مع التكبيس بس يكتمل ربط TikTok الرسمي." : "Transparent hearts only over your stream; reacts to live likes once official TikTok linking completes." },
+                  { key: "lastlike", icon: "♥", designs: LIKE_DESIGNS },
+                  { key: "newfollower", icon: "👤", designs: FOLLOW_DESIGNS },
+                  { key: "followerscount", icon: "👥", designs: FOLLOWERS_DESIGNS },
+                  { key: "topgift", icon: "👑", designs: TOPGIFT_DESIGNS },
+                  { key: "giftbar", icon: "🎁", designs: GIFTBAR_DESIGNS },
+                  { key: "topgiftweek", icon: "🏅", designs: TOPGIFTWEEK_DESIGNS },
+                  { key: "lastgift", icon: "🎀", designs: LASTGIFT_DESIGNS },
+                  { key: "likescolumn", icon: "♥", designs: LIKES_DESIGNS },
+                  { key: "coinjar", icon: "🪙", designs: COINJAR_DESIGNS },
+                  { key: "hearts", icon: "💗", designs: HEART_STYLES, note: lang === "ar" ? "القلوب بتتحرك تلقائياً هلق، وبتشتغل مع التكبيس (لايكات اللايف) بس يكتمل ربط TikTok الرسمي. الرابط شفاف تماماً فوق بثك." : "Hearts animate automatically for now and will react to live likes once the official TikTok link is complete. The link is fully transparent over your stream." },
+                  { key: "podium", icon: "🏆", designs: PODIUM_DESIGNS },
+                ];
                 return (
                   <>
-                    <WidgetStageCard
-                      lang={lang}
-                      tabs={WIDGET_GROUP_1}
-                      active={widgetTab1}
-                      onTab={(key) => { setWidgetTab1(key as WidgetKey | "all"); setWidgetDemo1(false); }}
-                      designName={WIDGET_NAMES[widget1][lang]}
-                      link={linkFor(widget1)}
-                      copied={widgetCopied === widget1}
-                      onCopy={() => void copyWidget(widget1)}
-                      onTest={() => { setWidgetDemo1(true); setWidgetTest1((n) => n + 1); if (widgetSound) playWidgetChime(); }}
-                      soundOn={widgetSound}
-                      onToggleSound={() => setWidgetSound((v) => !v)}
-                      revealed
-                      onReveal={() => {}}
-                      labels={stageLabels}
-                    >
-                      <WidgetPreview widget={widget1} lang={lang} supporters={supporters} demo={widgetDemo1} replayKey={widgetTest1} goal={data.goal} displayName={data.bio.displayName} accent={ACCENTS[data.overlays.accent]} />
-                    </WidgetStageCard>
-                    <WidgetStageCard
-                      lang={lang}
-                      tabs={WIDGET_GROUP_2}
-                      active={widgetTab2}
-                      onTab={(key) => { setWidgetTab2(key as WidgetKey | "all"); setWidgetDemo2(false); setWidgetRevealed2(true); }}
-                      designName={WIDGET_NAMES[widget2][lang]}
-                      link={linkFor(widget2)}
-                      copied={widgetCopied === widget2}
-                      onCopy={() => void copyWidget(widget2)}
-                      onTest={() => { setWidgetRevealed2(true); setWidgetDemo2(true); setWidgetTest2((n) => n + 1); if (widgetSound) playWidgetChime(); }}
-                      soundOn={widgetSound}
-                      onToggleSound={() => setWidgetSound((v) => !v)}
-                      revealed={widgetRevealed2}
-                      onReveal={() => setWidgetRevealed2(true)}
-                      labels={stageLabels}
-                    >
-                      <WidgetPreview widget={widget2} lang={lang} supporters={supporters} demo={widgetDemo2} replayKey={widgetTest2} goal={data.goal} displayName={data.bio.displayName} accent={ACCENTS[data.overlays.accent]} />
-                    </WidgetStageCard>
-                    <WidgetStageCard
-                      lang={lang}
-                      tabs={HEART_STYLES}
-                      active={heartsStyle}
-                      onTab={(key) => { setHeartsStyle(key); setWidgetDemo3(false); }}
-                      designName={WIDGET_NAMES.hearts[lang]}
-                      link={linkFor("hearts", heartsStyle)}
-                      copied={widgetCopied === `hearts-${heartsStyle}`}
-                      onCopy={() => void copyWidget("hearts", heartsStyle)}
-                      onTest={() => { setWidgetDemo3(true); setWidgetTest3((n) => n + 1); if (widgetSound) playWidgetChime(); }}
-                      soundOn={widgetSound}
-                      onToggleSound={() => setWidgetSound((v) => !v)}
-                      revealed
-                      onReveal={() => {}}
-                      labels={stageLabels}
-                    >
-                      <div className="flex w-full flex-col items-center">
-                      <WidgetPreview widget="hearts" lang={lang} supporters={supporters} demo={widgetDemo3} replayKey={widgetTest3} goal={data.goal} displayName={data.bio.displayName} accent={ACCENTS[data.overlays.accent]} variant={heartsStyle} />
-                      <p className="mt-3 max-w-[680px] text-center text-[13px] leading-relaxed text-[#a8a29e]">
-                        {lang === "ar"
-                          ? "القلوب بتتحرك تلقائياً هلق، وبتشتغل مع التكبيس (لايكات اللايف) بس يكتمل ربط TikTok الرسمي."
-                          : "Hearts animate automatically for now, and will react to live likes (tap-tap) once the official TikTok link is complete."}
-                      </p>
-                      </div>
-                    </WidgetStageCard>
+                  <SupporterTreeBanner lang={lang} supporters={supporters} />
+                  <div className="grid gap-5 xl:grid-cols-2">
+                    {cards.map((card) => {
+                      const style = styleOf(card.key, card.designs);
+                      const widgetKey: WidgetKey = card.key === "podium" ? (style as WidgetKey) : card.key;
+                      const linkStyle = card.key === "podium" ? undefined : style;
+                      return (
+                        <OverlayCard
+                          key={card.key}
+                          lang={lang}
+                          title={WIDGET_NAMES[card.key][lang]}
+                          icon={card.icon}
+                          designs={card.designs}
+                          active={style}
+                          onSelect={(key) => { setCardStyle((m) => ({ ...m, [card.key]: key })); setCardDemo((m) => ({ ...m, [card.key]: false })); }}
+                          link={linkFor(widgetKey, linkStyle)}
+                          copied={widgetCopied === (linkStyle ? `${widgetKey}-${linkStyle}` : widgetKey)}
+                          onCopy={() => void copyWidget(widgetKey, linkStyle)}
+                          onTest={() => { setCardDemo((m) => ({ ...m, [card.key]: true })); setCardTest((m) => ({ ...m, [card.key]: (m[card.key] ?? 0) + 1 })); if (widgetSound) playWidgetChime(); }}
+                          soundOn={widgetSound}
+                          onToggleSound={() => setWidgetSound((v) => !v)}
+                          demo={card.key === "podium" || card.key === "hearts" ? (cardDemo[card.key] ?? supporters.length === 0) : true}
+                          note={card.note}
+                        >
+                          <WidgetPreview widget={widgetKey} lang={lang} supporters={supporters} demo={cardDemo[card.key] ?? false} replayKey={cardTest[card.key] ?? 0} goal={data.goal} displayName={data.bio.displayName} accent={ACCENTS[data.overlays.accent]} variant={linkStyle} />
+                        </OverlayCard>
+                      );
+                    })}
+                  </div>
                   </>
                 );
               })()}

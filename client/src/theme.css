@@ -199,3 +199,12 @@ html.overlay-mode .hatch-space-root, html.overlay-mode [data-generated-space-roo
   background-image: none !important;
   box-shadow: none !important;
 }
+
+/* Fireworks + gift bar + likes column */
+@keyframes fw-burst { 0% { transform: translate(0,0) scale(1); opacity: 1; } 70% { opacity: 1; } 100% { transform: translate(var(--dx,60px), var(--dy,-60px)) scale(.35); opacity: 0; } }
+@keyframes marquee-x { from { transform: translateX(0); } to { transform: translateX(50%); } }
+@keyframes coin-drop { 0% { transform: translateY(-46px); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(0); opacity: 1; } }
+.fw-particle { animation: fw-burst var(--dur,2.4s) ease-out infinite; will-change: transform, opacity; }
+.marquee-x { animation: marquee-x 14s linear infinite; }
+.coin-drop { animation: coin-drop 1.6s ease-in infinite; }
+@media (prefers-reduced-motion: reduce) { .fw-particle, .marquee-x, .coin-drop { animation: none; } }

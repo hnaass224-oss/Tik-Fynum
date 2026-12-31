@@ -287,7 +287,7 @@ function loadGoogleIdentity(): Promise<GoogleOAuth2Api> {
 
 export function App() {
   const overlayMatch = window.location.hash.match(
-    /^#overlay=([A-Za-z0-9_-]+)(?:&badge=(spin|halo|fire)|&widget=(podium|top3|goldhall|giftcounter|frame|waiting|goalbar|chatbox|follower|viewers|socialbadge|wheel|hearts)(?:&style=([a-z]+))?)?$/,
+    /^#overlay=([A-Za-z0-9_-]+)(?:&badge=(spin|halo|fire)|&widget=(podium|top3|goldhall|giftcounter|frame|waiting|goalbar|chatbox|follower|viewers|socialbadge|wheel|hearts|lastlike|newfollower|topgift|followerscount|fireworks|heartsfountain|giftbar|topgiftweek|lastgift|likescolumn|coinjar)(?:&style=([a-z-]+))?)?$/,
   );
   if (overlayMatch?.[1]) {
     document.documentElement.classList.add("overlay-mode");
