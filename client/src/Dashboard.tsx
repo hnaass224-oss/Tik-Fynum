@@ -237,6 +237,7 @@ const STRINGS = {
     frequencyHint: "من 1 (نادراً) إلى 10 (باستمرار)",
     testVoice: "تجربة الصوت",
     testPhrase: "يا سلام! وصلت هدية جديدة، شكراً لدعمكم!",
+    waitingLink: "بانتظار الربط",
     connectHint: "حط اسم مستخدمك فوق واضغط «اتصال» حتى تظهر حالتك ومشاهدينك ومتابعينك الحقيقيين.",
     connectEmpty: "اكتب اسم مستخدم TikTok أو Kick أولاً، بعدين اضغط اتصال.",
     connectOk: "تم التحقق من حسابك ✓ صرت متصل.",
@@ -492,6 +493,7 @@ const STRINGS = {
     frequencyHint: "From 1 (rarely) to 10 (constantly)",
     testVoice: "Test voice",
     testPhrase: "Wow! A new gift just arrived, thank you for your support!",
+    waitingLink: "Waiting to link",
     connectHint: "Enter your username above and tap Connect to show your real status, viewers, and followers.",
     connectEmpty: "Type your TikTok or Kick username first, then tap Connect.",
     connectOk: "Your account is verified ✓ You are connected.",
@@ -1310,7 +1312,9 @@ export function Dashboard({
                               ? channelCheck.kick.live
                                 ? (channelCheck.kick.viewers ?? 0).toLocaleString()
                                 : `0 · ${t.notLiveNow}`
-                              : "—"}
+                              : !data.tiktokUsername.trim() && !data.kickUsername.trim()
+                                ? t.waitingLink
+                                : "—"}
                           </p>
                         </div>
                         <div className={tile}>
@@ -1321,7 +1325,9 @@ export function Dashboard({
                               ? channelCheck.kick.followers.toLocaleString()
                               : channelCheck?.kick?.status === "ok"
                                 ? t.followersNA
-                                : "—"}
+                                : !data.tiktokUsername.trim() && !data.kickUsername.trim()
+                                  ? t.waitingLink
+                                  : "—"}
                           </p>
                         </div>
                       </>
