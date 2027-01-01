@@ -404,14 +404,30 @@ const actions = {
         },
         events: Array.isArray(data?.events) ? data.events.map((e) => ({ label: String(e.label ?? ""), at: Number(e.at ?? 0) })) : [],
         overlaySettings: Object.fromEntries(Object.entries(data?.toolTexts ?? {}).filter(([k]) => k.startsWith("ovset:"))),
+        sectionSettings: Object.fromEntries(Object.entries(data?.toolTexts ?? {}).filter(([k]) => k.startsWith("sec:"))),
       },
     };
   },
+  async renewOverlayToken({ sessionToken }) {
+    const email = await resolveSession(sessionToken);
+    if (!email) return { token: null, error: "unauthorized" };
+    const token = randomBytes(16).toString("hex");
+    await setSetting(`overlay_token:${email}`, token);
+    return { token, error: null };
+  },
+  async updateAccountName({ sessionToken, name }) {
+    const email = await resolveSession(sessionToken);
+    if (!email) return { ok: false, error: "unauthorized", name: "" };
+    const clean = String(name ?? "").trim().slice(0, 80);
+    if (!clean) return { ok: false, error: "invalid_name", name: "" };
+    await run("UPDATE accounts SET name = ? WHERE email = ?", [clean, email]);
+    return { ok: true, error: null, name: clean };
+  },
   async platformStats({ sessionToken }) {
     const email = await resolveSession(sessionToken);
-    if (!email) return { error: "unauthorized", accounts: 0, dashboards: 0, supportMessages: 0, dailySignups: [], recent: [], signupsToday: 0, eventsLastHour: 0, googleAccounts: 0, localAccounts: 0, recentEvents: [] };
-    const accountRows = await query("SELECT name, google_sub, created_at FROM accounts");
-    const dashboardRows = await query("SELECT email FROM dashboard_settings");
+    if (!email) return { error: "unauthorized", accounts: 0, dashboards: 0, supportMessages: 0, dailySignups: [], recent: [], creators: [], signupsToday: 0, eventsLastHour: 0, googleAccounts: 0, localAccounts: 0, recentEvents: [] };
+    const accountRows = await query("SELECT name, email, google_sub, created_at FROM accounts");
+    const dashboardRows = await query("SELECT email, data FROM dashboard_settings");
     const supportRows = await query("SELECT email, created_at FROM support_messages");
     const days = [];
     for (let i = 6; i >= 0; i--) {
@@ -429,8 +445,25 @@ const actions = {
       ...accountRows.map((a) => ({ kind: "signup", name: mask(a.name), at: Number(a.created_at) })),
       ...supportRows.map((s) => ({ kind: "support", name: s.email ? mask(String(s.email).split("@")[0] ?? "") : "\u2022\u2022\u2022", at: Number(s.created_at) })),
     ].sort((a, b) => b.at - a.at).slice(0, 6);
+    const dashByEmail = new Map(dashboardRows.map((d) => [d.email, d.data]));
+    const creators = accountRows
+      .map((a) => {
+        let tiktok = "", kick = "", events = 0, visible = true;
+        try {
+          const d = JSON.parse(dashByEmail.get(a.email) ?? "{}");
+          tiktok = d.tiktokUsername ?? "";
+          kick = d.kickUsername ?? "";
+          events = Array.isArray(d.events) ? d.events.length : 0;
+          const c = d.toolTexts?.["sec:creators"];
+          if (c) visible = JSON.parse(c).visible !== false;
+        } catch { /* keep defaults */ }
+        return { name: a.name, at: Number(a.created_at), tiktok, kick, events, isMe: a.email === email, visible };
+      })
+      .filter((c) => c.visible || c.isMe)
+      .map(({ visible, ...c }) => c);
     return {
       error: null,
+      creators,
       accounts: accountRows.length,
       dashboards: dashboardRows.length,
       supportMessages: supportRows.length,

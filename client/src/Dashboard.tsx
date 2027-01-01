@@ -320,6 +320,7 @@ const STRINGS = {
     tabLibrary: "مكتبتي",
     tabFavorites: "المفضلة",
     filterAll: "الكل",
+    filterFree: "مجاني",
     filterPopular: "الأكثر استخداماً",
     filterNew: "جديد",
     searchTemplates: "ابحث عن قالب…",
@@ -579,6 +580,7 @@ const STRINGS = {
     tabLibrary: "My library",
     tabFavorites: "Favorites",
     filterAll: "All",
+    filterFree: "Free",
     filterPopular: "Most used",
     filterNew: "New",
     searchTemplates: "Search templates…",
@@ -1066,7 +1068,7 @@ export function Dashboard({
   const [linkCopied, setLinkCopied] = useState(false);
   const [badgeCopied, setBadgeCopied] = useState<string | null>(null);
   const [galleryTab, setGalleryTab] = useState<"gallery" | "library" | "favorites">("gallery");
-  const [galleryFilter, setGalleryFilter] = useState<"all" | "popular" | "favorites" | "new">("all");
+  const [galleryFilter, setGalleryFilter] = useState<"all" | "free" | "popular" | "favorites" | "new">("all");
   const [galleryEvent, setGalleryEvent] = useState<string>("all");
   const [galleryStyle, setGalleryStyle] = useState<string>("all");
   const [gallerySearch, setGallerySearch] = useState("");
@@ -1096,6 +1098,13 @@ export function Dashboard({
     : null;
 
   const [connectMsg, setConnectMsg] = useState<string | null>(null);
+  const [profileName, setProfileName] = useState("");
+  const [profileMsg, setProfileMsg] = useState<string | null>(null);
+  const [pwCurrent, setPwCurrent] = useState("");
+  const [pwNew, setPwNew] = useState("");
+  const [pwMsg, setPwMsg] = useState<string | null>(null);
+  const [renewMsg, setRenewMsg] = useState<string | null>(null);
+  const [renewing, setRenewing] = useState(false);
   const autoCheckedRef = useRef(false);
   useEffect(() => {
     if (!data || autoCheckedRef.current) return;
@@ -2260,6 +2269,7 @@ export function Dashboard({
                       {(
                         [
                           ["all", t.filterAll],
+                          ["free", t.filterFree],
                           ["popular", t.filterPopular],
                           ["favorites", t.tabFavorites],
                           ["new", t.filterNew],
@@ -2591,7 +2601,7 @@ export function Dashboard({
                       key={gt.key}
                       type="button"
                       aria-label={`${t.addGoal} ${lang === "ar" ? gt.ar : gt.en}`}
-                      disabled={data.goalList.length >= 12}
+                      disabled={data.goalList.length >= 50}
                       onClick={() =>
                         patch({
                           goalList: [
@@ -3103,6 +3113,7 @@ export function Dashboard({
                   </p>
                 </section>
               </div>
+              <ExtraSection id="socialExtra" lang={lang} get={(key) => data.toolTexts[key] ?? ""} set={(key, value) => patch({ toolTexts: { ...data.toolTexts, [key]: value } })} supporters={[]} events={[]} displayName="" tiktokUsername="" kickUsername="" stats={null} overlayLink={null} overlayBase={null} onCopyOverlay={() => undefined} copied={false} />
             </main>
           ) : section === "actions" ? (
             <main className="card-in space-y-4 pt-1">
@@ -3118,7 +3129,7 @@ export function Dashboard({
                   </div>
                 ))}
               </section>
-              <ExtraSection id="actionsExtra" lang={lang} get={(key) => data.toolTexts[key] ?? ""} set={(key, value) => patch({ toolTexts: { ...data.toolTexts, [key]: value } })} supporters={[]} events={[]} displayName="" tiktokUsername="" kickUsername="" stats={null} overlayLink={null} onCopyOverlay={() => undefined} copied={false} />
+              <ExtraSection id="actionsStudio" lang={lang} get={(key) => data.toolTexts[key] ?? ""} set={(key, value) => patch({ toolTexts: { ...data.toolTexts, [key]: value } })} supporters={[]} events={[]} displayName="" tiktokUsername="" kickUsername="" stats={null} overlayLink={null} overlayBase={null} onCopyOverlay={() => undefined} copied={false} />
             </main>
           ) : section === "tts" ? (
             <main className="card-in space-y-4 pt-1">
@@ -3155,7 +3166,7 @@ export function Dashboard({
                   {t.ttsSpeak}
                 </button>
               </section>
-              <ExtraSection id="ttsExtra" lang={lang} get={(key) => data.toolTexts[key] ?? ""} set={(key, value) => patch({ toolTexts: { ...data.toolTexts, [key]: value } })} supporters={[]} events={[]} displayName="" tiktokUsername="" kickUsername="" stats={null} overlayLink={null} onCopyOverlay={() => undefined} copied={false} />
+              <ExtraSection id="ttsExtra" lang={lang} get={(key) => data.toolTexts[key] ?? ""} set={(key, value) => patch({ toolTexts: { ...data.toolTexts, [key]: value } })} supporters={[]} events={[]} displayName="" tiktokUsername="" kickUsername="" stats={null} overlayLink={null} overlayBase={null} onCopyOverlay={() => undefined} copied={false} />
             </main>
           ) : section === "chat" ? (
             <main className="card-in space-y-4 pt-1">
@@ -3251,6 +3262,7 @@ export function Dashboard({
                   {spinning ? t.spinning : t.spin}
                 </button>
               </section>
+              <ExtraSection id="gamesExtra" lang={lang} get={(key) => data.toolTexts[key] ?? ""} set={(key, value) => patch({ toolTexts: { ...data.toolTexts, [key]: value } })} supporters={[]} events={[]} displayName="" tiktokUsername="" kickUsername="" stats={null} overlayLink={null} overlayBase={null} onCopyOverlay={() => undefined} copied={false} />
             </main>
           ) : section === "streamlabs" ? (
             <main className="card-in space-y-4 pt-1">
@@ -3265,7 +3277,7 @@ export function Dashboard({
                 <p className="mt-1.5 text-[13px] text-[#9a9aa0]">{data.streamlabsUsername.trim() ? t.savedChannel : t.notSavedChannel}</p>
               </section>
             </main>
-          ) : EXTRA_SECTIONS.some((x) => x.id === section) ? (
+          ) : (EXTRA_SECTIONS as readonly string[]).includes(section) ? (
             <ExtraSection
               id={section}
               lang={lang}
@@ -3278,12 +3290,69 @@ export function Dashboard({
               kickUsername={data.kickUsername}
               stats={statsQuery.data && !statsQuery.data.error ? statsQuery.data : null}
               overlayLink={overlayToken ? `${inFrame ? "https://tik-fynum.onrender.com/" : `${window.location.origin}${window.location.pathname}`}#overlay=${overlayToken}&widget=${({ commentsScreen: "chatbox", supporterRanking: "podium", leaderboards: "podium", royalAlerts: "topgift", linkCollector: "podium", challenges: "goalbar", donationAlerts: "giftbar", ramadan: "hearts", alertEditor: "podium", latestInteractions: "lastgift" } as Record<string, string>)[section] ?? "podium"}` : null}
+              overlayBase={overlayToken ? `${inFrame ? "https://tik-fynum.onrender.com/" : `${window.location.origin}${window.location.pathname}`}#overlay=${overlayToken}` : null}
               onCopyOverlay={() => {
                 const link = overlayToken ? `${inFrame ? "https://tik-fynum.onrender.com/" : `${window.location.origin}${window.location.pathname}`}#overlay=${overlayToken}&widget=${({ commentsScreen: "chatbox", supporterRanking: "podium", leaderboards: "podium", royalAlerts: "topgift", linkCollector: "podium", challenges: "goalbar", donationAlerts: "giftbar", ramadan: "hearts", alertEditor: "podium", latestInteractions: "lastgift" } as Record<string, string>)[section] ?? "podium"}` : "";
                 if (link) void navigator.clipboard?.writeText(link).then(() => { setWidgetCopied("podium"); setTimeout(() => setWidgetCopied(null), 2500); }).catch(() => undefined);
               }}
               copied={widgetCopied === "podium"}
             />
+          ) : section === "profile" ? (
+            <main className="card-in space-y-4 pt-1">
+              <div>
+                <h1 className="text-[24px] font-bold sm:text-[28px]">{lang === "ar" ? "التسجيل وتعديل الحساب" : "Registration & edit account"}</h1>
+                <p className="mt-1 text-[15px] text-[#b8b8bc]">{lang === "ar" ? "عدّل اسم حسابك وكلمة المرور من هون." : "Edit your account name and password here."}</p>
+              </div>
+              <section className={cardClass} aria-label={t.account}>
+                <div className="flex items-center gap-3.5">
+                  <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[#bfff3c] text-[22px] font-black text-black" aria-hidden="true">{session.name.slice(0, 1)}</span>
+                  <div className="min-w-0">
+                    <p className="truncate text-[17px] font-black text-white">{session.name}</p>
+                    <p className="truncate text-[13.5px] text-[#9a9aa0]" dir="ltr">{session.email}</p>
+                  </div>
+                </div>
+                <label htmlFor="profile-name" className={`${labelClass} mt-5`}>{lang === "ar" ? "اسم الحساب" : "Account name"}</label>
+                <input id="profile-name" aria-label={lang === "ar" ? "اسم الحساب" : "Account name"}
+                  value={profileName} placeholder={session.name} {...FIELDS.updateAccountName.name}
+                  onChange={(e) => setProfileName(e.target.value)} className={inputClass} />
+                <button type="button" disabled={!profileName.trim()}
+                  onClick={async () => {
+                    const res = await api.updateAccountName({ sessionToken: session.token, name: profileName.trim() });
+                    setProfileMsg(res.error
+                      ? (lang === "ar" ? "ما قدرنا نحفظ الاسم، جرّب مرة ثانية." : "Could not save the name, try again.")
+                      : (lang === "ar" ? "انحفظ الاسم ✓ حدّث الصفحة لتشوفه بكل مكان." : "Name saved ✓ refresh to see it everywhere."));
+                    if (!res.error) setProfileName("");
+                  }}
+                  className="btn-lime mt-3 h-11 w-full rounded-xl text-[14.5px] font-black text-black disabled:opacity-40">
+                  {lang === "ar" ? "حفظ الاسم" : "Save name"}
+                </button>
+                {profileMsg && <p className="mt-2 text-[13.5px] font-bold text-[#bfff3c]" role="status">{profileMsg}</p>}
+              </section>
+              <section className={cardClass}>
+                <h2 className="text-[16px] font-black text-white">{lang === "ar" ? "تغيير كلمة المرور" : "Change password"}</h2>
+                <label htmlFor="pw-current" className={`${labelClass} mt-4`}>{lang === "ar" ? "كلمة المرور الحالية" : "Current password"}</label>
+                <input id="pw-current" type="password" aria-label={lang === "ar" ? "كلمة المرور الحالية" : "Current password"}
+                  {...FIELDS.changePassword.currentPassword}
+                  value={pwCurrent} onChange={(e) => setPwCurrent(e.target.value)} className={inputClass} />
+                <label htmlFor="pw-new" className={`${labelClass} mt-3`}>{lang === "ar" ? "كلمة المرور الجديدة (6 أحرف على الأقل)" : "New password (at least 6 characters)"}</label>
+                <input id="pw-new" type="password" aria-label={lang === "ar" ? "كلمة المرور الجديدة" : "New password"}
+                  {...FIELDS.changePassword.newPassword}
+                  value={pwNew} onChange={(e) => setPwNew(e.target.value)} className={inputClass} />
+                <button type="button" disabled={!pwCurrent || pwNew.length < 6}
+                  onClick={async () => {
+                    const res = await api.changePassword({ email: session.email, currentPassword: pwCurrent, newPassword: pwNew });
+                    setPwMsg(res.error
+                      ? (lang === "ar" ? "كلمة المرور الحالية غير صحيحة أو صار خطأ." : "Current password is wrong or an error occurred.")
+                      : (lang === "ar" ? "تغيّرت كلمة المرور ✓" : "Password changed ✓"));
+                    if (!res.error) { setPwCurrent(""); setPwNew(""); }
+                  }}
+                  className="mt-3 h-11 w-full rounded-xl bg-white text-[14.5px] font-black text-black transition hover:bg-[#e8e8e8] disabled:opacity-40">
+                  {lang === "ar" ? "تغيير كلمة المرور" : "Change password"}
+                </button>
+                {pwMsg && <p className="mt-2 text-[13.5px] font-bold text-[#bfff3c]" role="status">{pwMsg}</p>}
+                <p className="mt-3 text-[13px] text-[#9a9aa0]">{lang === "ar" ? "إذا دخلت بـGoogle وما عندك كلمة مرور، تغييرها ما بيشتغل — دخولك بيضل بـGoogle." : "If you signed in with Google and have no password, this won't apply — you keep signing in with Google."}</p>
+              </section>
+            </main>
           ) : SUBTOOLS.some((x) => x.id === section) ? (
             <main className="card-in space-y-4 pt-1">
               {(() => {
@@ -3381,6 +3450,31 @@ export function Dashboard({
                   <button type="button" onClick={onSwitchLang} aria-label={t.switchLang} className="rounded-full border border-white/20 px-4 py-2 text-sm font-medium transition hover:bg-white/5">
                     {t.switchLang}
                   </button>
+                </div>
+                <label htmlFor="workspace-name" className={`${labelClass} mt-5`}>{lang === "ar" ? "اسم مساحة العمل" : "Workspace name"}</label>
+                <input id="workspace-name" aria-label={lang === "ar" ? "اسم مساحة العمل" : "Workspace name"}
+                  value={data.toolTexts["sec:workspace"] ?? ""} placeholder={session.name}
+                  onChange={(e) => patch({ toolTexts: { ...data.toolTexts, "sec:workspace": e.target.value } })}
+                  className={inputClass} />
+                <div className="mt-5 border-t border-white/5 pt-4">
+                  <p className="text-[15px] font-medium">{lang === "ar" ? "روابط البث (OBS)" : "Stream links (OBS)"}</p>
+                  <p className="mt-1 break-all text-[12.5px] text-[#9a9aa0]" dir="ltr">{overlayLink ?? (lang === "ar" ? "عم يتجهز…" : "Preparing…")}</p>
+                  <button type="button" disabled={renewing}
+                    onClick={async () => {
+                      setRenewing(true);
+                      const res = await api.renewOverlayToken({ sessionToken: session.token });
+                      if (res.error) {
+                        setRenewMsg(lang === "ar" ? "ما قدرنا نجدد الروابط، جرّب مرة ثانية." : "Could not renew the links, try again.");
+                      } else {
+                        await overlayTokenQuery.refetch();
+                        setRenewMsg(lang === "ar" ? "تجدّدت روابط البث ✓ الروابط القديمة وقفت، انسخ الجديدة من أقسامها." : "Stream links renewed ✓ old links stopped working; copy the new ones from their sections.");
+                      }
+                      setRenewing(false);
+                    }}
+                    className="mt-3 h-11 w-full rounded-xl border border-amber-400/50 text-[14.5px] font-black text-amber-200 transition hover:bg-amber-400/10 disabled:opacity-40">
+                    {renewing ? (lang === "ar" ? "عم نجدّد…" : "Renewing…") : (lang === "ar" ? "تجديد روابط البث" : "Renew stream links")}
+                  </button>
+                  {renewMsg && <p className="mt-2 text-[13.5px] font-bold text-[#bfff3c]" role="status">{renewMsg}</p>}
                 </div>
                 <button type="button" onClick={onLogout} className="mt-5 h-[52px] w-full rounded-xl bg-white text-[16px] font-semibold text-black transition hover:bg-[#e8e8e8] active:scale-[0.99]">
                   {t.logout}
@@ -4145,7 +4239,7 @@ function CardSettingsModal({ lang, title, fields, initial, onCancel, onSave, des
   );
 }
 
-export function OverlayPage({ token, badge, widget, style }: { token: string; badge?: SocialDesign | null; widget?: WidgetKey | null; style?: string | null }) {
+export function OverlayPage({ token, badge, widget, style, elements }: { token: string; badge?: SocialDesign | null; widget?: WidgetKey | null; style?: string | null; elements?: string[] | null }) {
   const query = useQuery({
     queryKey: ["overlay-state", token],
     queryFn: () => api.getOverlayState({ token }),
@@ -4156,6 +4250,30 @@ export function OverlayPage({ token, badge, widget, style }: { token: string; ba
     return (
       <div dir="ltr" className="flex min-h-dvh items-end justify-start p-8">
         {state?.social ? <SocialBadge social={state.social} design={badge} lang="ar" /> : null}
+      </div>
+    );
+  }
+  if (elements && elements.length > 0) {
+    const valid = elements.filter((e): e is WidgetKey =>
+      ["podium","top3","goldhall","giftcounter","frame","waiting","hearts","goalbar","chatbox","follower","viewers","socialbadge","wheel","lastlike","newfollower","topgift","followerscount","tree","fireworks","heartsfountain","giftbar","topgiftweek","lastgift","likescolumn","coinjar"].includes(e));
+    return (
+      <div dir="rtl" className="flex min-h-dvh flex-col items-center justify-center gap-5 bg-transparent p-6 font-sans text-white">
+        {state ? valid.map((w) => (
+          <WidgetPreview
+            key={w}
+            widget={w}
+            lang="ar"
+            supporters={supportersFromEvents(state.events)}
+            demo={false}
+            goal={state.goal}
+            displayName={state.displayName}
+            accent={ACCENTS[state.overlays.accent]}
+            forOverlay
+            settings={parseCardSettings(state.overlaySettings?.[`ovset:${w}`])}
+          />
+        )) : (
+          <p className="text-[15px] text-white/70">{query.isLoading ? "…" : "رابط الأوفرلاي غير صالح"}</p>
+        )}
       </div>
     );
   }

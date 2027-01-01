@@ -282,7 +282,7 @@ function loadGoogleIdentity(): Promise<GoogleOAuth2Api> {
 
 export function App() {
   const overlayMatch = window.location.hash.match(
-    /^#overlay=([A-Za-z0-9_-]+)(?:&badge=(spin|halo|fire)|&widget=(podium|top3|goldhall|giftcounter|frame|waiting|goalbar|chatbox|follower|viewers|socialbadge|wheel|hearts|lastlike|newfollower|topgift|followerscount|fireworks|heartsfountain|giftbar|topgiftweek|lastgift|likescolumn|coinjar)(?:&style=([a-z-]+))?)?$/,
+    /^#overlay=([A-Za-z0-9_-]+)(?:&badge=(spin|halo|fire)|&widget=(podium|top3|goldhall|giftcounter|frame|waiting|goalbar|chatbox|follower|viewers|socialbadge|wheel|hearts|lastlike|newfollower|topgift|followerscount|tree|fireworks|heartsfountain|giftbar|topgiftweek|lastgift|likescolumn|coinjar)(?:&style=([a-z-]+))?|&elements=([a-z,]+))?$/,
   );
   if (overlayMatch?.[1]) {
     document.documentElement.classList.add("overlay-mode");
@@ -293,6 +293,7 @@ export function App() {
         badge={(overlayMatch[2] as "spin" | "halo" | "fire" | undefined) ?? null}
         widget={(overlayMatch[3] as Parameters<typeof OverlayPage>[0]["widget"]) ?? null}
         style={overlayMatch[4] ?? null}
+        elements={overlayMatch[5] ? overlayMatch[5].split(",").filter(Boolean) : null}
       />
     );
   }
