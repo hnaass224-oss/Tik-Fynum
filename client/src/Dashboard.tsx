@@ -4496,19 +4496,42 @@ export function OverlayPage({ token, badge, widget, style, elements }: { token: 
       const BOARD_COLORS: Record<string, string> = { likers: "#f43f5e", gifters: "#fbbf24", sharers: "#fb923c", mixed: "#fde68a", coins: "#38bdf8" };
       const FRAMES = ["royalcrown", "skull", "gold", "neon", "violet", "rose", "ice", "lime", "cloud"];
       let design = 0;
+      let bcfg: { count?: number; design?: number; title?: string; color?: string; size?: number; fontSize?: number; bgOpacity?: number; position?: string; showAvatars?: boolean; showNumbers?: boolean; effectOn?: boolean; effectSpeed?: number; effectPower?: number } = {};
       try {
         const raw = state.sectionSettings?.["sec:boards"];
-        const parsed = raw ? JSON.parse(raw) as { cfg?: Record<string, { design?: number }> } : null;
-        design = parsed?.cfg?.[boardKey]?.design ?? 0;
+        const parsed = raw ? JSON.parse(raw) as { cfg?: Record<string, typeof bcfg> } : null;
+        bcfg = parsed?.cfg?.[boardKey] ?? {};
+        design = bcfg.design ?? 0;
       } catch { design = 0; }
       const base = BOARD_FRAMES[boardKey] ?? "gold";
       const frame = FRAMES[(FRAMES.indexOf(base) + design + FRAMES.length) % FRAMES.length] ?? base;
       const supporters = supportersFromEvents(state.events);
       const names = [0, 1, 2].map((i) => ({ name: supporters[i]?.name ?? "—", points: supporters[i]?.points ?? 0, avatarUrl: supporters[i]?.avatarUrl }));
+      const posClass = bcfg.position === "top" ? "items-start pt-10" : bcfg.position === "bottom" ? "items-end pb-10" : "items-center";
       return (
-        <div dir="rtl" className="flex min-h-dvh items-center justify-center bg-transparent p-6 font-sans text-white">
-          <div className="w-full max-w-[560px]">
-            <Podium3 names={names} color={BOARD_COLORS[boardKey] ?? "#fbbf24"} frame={frame} icon={BOARD_ICONS[boardKey] ?? "👑"} ar />
+        <div dir="rtl" className={`flex min-h-dvh justify-center bg-transparent p-6 font-sans text-white ${posClass}`}>
+          <div className="w-full max-w-[560px] rounded-[24px] px-3 pb-3"
+            style={{
+              transform: `scale(${(bcfg.size ?? 100) / 100})`,
+              background: `rgba(4,10,20,${((100 - (bcfg.bgOpacity ?? 55)) / 100) * 0.55})`,
+            }}>
+            {bcfg.title?.trim() && <h1 className="pt-3 text-center text-[22px] font-black text-white" style={{ textShadow: "0 2px 14px rgba(0,0,0,.8)" }}>{bcfg.title}</h1>}
+            <Podium3 names={names} color={bcfg.color && bcfg.color !== "#fbbf24" ? bcfg.color : (BOARD_COLORS[boardKey] ?? "#fbbf24")} frame={frame} icon={BOARD_ICONS[boardKey] ?? "👑"} ar
+              effectOn={bcfg.effectOn ?? true} effectSpeed={bcfg.effectSpeed ?? 1} effectPower={bcfg.effectPower ?? 1}
+              showAvatars={bcfg.showAvatars ?? true} showNumbers={bcfg.showNumbers ?? true} fontSize={bcfg.fontSize ?? 15} />
+            {(bcfg.count ?? 5) > 3 && (
+              <ol className="mt-3 space-y-1.5" aria-label="باقي المراكز">
+                {Array.from({ length: Math.min(15, bcfg.count ?? 5) - 3 }, (_, i) => i + 3).map((idx) => (
+                  <li key={idx} className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-black/45 px-3.5 py-2">
+                    {(bcfg.showNumbers ?? true) && <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/15 text-[12px] font-black text-white">{idx + 1}</span>}
+                    <span className="min-w-0 flex-1 truncate font-black text-white" style={{ fontSize: bcfg.fontSize ?? 15 }} dir="auto">{supporters[idx]?.name ?? "—"}</span>
+                    <span className="font-black" style={{ color: BOARD_COLORS[boardKey] ?? "#fbbf24", fontSize: bcfg.fontSize ?? 15 }}>
+                      {BOARD_ICONS[boardKey] ?? "👑"} {(supporters[idx]?.points ?? 0).toLocaleString()}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            )}
           </div>
         </div>
       );

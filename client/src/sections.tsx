@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ChromaEditor } from "./chroma";
 import royalCrownFrame from "./assets/royal-crown-frame";
 
@@ -241,7 +242,7 @@ function DesignArrows({ ar, name, onPrev, onNext }: { ar: boolean; name: string;
   );
 }
 function Modal({ title, onClose, closeLabel, children }: { title: string; onClose: () => void; closeLabel: string; children: React.ReactNode }) {
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={title}>
       <div className="max-h-[92dvh] w-full max-w-[560px] overflow-y-auto rounded-t-[24px] border border-white/12 bg-[#0d1420] p-5 shadow-2xl sm:rounded-[24px]">
         <div className="mb-3 flex items-center justify-between gap-3">
@@ -251,7 +252,8 @@ function Modal({ title, onClose, closeLabel, children }: { title: string; onClos
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 function Avatar({ name, size = 52 }: { name: string; size?: number }) {
@@ -275,19 +277,47 @@ const FRAME_RINGS: Record<string, { ring: string; glow: string }> = {
   ice: { ring: "conic-gradient(from 0deg,#082f49,#38bdf8,#e0f2fe,#0284c7,#082f49)", glow: "rgba(56,189,248,.55)" },
   lime: { ring: "conic-gradient(from 0deg,#1a2e05,#bfff3c,#ecfccb,#65a30d,#1a2e05)", glow: "rgba(191,255,60,.5)" },
 };
-function FramedAvatar({ name, frame, size = 128, avatarUrl }: { name: string; frame: string; size?: number; avatarUrl?: string }) {
+function FramedAvatar({ name, frame, size = 128, avatarUrl, effectOn = true, effectSpeed = 1, effectPower = 1 }: { name: string; frame: string; size?: number; avatarUrl?: string; effectOn?: boolean; effectSpeed?: number; effectPower?: number }) {
   if (frame === "royalcrown") {
     // Owner-supplied royal crown frame (transparent): avatar inside the ring.
+    const dur = `${(3.2 / Math.max(0.2, effectSpeed)).toFixed(2)}s`;
+    const sparkles = [
+      { left: "8%", top: "16%", dx: "-14px", dy: "-40px", delay: "0s", glyph: "✦", color: "#fde68a" },
+      { left: "84%", top: "12%", dx: "16px", dy: "-48px", delay: ".7s", glyph: "✦", color: "#fff7ed" },
+      { left: "16%", top: "72%", dx: "-18px", dy: "-34px", delay: "1.3s", glyph: "♥", color: "#fb7185" },
+      { left: "78%", top: "76%", dx: "14px", dy: "-52px", delay: ".4s", glyph: "♥", color: "#f43f5e" },
+      { left: "48%", top: "4%", dx: "6px", dy: "-36px", delay: "1.8s", glyph: "✦", color: "#fbbf24" },
+      { left: "92%", top: "46%", dx: "18px", dy: "-30px", delay: "2.2s", glyph: "✦", color: "#fde68a" },
+    ];
     return (
       <span className="relative inline-flex shrink-0 items-center justify-center" style={{ width: size, height: size }}>
-        <span className="flex items-center justify-center overflow-hidden rounded-full bg-[radial-gradient(70%_70%_at_50%_30%,#3f3f46,#09090b)]"
-          style={{ width: size * 0.62, height: size * 0.62 }}>
-          {avatarUrl
-            ? <img src={avatarUrl} alt={name} className="h-full w-full rounded-full object-cover" />
-            : <Avatar name={name} size={Math.round(size * 0.62)} />}
+        <span className={`relative flex items-center justify-center ${effectOn ? "royal-breathe" : ""}`}
+          style={{ width: size, height: size, ["--royal-dur" as string]: dur }}>
+          <span className="flex items-center justify-center overflow-hidden rounded-full bg-[radial-gradient(70%_70%_at_50%_30%,#3f3f46,#09090b)]"
+            style={{ width: size * 0.62, height: size * 0.62 }}>
+            {avatarUrl
+              ? <img src={avatarUrl} alt={name} className="h-full w-full rounded-full object-cover" />
+              : <Avatar name={name} size={Math.round(size * 0.62)} />}
+          </span>
+          <img src={royalCrownFrame} alt="" aria-hidden="true" draggable={false}
+            className={`pointer-events-none absolute inset-0 h-full w-full object-contain ${effectOn ? "royal-glow" : "drop-shadow-[0_0_18px_rgba(251,191,36,0.45)]"}`}
+            style={{ ["--royal-dur" as string]: dur, opacity: 0.75 + effectPower * 0.25 }} />
+          {effectOn && (
+            <span aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-full">
+              <span className="royal-shine absolute inset-y-0 w-1/3 bg-[linear-gradient(100deg,transparent,rgba(255,244,214,0.55),transparent)]"
+                style={{ ["--royal-dur" as string]: dur, opacity: effectPower }} />
+            </span>
+          )}
         </span>
-        <img src={royalCrownFrame} alt="" aria-hidden="true" draggable={false}
-          className="pointer-events-none absolute inset-0 h-full w-full object-contain drop-shadow-[0_0_18px_rgba(251,191,36,0.45)]" />
+        {effectOn && sparkles.slice(0, Math.max(2, Math.round(6 * effectPower))).map((sp, i) => (
+          <span key={i} aria-hidden="true"
+            className={`pointer-events-none absolute font-black ${sp.glyph === "♥" ? "royal-heart" : "royal-sparkle"}`}
+            style={{
+              left: sp.left, top: sp.top, color: sp.color, fontSize: Math.max(9, size * 0.11),
+              textShadow: `0 0 10px ${sp.color}`, animationDelay: sp.delay,
+              ["--royal-dur" as string]: dur, ["--dx" as string]: sp.dx, ["--dy" as string]: sp.dy,
+            }}>{sp.glyph}</span>
+        ))}
       </span>
     );
   }
@@ -305,8 +335,9 @@ function FramedAvatar({ name, frame, size = 128, avatarUrl }: { name: string; fr
   );
 }
 // Three-place podium with glowing frames and banners (leaderboards/ranking).
-export function Podium3({ names, color, frame, icon, ar }: {
+export function Podium3({ names, color, frame, icon, ar, effectOn = true, effectSpeed = 1, effectPower = 1, showAvatars = true, showNumbers = true, fontSize = 15 }: {
   names: { name: string; points: number; avatarUrl?: string }[]; color: string; frame: string; icon: string; ar: boolean;
+  effectOn?: boolean; effectSpeed?: number; effectPower?: number; showAvatars?: boolean; showNumbers?: boolean; fontSize?: number;
 }) {
   const order = [1, 0, 2];
   return (
@@ -316,14 +347,14 @@ export function Podium3({ names, color, frame, icon, ar }: {
         const big = idx === 0;
         return (
           <div key={idx} className="flex w-[31%] max-w-[170px] flex-col items-center text-center">
-            <FramedAvatar name={s?.name ?? "—"} avatarUrl={s?.avatarUrl} frame={frame} size={big ? (frame === "royalcrown" ? 140 : 118) : 92} />
-            <span className="z-10 -mt-4 flex h-8 w-8 items-center justify-center rounded-full border-2 text-[14px] font-black text-black shadow-lg"
+            {showAvatars && <FramedAvatar name={s?.name ?? "—"} avatarUrl={s?.avatarUrl} frame={frame} effectOn={effectOn} effectSpeed={effectSpeed} effectPower={effectPower} size={big ? (frame === "royalcrown" ? 140 : 118) : 92} />}
+            {showNumbers && <span className="z-10 -mt-4 flex h-8 w-8 items-center justify-center rounded-full border-2 text-[14px] font-black text-black shadow-lg"
               style={{ background: idx === 0 ? "#fbbf24" : idx === 1 ? "#e5e7eb" : "#d97706", borderColor: "rgba(0,0,0,.35)" }}>
               {idx + 1}
-            </span>
+            </span>}
             <div className="mt-1.5 w-full rounded-xl border px-2 py-2"
               style={{ borderColor: `${color}77`, background: `linear-gradient(165deg, ${color}30, rgba(0,0,0,.72))`, boxShadow: `0 10px 26px -12px ${color}` }}>
-              <p className="truncate text-[13.5px] font-black text-white" dir="auto">{s?.name ?? "—"}</p>
+              <p className="truncate font-black text-white" style={{ fontSize }} dir="auto">{s?.name ?? "—"}</p>
               <p className="text-[13px] font-black" style={{ color }}>
                 {icon} {(s?.points ?? 0).toLocaleString()}
               </p>
@@ -625,6 +656,7 @@ export function ExtraSection(props: ExtraProps) {
     country: "all",
   });
   const [editorTab, setEditorTab] = useState("chroma");
+  const [boardModal, setBoardModal] = useState<{ key: string; draft: Record<string, unknown> } | null>(null);
   const [testMsg, setTestMsg] = useState("");
   const thanksCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -1966,7 +1998,7 @@ export function ExtraSection(props: ExtraProps) {
       ];
       const FRAMES = ["royalcrown", "skull", "gold", "neon", "violet", "rose", "ice", "lime", "cloud"];
       const FRAME_NAMES: Record<string, { ar: string; en: string }> = { royalcrown: { ar: "إطار التاج الملكي", en: "Royal crown frame" }, skull: { ar: "جماجم", en: "Skulls" }, gold: { ar: "ذهب ملكي", en: "Royal gold" }, neon: { ar: "مدار النيون", en: "Neon orbit" }, violet: { ar: "بنفسجي", en: "Violet" }, rose: { ar: "وردي", en: "Rose" }, ice: { ar: "جليدي", en: "Icy" }, lime: { ar: "ليموني", en: "Lime" }, cloud: { ar: "سحاب", en: "Cloud" } };
-      const defCfg = { enabled: true, period: "week", count: 5, color: "#fbbf24", size: 100, fontSize: 15, bgOpacity: 55, anim: "pop", sound: true, design: 0 };
+      const defCfg = { enabled: true, period: "week", count: 5, color: "#fbbf24", size: 100, fontSize: 15, bgOpacity: 55, anim: "pop", sound: true, design: 0, title: "", showAvatars: true, showNumbers: true, position: "center", effectOn: true, effectSpeed: 1, effectPower: 1 };
       const cfgOf = (key: string) => ({ ...defCfg, ...(boards.cfg[key] ?? {}) });
       const setCfgOf = (key: string, patch: Partial<typeof defCfg>) =>
         setBoards({ cfg: { ...boards.cfg, [key]: { ...cfgOf(key), ...patch } } });
@@ -1989,12 +2021,13 @@ export function ExtraSection(props: ExtraProps) {
                 <section key={b.key} className={`overflow-hidden rounded-[22px] border bg-[#081120] ${boards.active === b.key ? "border-cyan-300/40" : "border-cyan-200/10"}`}>
                   <div className="flex flex-wrap items-center gap-2 px-4 pt-4">
                     <h2 className="flex items-center gap-2 text-[16.5px] font-black text-white">
-                      <span style={{ color: b.color }} aria-hidden="true">{b.icon}</span> {ar ? b.ar : b.en}
+                      <span style={{ color: b.color }} aria-hidden="true">{b.icon}</span> {cfg.title?.trim() ? cfg.title : (ar ? b.ar : b.en)}
                     </h2>
                     <span className="rounded-md bg-emerald-400/15 px-2 py-0.5 text-[11px] font-black text-emerald-300">{L("مجاني", "Free")}</span>
                     {!cfg.enabled && <span className="rounded-md bg-white/10 px-2 py-0.5 text-[11px] font-black text-white/60">{L("موقوفة", "Disabled")}</span>}
-                    <button type="button" onClick={() => setBoards({ active: b.key })}
-                      className="ms-auto rounded-lg border border-white/15 px-3 py-1.5 text-[12px] font-black text-white transition hover:bg-white/10">
+                    <button type="button" aria-label={`⚙ ${L("الإعدادات", "Settings")} ${ar ? b.ar : b.en}`}
+                      onClick={() => { setBoards({ active: b.key }); setBoardModal({ key: b.key, draft: { ...cfg } }); }}
+                      className="ms-auto rounded-lg border border-cyan-300/40 bg-cyan-400/10 px-3 py-1.5 text-[12px] font-black text-cyan-100 transition hover:bg-cyan-400/20">
                       ⚙ {L("الإعدادات", "Settings")}
                     </button>
                   </div>
@@ -2006,7 +2039,7 @@ export function ExtraSection(props: ExtraProps) {
                     <button type="button" aria-label={`${L("التصميم التالي", "Next design")} ${ar ? b.ar : b.en}`}
                       onClick={() => setCfgOf(b.key, { design: cfg.design + 1 })}
                       className="absolute end-2 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-xl border border-white/15 bg-black/50 text-[18px] font-black text-white transition hover:bg-black/75">›</button>
-                    <Podium3 names={podiumNames} color={cfg.color === "#fbbf24" ? b.color : cfg.color} frame={frame} icon={b.icon} ar={ar} />
+                    <Podium3 names={podiumNames} color={cfg.color === "#fbbf24" ? b.color : cfg.color} frame={frame} icon={b.icon} ar={ar} effectOn={cfg.effectOn} effectSpeed={cfg.effectSpeed} effectPower={cfg.effectPower} showAvatars={cfg.showAvatars} showNumbers={cfg.showNumbers} fontSize={cfg.fontSize} />
                     <p className="pb-1 text-center text-[12.5px] font-black text-amber-200">{ar ? FRAME_NAMES[frame]?.ar : FRAME_NAMES[frame]?.en}</p>
                   </div>
                   <div className="px-4 pb-4">
@@ -2023,6 +2056,81 @@ export function ExtraSection(props: ExtraProps) {
               );
             })}
           </div>
+
+          {boardModal && (() => {
+            const def = BOARD_DEFS.find((x) => x.key === boardModal.key) ?? BOARD_DEFS[0]!;
+            const d = { ...defCfg, ...(boardModal.draft as Partial<typeof defCfg>) };
+            const setD = (patch: Partial<typeof defCfg>) => setBoardModal({ key: def.key, draft: { ...d, ...patch } });
+            const dFrame = FRAMES[(FRAMES.indexOf(def.frame) + d.design + FRAMES.length) % FRAMES.length] ?? def.frame;
+            return (
+              <Modal title={`⚙ ${d.title?.trim() ? d.title : (ar ? def.ar : def.en)} — ${L("الإعدادات", "Settings")}`}
+                closeLabel={L("إغلاق", "Close")} onClose={() => setBoardModal(null)}>
+                <div className={`relative flex min-h-[240px] flex-col overflow-hidden rounded-2xl border border-white/10 px-2 pb-2 ${d.position === "top" ? "justify-start" : d.position === "bottom" ? "justify-end" : "justify-center"}`}
+                  style={{ background: `radial-gradient(65%_95%_at_50%_45%, ${d.color}2e, rgba(4,10,20,${((100 - d.bgOpacity) / 100) * 0.55}))` }}
+                  aria-label={L("معاينة حية", "Live preview")}>
+                  <div style={{ transform: `scale(${d.size / 100})`, transformOrigin: d.position === "top" ? "top center" : d.position === "bottom" ? "bottom center" : "center" }}>
+                    {d.title?.trim() && <h3 className="pt-3 text-center text-[20px] font-black text-white">{d.title}</h3>}
+                    <Podium3 names={podiumNames} color={d.color === "#fbbf24" ? def.color : d.color} frame={dFrame} icon={def.icon} ar={ar}
+                      effectOn={d.effectOn} effectSpeed={d.effectSpeed} effectPower={d.effectPower}
+                      showAvatars={d.showAvatars} showNumbers={d.showNumbers} fontSize={d.fontSize} />
+                    {d.count > 3 && (
+                      <ol className="mx-auto mt-2 max-w-[420px] space-y-1.5 px-2" aria-label={L("باقي المراكز", "Remaining places")}>
+                        {Array.from({ length: Math.min(15, d.count) - 3 }, (_, i) => i + 3).map((idx) => (
+                          <li key={idx} className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-black/45 px-3.5 py-2">
+                            {d.showNumbers && <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/15 text-[12px] font-black text-white">{idx + 1}</span>}
+                            <span className="min-w-0 flex-1 truncate font-black text-white" style={{ fontSize: d.fontSize }} dir="auto">{sortedSupporters[idx]?.name ?? "—"}</span>
+                            <span className="font-black" style={{ color: def.color, fontSize: d.fontSize }}>{def.icon} {(sortedSupporters[idx]?.points ?? 0).toLocaleString()}</span>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                    <p className="pb-1 pt-1 text-center text-[12.5px] font-black text-amber-200">{ar ? FRAME_NAMES[dFrame]?.ar : FRAME_NAMES[dFrame]?.en}</p>
+                  </div>
+                </div>
+                <p className="mt-4 text-[13.5px] font-black text-white">{L("اختر التصميم · المعاينات توضيحية", "Choose design · previews illustrative")}</p>
+                <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5" role="radiogroup" aria-label={L("اختر التصميم", "Choose design")}>
+                  {FRAMES.map((fr) => (
+                    <button key={fr} type="button" role="radio" aria-checked={dFrame === fr}
+                      aria-label={ar ? FRAME_NAMES[fr]?.ar : FRAME_NAMES[fr]?.en}
+                      onClick={() => setD({ design: FRAMES.indexOf(fr) - FRAMES.indexOf(def.frame) })}
+                      className={`flex flex-col items-center gap-1.5 rounded-2xl border px-2 py-3 transition ${dFrame === fr ? "border-amber-300/70 bg-amber-400/10" : "border-white/10 bg-white/[0.03] hover:border-white/25"}`}>
+                      <FramedAvatar name="—" frame={fr} size={54} effectOn={d.effectOn} effectSpeed={d.effectSpeed} effectPower={d.effectPower} />
+                      <span className="text-center text-[11.5px] font-black leading-tight text-white">{ar ? FRAME_NAMES[fr]?.ar : FRAME_NAMES[fr]?.en}</span>
+                      {fr === "royalcrown" && <span className="rounded-md bg-cyan-400 px-1.5 py-px text-[10px] font-black text-black">{L("جديد", "New")}</span>}
+                    </button>
+                  ))}
+                </div>
+                <TextIn label={L("عنوان اللوحة", "Board title")} value={d.title} placeholder={ar ? def.ar : def.en}
+                  onChange={(v) => setD({ title: v })} />
+                <Toggle label={L("اللوحة مفعّلة", "Board enabled")} on={d.enabled} onChange={(v) => setD({ enabled: v })} />
+                <Slider label={L("عدد المراكز", "Places count")} value={d.count} min={3} max={15} onChange={(v) => setD({ count: v })} />
+                <ColorIn label={L("لون اللوحة", "Board color")} value={d.color} onChange={(v) => setD({ color: v })} />
+                <Slider label={L("حجم الخط", "Font size")} value={d.fontSize} min={11} max={24} unit="px" onChange={(v) => setD({ fontSize: v })} />
+                <Slider label={L("شفافية الخلفية", "Background opacity")} value={d.bgOpacity} min={0} max={100} unit="%" onChange={(v) => setD({ bgOpacity: v })} />
+                <Slider label={L("حجم اللوحة", "Board size")} value={d.size} min={60} max={160} unit="%" onChange={(v) => setD({ size: v })} />
+                <Chips label={L("الموضع في البث", "Position on stream")} value={d.position} onChange={(v) => setD({ position: v })}
+                  options={[{ key: "top", label: L("أعلى", "Top") }, { key: "center", label: L("الوسط", "Center") }, { key: "bottom", label: L("أسفل", "Bottom") }]} />
+                <Toggle label={L("إظهار الصور", "Show avatars")} on={d.showAvatars} onChange={(v) => setD({ showAvatars: v })} />
+                <Toggle label={L("إظهار الأرقام", "Show rank numbers")} on={d.showNumbers} onChange={(v) => setD({ showNumbers: v })} />
+                <Toggle label={L("تأثير الإطار المتحرك", "Animated frame effect")} on={d.effectOn} onChange={(v) => setD({ effectOn: v })} />
+                <Slider label={L("سرعة التأثير", "Effect speed")} value={Math.round(d.effectSpeed * 100)} min={25} max={300} unit="%"
+                  onChange={(v) => setD({ effectSpeed: v / 100 })} />
+                <Slider label={L("قوة التأثير", "Effect power")} value={Math.round(d.effectPower * 100)} min={10} max={100} unit="%"
+                  onChange={(v) => setD({ effectPower: v / 100 })} />
+                <div className="sticky bottom-0 mt-5 flex gap-2 bg-[#0d1420] pb-1 pt-3">
+                  <button type="button"
+                    onClick={() => { setCfgOf(def.key, d); setBoardModal(null); }}
+                    className="h-12 flex-1 rounded-xl bg-cyan-400 text-[15px] font-black text-black transition hover:brightness-110">
+                    {L("حفظ", "Save")}
+                  </button>
+                  <button type="button" onClick={() => setBoardModal(null)}
+                    className="h-12 flex-1 rounded-xl border border-white/20 text-[15px] font-bold text-white transition hover:bg-white/10">
+                    {L("إلغاء", "Cancel")}
+                  </button>
+                </div>
+              </Modal>
+            );
+          })()}
 
           <section className={navyCard}>
             <h2 className="text-[16px] font-black text-white">

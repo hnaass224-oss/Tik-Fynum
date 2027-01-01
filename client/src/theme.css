@@ -1,6 +1,5 @@
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap');
 @import "tailwindcss";
-.pt-safe{padding-top:env(safe-area-inset-top)}.pb-safe{padding-bottom:env(safe-area-inset-bottom)}.bottom-safe-offset-5{bottom:calc(env(safe-area-inset-bottom) + 1.25rem)}
 
 @theme {
   --text-xs: 12px;
@@ -208,3 +207,18 @@ html.overlay-mode .hatch-space-root, html.overlay-mode [data-generated-space-roo
 .marquee-x { animation: marquee-x 14s linear infinite; }
 .coin-drop { animation: coin-drop 1.6s ease-in infinite; }
 @media (prefers-reduced-motion: reduce) { .fw-particle, .marquee-x, .coin-drop { animation: none; } }
+
+/* Royal crown frame living effects (Tik Fynum) */
+@keyframes royal-breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.045); } }
+@keyframes royal-glow { 0%,100% { filter: drop-shadow(0 0 10px rgba(251,191,36,.55)) drop-shadow(0 0 26px rgba(244,63,94,.35)) brightness(1); } 50% { filter: drop-shadow(0 0 22px rgba(251,191,36,.95)) drop-shadow(0 0 44px rgba(244,63,94,.6)) brightness(1.14); } }
+@keyframes royal-shine { 0% { transform: translateX(-130%) skewX(-18deg); opacity: 0; } 18% { opacity: .85; } 45%,100% { transform: translateX(230%) skewX(-18deg); opacity: 0; } }
+@keyframes royal-sparkle { 0% { transform: translate(0,0) scale(.4) rotate(0deg); opacity: 0; } 25% { opacity: 1; } 100% { transform: translate(var(--dx,10px), var(--dy,-46px)) scale(1.1) rotate(70deg); opacity: 0; } }
+@keyframes royal-heart { 0% { transform: translate(0,6px) scale(.5); opacity: 0; } 30% { opacity: .95; } 100% { transform: translate(var(--dx,-8px), -58px) scale(1) rotate(-10deg); opacity: 0; } }
+.royal-breathe { animation: royal-breathe var(--royal-dur,3.2s) ease-in-out infinite; }
+.royal-glow { animation: royal-glow var(--royal-dur,3.2s) ease-in-out infinite; }
+.royal-shine { animation: royal-shine calc(var(--royal-dur,3.2s) * 1.6) ease-in-out infinite; }
+.royal-sparkle { animation: royal-sparkle var(--royal-dur,3.2s) ease-out infinite; will-change: transform, opacity; }
+.royal-heart { animation: royal-heart calc(var(--royal-dur,3.2s) * 1.25) ease-out infinite; will-change: transform, opacity; }
+@media (prefers-reduced-motion: reduce) {
+  .royal-breathe,.royal-glow,.royal-shine,.royal-sparkle,.royal-heart { animation: none; }
+}

@@ -88,7 +88,7 @@ export function supportersFromEvents(events: { label: string; avatarUrl?: string
   return [...counts.entries()]
     .map(([name, v]) => ({ name, points: v.points, avatarUrl: v.avatarUrl }))
     .sort((a, b) => b.points - a.points)
-    .slice(0, 4);
+    .slice(0, 15);
 }
 
 export const DEMO_SUPPORTERS: Supporter[] = [
