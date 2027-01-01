@@ -66,10 +66,21 @@ const GROUPS: { ar: string; en: string; pages: Page[] }[] = [
   ]},
 ];
 const ALL_PAGES = GROUPS.flatMap((g) => g.pages);
-const COLORS = ["#bfff3c","#22d3ee","#a78bfa","#fb7185","#fbbf24","#34d399","#f472b6","#ffffff"];
+const COLORS = ["#0F172A","#FFFFFF","#F59E0B","#38BDF8","#22D3EE","#A78BFA","#FB7185","#34D399"];
 
-type ToolCfg = { design: number; font: number; opacity: number; color: string; showAvatar: boolean; showNumber: boolean; duration: number; sound: boolean; confetti: boolean; title: string };
-const CFG0: ToolCfg = { design: 0, font: 18, opacity: 90, color: "#bfff3c", showAvatar: true, showNumber: true, duration: 5, sound: true, confetti: true, title: "" };
+type ToolCfg = { design: number; font: number; opacity: number; color: string; showAvatar: boolean; showNumber: boolean; duration: number; sound: boolean; confetti: boolean; title: string; rows: number };
+const CFG0: ToolCfg = { design: 0, font: 18, opacity: 90, color: "#F59E0B", showAvatar: true, showNumber: true, duration: 5, sound: true, confetti: true, title: "", rows: 5 };
+// Inspected per-page defaults (rows / font / opacity / duration / colors).
+const PAGE_DEFAULTS: Record<string, Partial<ToolCfg>> = {
+  leaderboards: { rows: 5, font: 16, opacity: 80, color: "#F59E0B" },
+  "recent-events": { font: 18, opacity: 85 },
+  alerts: { duration: 4, font: 20, opacity: 80 },
+  goals: { font: 18, opacity: 85 },
+  widgets: { font: 16, opacity: 85 },
+  "stream-design": { font: 16, opacity: 90 },
+  comments: { font: 16, opacity: 85 },
+};
+const cfgDefault = (id: string): ToolCfg => ({ ...CFG0, ...(PAGE_DEFAULTS[id] ?? {}) });
 
 function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange: (v: boolean) => void }) {
   return (
@@ -112,8 +123,8 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
     saveTimer.current = window.setTimeout(() => saveM.mutate(next), 600);
   };
   const cfgOf = (id: string): ToolCfg => {
-    try { return { ...CFG0, ...JSON.parse(data.toolTexts?.[`sec:ov-${id}`] ?? "{}") }; }
-    catch { return CFG0; }
+    try { return { ...cfgDefault(id), ...JSON.parse(data.toolTexts?.[`sec:ov-${id}`] ?? "{}") }; }
+    catch { return cfgDefault(id); }
   };
   const setCfg = (id: string, part: Partial<ToolCfg>) =>
     patch({ ...data, toolTexts: { ...(data.toolTexts ?? {}), [`sec:ov-${id}`]: JSON.stringify({ ...cfgOf(id), ...part }) } });
@@ -211,7 +222,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
         <p className="font-black" style={{ color: cfg.color }}>{cfg.title || L(p.ar, p.en)}</p>
         {p.id === "leaderboards" || p.id === "recent-events" ? (
           <div className="mt-3 space-y-1.5 text-start">
-            {[1, 2, 3].map((n) => (
+            {Array.from({ length: cfg.rows }, (_, i) => i + 1).map((n) => (
               <div key={n} className="flex items-center gap-2.5 px-3 py-2"
                 style={{ background: cfg.design % 3 === 0 ? "rgba(255,255,255,.06)" : cfg.design % 3 === 1 ? `linear-gradient(90deg, ${cfg.color}33, transparent)` : "transparent",
                   borderRadius: [12, 999, 4][cfg.design % 3], border: cfg.design % 3 === 2 ? `1px solid ${cfg.color}66` : undefined }}>
@@ -220,7 +231,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
                 {cfg.showAvatar && <span className="flex h-8 w-8 items-center justify-center bg-white/15 text-[13px] font-black"
                   style={{ borderRadius: [999, 8, 2][cfg.design % 3] }}>T</span>}
                 <span className="font-bold text-white">Test User</span>
-                <span className="ms-auto text-zinc-400" dir="ltr">{(4 - n) * 1250} ♥</span>
+                <span className="ms-auto text-zinc-400" dir="ltr">{Math.max(0, (cfg.rows + 1 - n)) * 1250} ♥</span>
               </div>
             ))}
           </div>
@@ -485,6 +496,12 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
               <input type="range" min={0} max={100} value={cfg.opacity} aria-label={L("شفافية الخلفية", "Background opacity")}
                 onChange={(e) => setCfg(p.id, { opacity: Number(e.target.value) })} className="w-full accent-sky-400" />
             </label>
+            {(p.id === "leaderboards" || p.id === "recent-events") && (
+            <label className="block">
+              <span className="mb-1.5 block text-[13px] font-bold text-zinc-300">{L("عدد الصفوف", "Rows")}: {cfg.rows}</span>
+              <input type="range" min={1} max={10} value={cfg.rows} aria-label={L("عدد الصفوف", "Rows")}
+                onChange={(e) => setCfg(p.id, { rows: Number(e.target.value) })} className="w-full accent-sky-400" />
+            </label>)}
             <label className="block">
               <span className="mb-1.5 block text-[13px] font-bold text-zinc-300">{L("المدة (ثوانٍ)", "Duration (sec)")}: {cfg.duration}</span>
               <input type="range" min={2} max={30} value={cfg.duration} aria-label={L("المدة", "Duration")}
@@ -722,8 +739,8 @@ export function OverlayPage({ token, tool }: { token: string; tool: string }) {
     refetchInterval: 5000,
   });
   const raw = q.data?.state?.sectionSettings?.[`sec:ov-${tool}`];
-  let cfg = CFG0;
-  try { cfg = { ...CFG0, ...JSON.parse(raw ?? "{}") }; } catch { /* keep defaults */ }
+  let cfg = cfgDefault(tool);
+  try { cfg = { ...cfgDefault(tool), ...JSON.parse(raw ?? "{}") }; } catch { /* keep defaults */ }
   const p = ALL_PAGES.find((x) => x.id === tool);
   useEffect(() => {
     document.documentElement.style.background = "transparent";
@@ -738,7 +755,7 @@ export function OverlayPage({ token, tool }: { token: string; tool: string }) {
         <p className="font-black" style={{ color: cfg.color }}>{cfg.title || p?.ar || "Tik Fynum"}</p>
         {(tool === "leaderboards" || tool === "recent-events") ? (
           <div className="mt-3 space-y-1.5 text-start">
-            {[1, 2, 3].map((n) => (
+            {Array.from({ length: cfg.rows }, (_, i) => i + 1).map((n) => (
               <div key={n} className="flex items-center gap-2.5 rounded-xl bg-white/[0.06] px-3 py-2 text-white">
                 {cfg.showNumber && <span className="font-black" style={{ color: cfg.color }}>{n}</span>}
                 {cfg.showAvatar && <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/15 text-[13px] font-black">T</span>}
