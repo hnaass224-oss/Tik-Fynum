@@ -1314,19 +1314,22 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
     const today = new Date().getDay();
     return (
       <main className="card-in space-y-4 pt-1">
-        <div role="region" aria-label={L("ربط القنوات", "Connect channels")} className="tf-panel space-y-3">
-          <div className="flex items-center gap-3 px-1">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-rose-300/30 bg-rose-400/10 text-rose-300" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"><circle cx="12" cy="8" r="3.6" /><path d="M5 20c.8-3.4 3.6-5 7-5s6.2 1.6 7 5" /></svg>
+        <div role="region" aria-label={L("ربط القنوات", "Connect channels")} className="tf-panel tf-conn space-y-3.5 !p-4">
+          <div className="flex items-center gap-3.5 px-1">
+            <span className="tf-avatar-ring flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[radial-gradient(circle_at_32%_28%,#f9a8d4,#db2777_55%,#500724)] text-pink-50 shadow-[inset_0_2px_6px_rgba(255,255,255,.5)]" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"><circle cx="12" cy="8" r="3.6" /><path d="M5 20c.8-3.4 3.6-5 7-5s6.2 1.6 7 5" /></svg>
             </span>
-            <p className="truncate text-[16px] font-black text-zinc-100" dir="auto">{session.name}</p>
+            <span className="min-w-0">
+              <p className="tf-name truncate text-[17px] font-black leading-tight" dir="auto">{session.name}</p>
+              <p className="text-[12px] font-bold text-zinc-400">{L("اربط قنوات البث المباشر", "Link your live stream channels")}</p>
+            </span>
           </div>
           {([
             { id: "tiktok" as const, label: "TikTok", value: data.tiktokUsername, status: conn.tiktok,
-              placeholder: L("اسم مستخدم TikTok", "TikTok username"),
+              placeholder: L("اسم مستخدم TikTok", "TikTok username"), sub: "TikTok LIVE",
               icon: (<svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M16.6 3c.4 2.2 1.8 3.6 4.1 3.8v3c-1.6 0-3-.5-4.1-1.3v6.3c0 3.4-2.4 5.7-5.6 5.7A5.5 5.5 0 0 1 5.4 15c0-3.2 2.6-5.6 6-5.4v3.1c-1.6-.3-2.9.8-2.9 2.3 0 1.4 1.1 2.4 2.5 2.4 1.5 0 2.6-1.1 2.6-2.8V3h3z" /></svg>) },
             { id: "kick" as const, label: "Kick", value: data.kickUsername, status: conn.kick,
-              placeholder: L("اسم مستخدم Kick", "Kick username"),
+              placeholder: L("اسم مستخدم Kick", "Kick username"), sub: "Kick Live",
               icon: (<span className="text-[16px] font-black leading-none text-emerald-400" aria-hidden="true">K</span>) },
           ]).map((row) => {
             const busy = connecting === row.id || connecting === "both";
@@ -1342,15 +1345,26 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
                       ? { text: L("تعذّر الفحص", "Check failed"), cls: "border-rose-400/40 bg-rose-400/10 text-rose-300" }
                       : { text: L("غير متصل", "Not connected"), cls: "border-rose-400/40 bg-rose-400/10 text-rose-300" };
             return (
-              <div key={row.id} className="flex items-center gap-2">
+              <div key={row.id} className={`tf-plat rounded-[22px] p-3.5 ${row.id === "tiktok" ? "tf-plat-tt" : "tf-plat-kick"}`}>
+                <div className="flex items-center gap-3">
+                  <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white ${row.id === "tiktok" ? "tf-disc-tt" : "tf-disc-kick"}`} aria-hidden="true">{row.icon}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[15.5px] font-black leading-tight text-white" dir="ltr">{row.label}</span>
+                    <span className="block text-[11.5px] font-bold text-zinc-400" dir="ltr">{row.sub}</span>
+                  </span>
+                  <span className={`flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[11.5px] font-black backdrop-blur ${badge.cls}`}>
+                    <span className="tf-pulse-dot h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />{badge.text}
+                  </span>
+                </div>
+                <div className="mt-3 flex items-center gap-2">
                 <button type="button" disabled={busy} aria-pressed={isLinked(row.id)}
                   onClick={() => (isLinked(row.id) ? disconnect(row.id) : void checkConn(row.id))}
                   aria-label={isLinked(row.id) ? L(`فصل اتصال ${row.label}`, `Disconnect ${row.label}`) : L(`اتصال ${row.label}`, `Connect ${row.label}`)}
-                  className={`tf-btn h-11 w-[80px] shrink-0 rounded-xl text-[13.5px] font-black text-white shadow-[inset_0_1px_0_rgba(255,255,255,.35)] disabled:opacity-60 ${isLinked(row.id) ? "bg-gradient-to-l from-rose-700 via-rose-600 to-pink-600 shadow-[0_12px_30px_rgba(225,29,72,.5)]" : "bg-gradient-to-l from-teal-600 via-cyan-600 to-sky-500 shadow-[0_12px_30px_rgba(14,165,183,.5)]"}`}>
-                  {busy ? "…" : isLinked(row.id) ? L("فصل الاتصال", "Disconnect") : L("اتصال", "Connect")}
+                  className={`tf-btn tf-connbtn flex h-12 w-[108px] shrink-0 items-center justify-center gap-1.5 rounded-2xl text-[14px] font-black text-white shadow-[inset_0_1px_0_rgba(255,255,255,.4)] disabled:opacity-60 ${isLinked(row.id) ? "bg-gradient-to-l from-rose-700 via-rose-500 to-pink-500 shadow-[0_14px_34px_rgba(225,29,72,.55)]" : row.id === "tiktok" ? "bg-gradient-to-l from-pink-600 via-fuchsia-600 to-cyan-500 shadow-[0_14px_34px_rgba(219,39,119,.5)]" : "bg-gradient-to-l from-emerald-600 via-green-500 to-lime-500 shadow-[0_14px_34px_rgba(16,185,129,.5)]"}`}>
+                  {busy ? "…" : (<><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 3v8" /><path d="M6.3 6.5a8 8 0 1 0 11.4 0" /></svg>{isLinked(row.id) ? L("فصل الاتصال", "Disconnect") : L("اتصال", "Connect")}</>)}
                 </button>
                 <span className="relative min-w-0 flex-1">
-                  <span className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-zinc-200">{row.icon}</span>
+                  <span className="pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 text-[15px] font-black text-zinc-400" aria-hidden="true">@</span>
                   <input id={`conn-input-${row.id}`} value={row.value} aria-label={row.placeholder} placeholder={row.placeholder} maxLength={60}
                     onChange={(e) => {
                       const v = e.target.value.replace(/^@/, "");
@@ -1359,12 +1373,9 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
                       setConn((prev) => ({ ...prev, [row.id]: undefined }));
                     }}
                     onKeyDown={(e) => { if (e.key === "Enter" && !isLinked(row.id)) void checkConn(row.id); }}
-                    className="h-11 w-full rounded-xl border border-white/20 bg-white/[0.03] ps-10 pe-3 text-[13.5px] font-bold text-white placeholder:font-medium placeholder:text-zinc-400 outline-none focus:border-sky-400/60" />
+                    className={`h-12 w-full rounded-2xl border border-white/20 bg-black/25 ps-9 pe-3 text-[14px] font-bold text-white placeholder:font-medium placeholder:text-zinc-400 outline-none ${row.id === "tiktok" ? "tf-input-tt" : "tf-input-kick"}`} />
                 </span>
-                <span className={`flex shrink-0 items-center gap-1.5 rounded-lg border px-2 py-2 text-[11.5px] font-black ${badge.cls}`}>
-                  <span className={`h-1.5 w-1.5 rounded-full bg-current ${row.status === "ok" ? "tf-pulse-dot" : ""}`} aria-hidden="true" />{badge.text}
-                </span>
-                <span className="w-[42px] shrink-0 text-[14px] font-bold text-zinc-100" dir="ltr">{row.label}</span>
+                </div>
               </div>
             );
           })}
