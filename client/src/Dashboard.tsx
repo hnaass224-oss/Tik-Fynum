@@ -309,7 +309,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
     const cfg = cfgOf(p.id);
     const designs = p.designs ?? 6;
     return (
-      <main className="card-in space-y-4 pt-1">
+      <main className="tf-stagger space-y-4 pt-1">
         <div className="flex items-center gap-3">
           <PageIcon id={p.id} size={52} />
           <div>
@@ -1297,24 +1297,24 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
   }, [settingsQ.data]);
 
   const homePage = () => {
-    const counters: { label: string; path: string }[] = [
-      { label: L("هدايا الجلسة", "Session gifts"), path: "M4 10h16v4H4zM6 14v7h12v-7M12 10v11M12 10s-4 0-4-2.5S12 4 12 10zM12 10s4 0 4-2.5S12 4 12 10z" },
-      { label: L("إجمالي التكبيس", "Total taps"), path: "M12 20.5S4 15.5 4 9.8A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8 2.8c0 5.7-8 10.7-8 10.7z" },
-      { label: L("المشاهدين الآن", "Viewers now"), path: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20c.6-3.2 3-5 6-5s5.4 1.8 6 5M16 5.2a3.5 3.5 0 0 1 0 6.6M17.5 15.4c2 .7 3.2 2.2 3.5 4.6" },
+    const counters: { label: string; path: string; hue: number }[] = [
+      { hue: 43, label: L("هدايا الجلسة", "Session gifts"), path: "M4 10h16v4H4zM6 14v7h12v-7M12 10v11M12 10s-4 0-4-2.5S12 4 12 10zM12 10s4 0 4-2.5S12 4 12 10z" },
+      { hue: 340, label: L("إجمالي التكبيس", "Total taps"), path: "M12 20.5S4 15.5 4 9.8A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8 2.8c0 5.7-8 10.7-8 10.7z" },
+      { hue: 199, label: L("المشاهدين الآن", "Viewers now"), path: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20c.6-3.2 3-5 6-5s5.4 1.8 6 5M16 5.2a3.5 3.5 0 0 1 0 6.6M17.5 15.4c2 .7 3.2 2.2 3.5 4.6" },
     ];
     const chev = (open: boolean) => (
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"
         className={`shrink-0 text-zinc-400 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
     );
-    const rowIcon = (path: string) => (
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-white/10 bg-white/[0.05] text-zinc-200" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={path} /></svg>
+    const rowIcon = (path: string, hue = 199) => (
+      <span className="tf-icon" style={{ width: 38, height: 38, ["--h" as string]: hue }} aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={path} /></svg>
       </span>
     );
     const today = new Date().getDay();
     return (
       <main className="card-in space-y-4 pt-1">
-        <section aria-label={L("ربط القنوات", "Connect channels")} className="space-y-3">
+        <div role="region" aria-label={L("ربط القنوات", "Connect channels")} className="tf-panel space-y-3">
           <div className="flex items-center gap-3 px-1">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-rose-300/30 bg-rose-400/10 text-rose-300" aria-hidden="true">
               <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"><circle cx="12" cy="8" r="3.6" /><path d="M5 20c.8-3.4 3.6-5 7-5s6.2 1.6 7 5" /></svg>
@@ -1346,12 +1346,12 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
                 <button type="button" disabled={busy} aria-pressed={isLinked(row.id)}
                   onClick={() => (isLinked(row.id) ? disconnect(row.id) : void checkConn(row.id))}
                   aria-label={isLinked(row.id) ? L(`فصل اتصال ${row.label}`, `Disconnect ${row.label}`) : L(`اتصال ${row.label}`, `Connect ${row.label}`)}
-                  className={`h-11 w-[84px] shrink-0 rounded-xl text-[13.5px] font-black text-white shadow-[inset_0_1px_0_rgba(255,255,255,.3)] disabled:opacity-60 ${isLinked(row.id) ? "bg-[#9f1239] shadow-[0_10px_26px_rgba(159,18,57,.45)]" : "bg-[#0e7d99] shadow-[0_10px_26px_rgba(14,125,153,.45)]"}`}>
+                  className={`tf-btn h-11 w-[80px] shrink-0 rounded-xl text-[13.5px] font-black text-white shadow-[inset_0_1px_0_rgba(255,255,255,.35)] disabled:opacity-60 ${isLinked(row.id) ? "bg-gradient-to-l from-rose-700 via-rose-600 to-pink-600 shadow-[0_12px_30px_rgba(225,29,72,.5)]" : "bg-gradient-to-l from-teal-600 via-cyan-600 to-sky-500 shadow-[0_12px_30px_rgba(14,165,183,.5)]"}`}>
                   {busy ? "…" : isLinked(row.id) ? L("فصل الاتصال", "Disconnect") : L("اتصال", "Connect")}
                 </button>
                 <span className="relative min-w-0 flex-1">
                   <span className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-zinc-200">{row.icon}</span>
-                  <input value={row.value} aria-label={row.placeholder} placeholder={row.placeholder} maxLength={60}
+                  <input id={`conn-input-${row.id}`} value={row.value} aria-label={row.placeholder} placeholder={row.placeholder} maxLength={60}
                     onChange={(e) => {
                       const v = e.target.value.replace(/^@/, "");
                       patch({ ...(row.id === "tiktok" ? { ...data, tiktokUsername: v } : { ...data, kickUsername: v }),
@@ -1361,44 +1361,49 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
                     onKeyDown={(e) => { if (e.key === "Enter" && !isLinked(row.id)) void checkConn(row.id); }}
                     className="h-11 w-full rounded-xl border border-white/20 bg-white/[0.03] ps-10 pe-3 text-[13.5px] font-bold text-white placeholder:font-medium placeholder:text-zinc-400 outline-none focus:border-sky-400/60" />
                 </span>
-                <span className={`flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-2 text-[11.5px] font-black ${badge.cls}`}>
-                  <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />{badge.text}
+                <span className={`flex shrink-0 items-center gap-1.5 rounded-lg border px-2 py-2 text-[11.5px] font-black ${badge.cls}`}>
+                  <span className={`h-1.5 w-1.5 rounded-full bg-current ${row.status === "ok" ? "tf-pulse-dot" : ""}`} aria-hidden="true" />{badge.text}
                 </span>
-                <span className="w-[46px] shrink-0 text-[14px] font-bold text-zinc-100" dir="ltr">{row.label}</span>
+                <span className="w-[42px] shrink-0 text-[14px] font-bold text-zinc-100" dir="ltr">{row.label}</span>
               </div>
             );
           })}
           {connError && <p role="alert" className="px-1 text-[12.5px] font-bold text-rose-300">{connError}</p>}
-        </section>
+        </div>
 
         <div className="grid grid-cols-3 gap-2 px-1 pt-1" aria-label={L("عدّادات الجلسة", "Session counters")}>
           {counters.map((c) => (
             <div key={c.label} className="text-center">
               <p className="flex items-center justify-center gap-2" dir="ltr">
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 bg-white/[0.05] text-zinc-300" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={c.path} /></svg>
+                <span className="tf-icon" style={{ width: 32, height: 32, ["--h" as string]: c.hue }} aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={c.path} /></svg>
                 </span>
-                <span className="text-[44px] font-light leading-none text-white">0</span>
+                <span className="tf-num text-[46px] font-light leading-none">0</span>
               </p>
               <p className="mt-1.5 text-[12px] font-medium text-zinc-400">{c.label}</p>
             </div>
           ))}
         </div>
 
-        <section className="relative overflow-hidden rounded-[26px] border border-violet-400/25 shadow-[0_24px_60px_rgba(0,0,0,.5)]" aria-label={L("بطاقة صانع المحتوى", "Creator card")}>
+        <section className="tf-cover relative overflow-hidden rounded-[26px] shadow-[0_30px_70px_rgba(0,0,0,.6)]" aria-label={L("بطاقة صانع المحتوى", "Creator card")}>
           <img src={coverImg} alt={L("غلاف Tik Fynum: شخصية بنفسجية متوجة مع هدايا وقلوب", "Tik Fynum cover: crowned purple character with gifts and hearts")}
             className="h-[190px] w-full object-cover object-[72%_center] sm:h-[280px]" />
           <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" aria-hidden="true" />
           <div className="absolute bottom-4 end-5 text-left" dir="ltr">
-            <h1 className="text-[20px] font-black leading-tight text-white drop-shadow">{session.name}</h1>
+            <h1 className="tf-name text-[22px] font-black leading-tight">{session.name}</h1>
             <p className="mt-0.5 text-[12.5px] font-medium text-zinc-300">{L("صانع ومقدم محتوى", "Content creator & streamer")}</p>
           </div>
         </section>
 
-        <div className="border-b border-white/[0.08]">
+        <div>
           <button type="button" onClick={() => setDoctorOpen((v) => !v)} aria-expanded={doctorOpen}
-            className="flex w-full items-center justify-between py-3.5 text-start text-[15px] font-bold text-zinc-100">
-            {L("طبيب البث", "Stream doctor")}{chev(doctorOpen)}
+            className="tf-rowhead flex w-full items-center justify-between py-3 text-start text-[15px] font-black text-zinc-100">
+            <span className="flex items-center gap-3">
+              <span className="tf-icon" style={{ width: 36, height: 36, ["--h" as string]: 160 }} aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12h4l2.5-6 4 12L16 12h5" /></svg>
+              </span>
+              {L("طبيب البث", "Stream doctor")}
+            </span>{chev(doctorOpen)}
           </button>
           {doctorOpen && (
             <div className="card-in space-y-2.5 pb-4">
@@ -1421,10 +1426,15 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
           )}
         </div>
 
-        <div className="border-b border-white/[0.08]">
+        <div>
           <button type="button" onClick={() => setQuickOpen((v) => !v)} aria-expanded={quickOpen}
-            className="flex w-full items-center justify-between py-3.5 text-start text-[15px] font-bold text-zinc-100">
-            <span dir="ltr">Quick Actions</span>{chev(quickOpen)}
+            className="tf-rowhead flex w-full items-center justify-between py-3 text-start text-[15px] font-black text-zinc-100">
+            <span className="flex items-center gap-3">
+              <span className="tf-icon" style={{ width: 36, height: 36, ["--h" as string]: 43 }} aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M13 2 4 14h6l-1 8 9-12h-6z" /></svg>
+              </span>
+              <span dir="ltr">Quick Actions</span>
+            </span>{chev(quickOpen)}
           </button>
           {quickOpen && (
             <div className="card-in pb-3">
@@ -1432,10 +1442,10 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
                 [L("الأوفرلايز (Overlays)", "Overlays"), "widgets", "M3 5a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM9 20h6M12 16v4"],
                 [L("الإجراءات الذكية", "Smart actions"), "gift-video", "M13 2 4 14h6l-1 8 9-12h-6z"],
                 [L("أهداف البث", "Stream goals"), "goals", "M4 19 10 12l4 3 6-8M15 7h5v5"],
-              ] as [string, string, string][]).map(([label, id, path]) => (
+              ] as [string, string, string][]).map(([label, id, path], qi) => (
                 <button key={id} type="button" onClick={() => go(id)}
-                  className="flex w-full items-center gap-3 rounded-xl px-1.5 py-2.5 text-start transition hover:bg-white/[0.04]">
-                  {rowIcon(path)}
+                  className="tf-quickrow flex w-full items-center gap-3 rounded-2xl px-2.5 py-2.5 text-start">
+                  {rowIcon(path, [199, 43, 160][qi])}
                   <span className="flex-1 text-[14px] font-bold text-zinc-100">{label}</span>
                   <span className="text-[16px] text-zinc-500" aria-hidden="true">{ar ? "‹" : "›"}</span>
                 </button>
@@ -1447,7 +1457,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
         <div className="grid grid-cols-2 gap-3">
           <section className="rounded-[24px] border border-white/10 bg-[#0d1622]/90 p-4" aria-label={L("الشبكة وسيرفر الربط", "Network and link server")}>
             <div className="flex items-center gap-2.5">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-zinc-700" aria-hidden="true">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-white to-sky-200 text-zinc-700 shadow-[0_0_24px_rgba(125,211,252,.55)]" aria-hidden="true">
                 <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"><path d="M3 3l18 18M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 3.2-2.2M12 20h.01M9.5 6.2A15 15 0 0 1 21 9" /></svg>
               </span>
               <span className="ms-auto shrink-0 rounded-full bg-white px-2.5 py-1 text-[10.5px] font-black text-zinc-800">{L("في الانتظار", "Waiting")}</span>
@@ -1479,7 +1489,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
               </button>
             </div>
             <div className="mt-4 flex items-end gap-2.5" dir="ltr">
-              <span className="text-[44px] font-light leading-none text-white">0</span>
+              <span className="tf-num text-[46px] font-light leading-none">0</span>
               <span className="pb-1 text-[11px] leading-tight text-zinc-400">Events<br />this minute</span>
               <span className="ms-auto rounded-full bg-amber-400 px-2.5 py-1 text-[10.5px] font-black text-black">{L("بث هادئ", "Quiet")}</span>
             </div>
@@ -1502,13 +1512,19 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
           </div>
           <div className="mt-4 flex items-center gap-3 rounded-[20px] border border-white/[0.08] bg-white/[0.03] p-3.5">
             <div className="flex shrink-0" dir="ltr">
-              {([["T", "kick", L("ربط TikTok", "Link TikTok")], ["K", "kick", L("ربط Kick", "Link Kick")], ["@", "bio", L("صفحة البايو", "Bio page")]] as [string, string, string][]).map(([ch, id, label], i) => (
-                <button key={ch} type="button" onClick={() => go(id)} aria-label={label}
-                  className={`flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#0d1622] text-[14px] font-black ${i === 2 ? "bg-zinc-500 text-white" : "bg-zinc-100 text-zinc-800"} ${i > 0 ? "-ms-3" : ""}`}>{ch}</button>
+              {([["T", "tiktok", L("ربط TikTok", "Link TikTok")], ["K", "kick", L("ربط Kick", "Link Kick")], ["@", "bio", L("صفحة البايو", "Bio page")]] as [string, string, string][]).map(([ch, id, label], i) => (
+                <button key={ch} type="button" aria-label={label}
+                  onClick={() => {
+                    if (id === "bio") { go("bio"); return; }
+                    const el = document.getElementById(`conn-input-${id}`);
+                    el?.scrollIntoView({ behavior: "smooth", block: "center" });
+                    window.setTimeout(() => el?.focus(), 450);
+                  }}
+                  className={`flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#0d1622] text-[14px] font-black shadow-[0_8px_22px_rgba(0,0,0,.45)] ${i === 2 ? "bg-gradient-to-br from-violet-400 to-purple-700 text-white" : i === 1 ? "bg-gradient-to-br from-emerald-300 to-green-600 text-white" : "bg-gradient-to-br from-zinc-50 to-zinc-300 text-zinc-800"} ${i > 0 ? "-ms-3" : ""}`}>{ch}</button>
               ))}
             </div>
             <button type="button" onClick={() => go("desktop")}
-              className="ms-auto h-11 shrink-0 rounded-full bg-[#1c1a17] px-5 text-[13.5px] font-black text-zinc-100 shadow-[inset_0_1px_0_rgba(255,255,255,.14)]">
+              className="tf-btn ms-auto h-11 shrink-0 rounded-full bg-gradient-to-l from-violet-600 via-purple-600 to-fuchsia-600 px-5 text-[13.5px] font-black text-white shadow-[0_12px_30px_rgba(124,58,237,.5),inset_0_1px_0_rgba(255,255,255,.35)]">
               {L("حمّل تطبيق الكمبيوتر", "Download desktop app")}
             </button>
           </div>
@@ -1524,7 +1540,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
             </span>
           </div>
           <div className="mt-4 flex items-center gap-3.5">
-            <img src={logoImg} alt="Tik Fynum" className="h-14 w-14 shrink-0 rounded-2xl object-cover shadow-[0_10px_28px_rgba(167,139,250,.45)]" />
+            <img src={logoImg} alt="Tik Fynum" className="h-14 w-14 shrink-0 rounded-2xl object-cover shadow-[0_0_0_2px_rgba(167,139,250,.65),0_12px_34px_rgba(167,139,250,.55)]" />
             <div className="min-w-0">
               <p className="text-[15.5px] font-black">{L("معاً TikTok و Kick", "TikTok & Kick together")}</p>
               <p className="mt-0.5 text-[12.5px] leading-relaxed text-zinc-400">{L("اربط قناتك وابدأ البث بتصاميم وتنبيهات فورية.", "Link your channel and go live with instant designs and alerts.")}</p>
@@ -1532,7 +1548,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
           </div>
           <button type="button" aria-label={L("نسخ كود الخصم welcome20", "Copy discount code welcome20")}
             onClick={async () => { try { await navigator.clipboard.writeText("welcome20"); } catch { /* clipboard may be blocked */ } setCopied("welcome20"); window.setTimeout(() => setCopied(""), 1600); }}
-            className="mt-4 flex w-full items-center gap-3 rounded-2xl border border-sky-400/20 bg-sky-400/[0.07] px-4 py-3 text-start">
+            className="tf-btn mt-4 flex w-full items-center gap-3 rounded-2xl border border-emerald-400/30 bg-gradient-to-l from-emerald-400/[0.14] via-sky-400/[0.08] to-transparent px-4 py-3 text-start shadow-[0_0_28px_rgba(52,211,153,.16)]">
             <span className="flex-1 text-[12.5px] font-bold text-zinc-200">
               {L("خصم 20% بمناسبة 2027 — وكل المزايا مجانية هلق", "20% off for 2027 — and every feature is free right now")}
             </span>
@@ -1545,10 +1561,12 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
         <section className="rounded-[24px] border border-white/10 bg-[#0d1622]/90 p-5" aria-label={L("البث المباشر الفوري", "Instant live feed")}>
           <div className="flex items-center gap-2">
             <h2 className="text-[17px] font-black">{L("البث المباشر الفوري", "Instant live feed")}</h2>
-            <span className="ms-auto text-[15px] font-bold text-zinc-300" dir="ltr">0/8</span>
+            <span className="ms-auto flex items-center gap-2 text-[15px] font-bold text-zinc-300" dir="ltr"><span className="tf-pulse-dot h-2 w-2 rounded-full bg-rose-400 text-rose-400" aria-hidden="true" />0/8</span>
           </div>
           <div className="flex min-h-[240px] flex-col items-center justify-center text-center">
-            <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="text-zinc-600" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" /></svg>
+            <span className="tf-icon" style={{ width: 58, height: 58, ["--h" as string]: 265 }} aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M4 5h16v11H9l-5 4z" /></svg>
+            </span>
             <p className="mt-3 text-[13.5px] font-medium text-zinc-500" dir="ltr">No events yet</p>
             <p className="mt-1 max-w-[300px] text-[12.5px] leading-relaxed text-zinc-500">
               {L("لسا ما في أحداث — بتظهر هون أول ما يبدأ بث مربوط.", "Events appear here as soon as a linked stream goes live.")}
