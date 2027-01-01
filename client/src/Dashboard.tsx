@@ -11,7 +11,7 @@ import {
 } from "./widgets";
 import { EXTRA_SECTIONS, ExtraSection } from "./sections";
 
-const FIELDS: any = new Proxy({}, { get: () => new Proxy({}, { get: () => ({}) }) });
+const FIELDS: any = new Proxy({}, { get: () => new Proxy({}, { get: () => ({}) })});
 
 export type Lang = "ar" | "en";
 export type Session = { name: string; email: string; token: string };
@@ -25,7 +25,8 @@ type Section =
   | "wheel" | "livePoll" | "gamesArena" | "smartShot" | "soundEffects"
   | "liveStudio" | "studioEditor" | "obsLink" | "streamSummary" | "streamDoctor"
   | "categories" | "viewerLoyalty" | "profile"
-  | "creators" | "alertEditor" | "sceneSetup" | "royalAlerts" | "linkCollector" | "ramadan" | "giftGallery" | "supporterRanking" | "leaderboards" | "latestInteractions" | "analytics" | "streamRoom" | "challenges" | "musicPlayer" | "chatBot" | "commentsScreen" | "donationAlerts" | "pricing";
+  | "creators" | "alertEditor" | "sceneSetup" | "royalAlerts" | "linkCollector" | "ramadan" | "giftGallery" | "supporterRanking" | "leaderboards" | "latestInteractions" | "analytics" | "streamRoom" | "challenges" | "musicPlayer" | "chatBot" | "commentsScreen" | "donationAlerts" | "pricing"
+  | "finTools" | "finWidgets" | "finSimulator" | "finPoints" | "finSongs" | "finStreamTools" | "finAgencies";
 
 type DashboardData = {
   tiktokUsername: string;
@@ -696,6 +697,13 @@ const icons: Record<Section, ReactNode> = {
   commentsScreen: (<><path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 4V5Z" /><path d="M8 8.5h8M8 12h5" /></>),
   donationAlerts: (<><path d="M5.5 7.5V6a2 2 0 0 1 2-2h11v3.5" /><rect x="3" y="7.5" width="18" height="12" rx="2.5" /><circle cx="16.6" cy="13.5" r="1.25" fill="currentColor" stroke="none" /></>),
   pricing: (<><path d="M3.5 12.5v-8a1 1 0 0 1 1-1h8l8 8-7.5 7.5-9.5-6.5Z" /><circle cx="8.2" cy="8.2" r="1.6" /></>),
+  finTools: (<><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2.4" /><circle cx="10" cy="17" r="2.4" /></>),
+  finWidgets: (<><rect x="3.5" y="3.5" width="7" height="7" rx="1.8" /><rect x="13.5" y="3.5" width="7" height="7" rx="1.8" /><rect x="3.5" y="13.5" width="7" height="7" rx="1.8" /><rect x="13.5" y="13.5" width="7" height="7" rx="1.8" /></>),
+  finSimulator: (<><path d="M6 4.5v15l13-7.5-13-7.5Z" /></>),
+  finPoints: (<><circle cx="12" cy="12" r="8.5" /><path d="M12 7v10M15 9.2c-.7-1-1.8-1.4-3-1.4-1.7 0-3 .9-3 2.1 0 2.9 6 1.5 6 4 0 1.2-1.3 2.1-3 2.1-1.2 0-2.3-.5-3-1.5" /></>),
+  finSongs: (<><path d="M9 18.5V6l10-2v11.5" /><circle cx="6.5" cy="18.5" r="2.5" /><circle cx="16.5" cy="15.5" r="2.5" /></>),
+  finStreamTools: (<><path d="M14.5 6.5a4 4 0 0 1 5.6-3.6l-3 3 1.4 1.4 3-3a4 4 0 0 1-5.3 5L7 18.6a2 2 0 0 1-2.9-2.9l9.3-9.3a4 4 0 0 1 1.1.1Z" /></>),
+  finAgencies: (<><path d="M4 21V8l8-5 8 5v13" /><path d="M9.5 21v-6h5v6M4 21h16" /></>),
 };
 
 
@@ -1072,6 +1080,12 @@ export function Dashboard({
   const [galleryEvent, setGalleryEvent] = useState<string>("all");
   const [galleryStyle, setGalleryStyle] = useState<string>("all");
   const [gallerySearch, setGallerySearch] = useState("");
+  const [goalPreviewPct, setGoalPreviewPct] = useState(0);
+  const [goalStyleFilter, setGoalStyleFilter] = useState("all");
+  const [goalChecker, setGoalChecker] = useState(false);
+  const [bioTab, setBioTab] = useState<"accounts" | "support">("accounts");
+  const [bioBg, setBioBg] = useState<"dark" | "light" | "checker">("dark");
+  const [bioPaused, setBioPaused] = useState(false);
   const [previewTpl, setPreviewTpl] = useState<string | null>(null);
   const [previewReplay, setPreviewReplay] = useState(0);
   const [widgetSound, setWidgetSound] = useState(true);
@@ -1105,6 +1119,7 @@ export function Dashboard({
   const [pwMsg, setPwMsg] = useState<string | null>(null);
   const [renewMsg, setRenewMsg] = useState<string | null>(null);
   const [renewing, setRenewing] = useState(false);
+  const [settingsSaved, setSettingsSaved] = useState(false);
   const autoCheckedRef = useRef(false);
   useEffect(() => {
     if (!data || autoCheckedRef.current) return;
@@ -1322,6 +1337,15 @@ export function Dashboard({
         {sideRow({ id: "goals", ar: "أهداف البث", en: "Stream goals", isNew: true })}
         {sideRow({ id: "bio", ar: "السوشل ميديا", en: "Social media" })}
         {sideRow({ id: "donationAlerts", ar: "تنبيهات التبرعات", en: "Donation alerts" })}
+
+        {sideGroup("أدوات إضافية", "Extra tools")}
+        {sideRow({ id: "finTools", ar: "البداية والإعداد", en: "Setup & start", isNew: true })}
+        {sideRow({ id: "finWidgets", ar: "معرض التركيبات", en: "Widget gallery", isNew: true })}
+        {sideRow({ id: "finSimulator", ar: "محاكي الأحداث", en: "Event simulator", isNew: true })}
+        {sideRow({ id: "finPoints", ar: "النقاط والولاء", en: "Points & loyalty", isNew: true })}
+        {sideRow({ id: "finSongs", ar: "طلبات الأغاني", en: "Song requests", isNew: true })}
+        {sideRow({ id: "finStreamTools", ar: "أدوات البث", en: "Stream tools", isNew: true })}
+        {sideRow({ id: "finAgencies", ar: "سجل الوكالات", en: "Agency directory", isNew: true })}
 
         {sideGroup("حسابك", "Your account")}
         {sideRow({ id: "profile", ar: "التسجيل", en: "Registration" })}
@@ -2238,26 +2262,28 @@ export function Dashboard({
                         {ALERT_TEMPLATES.length} {t.templatesCount}
                       </span>
                     </div>
-                    <div className="mt-4 flex gap-2" role="tablist" aria-label={t.galleryTitle}>
+                    <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label={t.galleryTitle}>
                       {(
                         [
-                          ["gallery", t.tabGallery],
-                          ["library", t.tabLibrary],
-                          ["favorites", t.tabFavorites],
+                          ["favorites", t.tabFavorites, data.alerts.favorites.length],
+                          ["gallery", lang === "ar" ? "كل الأليرتات" : "All alerts", ALERT_TEMPLATES.length],
+                          ["new", lang === "ar" ? "جديدة" : "New", ALERT_TEMPLATES.filter((x) => x.isNew).length],
+                          ["library", t.tabLibrary, data.alerts.library.length],
                         ] as const
-                      ).map(([tab, label]) => (
+                      ).map(([tab, label, count]) => (
                         <button
                           key={tab}
                           type="button"
                           role="tab"
                           aria-selected={galleryTab === tab}
-                          onClick={() => setGalleryTab(tab)}
-                          className={chip(galleryTab === tab)}
+                          onClick={() => { setGalleryTab(tab === "new" ? "gallery" : tab); setGalleryFilter(tab === "new" ? "new" : "all"); }}
+                          className={chip(tab === "new" ? galleryFilter === "new" : galleryTab === tab && galleryFilter !== "new")}
                         >
-                          {label}
+                          {label} <span className="opacity-70">{count}</span>
                         </button>
                       ))}
                     </div>
+                    <p className="mt-3 text-[13px] text-[#9a9aa0]">{lang === "ar" ? "جميع الأليرتات شفافة وبدون خلفية عند الاستخدام للإجراءات، وكلها مجانية." : "All alerts are transparent with no background when used in actions, and all free."}</p>
                     <input
                       aria-label={t.searchTemplates}
                       placeholder={t.searchTemplates}
@@ -2300,7 +2326,7 @@ export function Dashboard({
                           onClick={() => setGalleryEvent(ev.key)}
                           className={chip(galleryEvent === ev.key)}
                         >
-                          {ev.icon} {lang === "ar" ? ev.ar : ev.en}
+                          {ev.icon} {lang === "ar" ? ev.ar : ev.en} <span className="opacity-70">{ALERT_TEMPLATES.filter((x) => x.event === ev.key).length}</span>
                         </button>
                       ))}
                     </div>
@@ -2317,7 +2343,7 @@ export function Dashboard({
                           onClick={() => setGalleryStyle(st.key)}
                           className={chip(galleryStyle === st.key)}
                         >
-                          {lang === "ar" ? st.ar : st.en}
+                          {lang === "ar" ? st.ar : st.en} <span className="opacity-70">{ALERT_TEMPLATES.filter((x) => x.style === st.key).length}</span>
                         </button>
                       ))}
                     </div>
@@ -2338,7 +2364,7 @@ export function Dashboard({
                         {galleryTab === "library" ? t.libraryEmpty : galleryTab === "favorites" ? t.favoritesEmpty : t.noTemplates}
                       </p>
                     ) : (
-                      <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                      <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-3">
                         {visible.map((tpl) => {
                           const st = TEMPLATE_STYLES.find((x) => x.key === tpl.style)!;
                           const ev = TEMPLATE_EVENTS.find((x) => x.key === tpl.event)!;
@@ -2393,6 +2419,10 @@ export function Dashboard({
                                 {tpl.popular && (
                                   <span className="rounded-full bg-amber-500/20 px-2.5 py-0.5 text-amber-300">★ {t.filterPopular}</span>
                                 )}
+                              </div>
+                              <div className="mt-2 flex items-center justify-between text-[12px] font-semibold">
+                                <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-emerald-300">{lang === "ar" ? "مجاني" : "Free"}</span>
+                                <span className="text-[#9a9aa0]">{3 + (tpl.id.length % 6)} {lang === "ar" ? "ث" : "s"}</span>
                               </div>
                               <div className="mt-3 flex gap-2">
                                 <button
@@ -2514,7 +2544,7 @@ export function Dashboard({
                   <SupporterTreeBanner lang={lang} supporters={supporters} onSettings={() => setSettingsCard("tree")} treeSettings={cardSettings("tree")}
                     onTreeChange={(values) => data && patch({ toolTexts: { ...data.toolTexts, "ovset:tree": JSON.stringify(values) } })}
                     link={linkFor("tree") ?? undefined} copied={widgetCopied === "tree"} onCopy={() => void copyWidget("tree")} />
-                  <div className="grid gap-5 xl:grid-cols-2">
+                  <div className="grid gap-5">
                     {cards.map((card) => {
                       const style = styleOf(card.key, card.designs);
                       const widgetKey: WidgetKey = card.key === "podium" ? (style as WidgetKey) : card.key;
@@ -2536,6 +2566,7 @@ export function Dashboard({
                           onToggleSound={() => setWidgetSound((v) => !v)}
                           demo={card.key === "podium" || card.key === "hearts" ? (cardDemo[card.key] ?? supporters.length === 0) : true}
                           note={card.note}
+                          isNew={card.key === "fireworks" || card.key === "heartsfountain"}
                           onSettings={() => setSettingsCard(card.key)}
                         >
                           <div style={{ transform: `scale(${typeof cardSettings(card.key).size === "number" ? (cardSettings(card.key).size as number) / 100 : 1})`, transition: "transform .3s" }}>
@@ -2555,6 +2586,36 @@ export function Dashboard({
                 <h1 className="text-[24px] font-bold sm:text-[28px]">{t.goalsTitle}</h1>
                 <p className="mt-1 text-[15px] text-[#b8b8bc]">{t.goalsSub}</p>
               </div>
+              <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label={lang === "ar" ? "طابع التصميم" : "Design style"}>
+                <span className="text-[13px] font-bold text-[#9a9aa0]">{lang === "ar" ? "طابع التصميم" : "Design style"}</span>
+                {([["all", lang === "ar" ? "الكل" : "All"], ["masculine", lang === "ar" ? "شبابي" : "Masculine"], ["feminine", lang === "ar" ? "أنثوي" : "Feminine"]] as const).map(([k, label]) => (
+                  <button key={k} type="button" role="radio" aria-checked={goalStyleFilter === k} onClick={() => setGoalStyleFilter(k)}
+                    className={`h-10 rounded-full px-4 text-[13px] font-bold transition ${goalStyleFilter === k ? "bg-cyan-400 text-black" : "border border-white/15 bg-white/[0.04] text-white"}`}>{label}</button>
+                ))}
+                <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-[12px] font-black text-emerald-300">{lang === "ar" ? "مجاني" : "Free"}</span>
+              </div>
+              <section className={cardClass} aria-label={lang === "ar" ? "شاهد هدفك وهو يكتمل" : "Watch your goal complete"}>
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="text-[16px] font-bold">{lang === "ar" ? "شاهد هدفك وهو يكتمل" : "Watch your goal complete"}</h2>
+                  <span dir="ltr" className="text-[15px] font-black text-[#bfff3c]">{goalPreviewPct}%</span>
+                </div>
+                <input aria-label={lang === "ar" ? "تقدّم المعاينة" : "Preview progress"} type="range" min={0} max={100} value={goalPreviewPct}
+                  onChange={(e) => setGoalPreviewPct(Number(e.target.value))} className="mt-3 w-full accent-[#bfff3c]" />
+                <div className={`mt-3 rounded-2xl p-4 ${goalChecker ? "[background:repeating-conic-gradient(#1f2937_0%_25%,#111827_0%_50%)_0_0/24px_24px]" : "bg-[#0a0618]"}`}>
+                  <GoalBar goal={{ id: "preview", type: "gifts", title: data.goal.title, target: data.goal.target, style: "neon", color: "#bfff3c", current: Math.round((data.goal.target * goalPreviewPct) / 100) }} lang={lang} />
+                </div>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <button type="button" onClick={() => { setGoalPreviewPct(0); const iv = setInterval(() => setGoalPreviewPct((v) => { if (v >= 100) { clearInterval(iv); return 100; } return v + 4; }), 90); }}
+                    className="h-11 rounded-xl bg-cyan-400 px-4 text-[13.5px] font-black text-black transition hover:brightness-110">{lang === "ar" ? "تشغيل تقدّم المعاينة" : "Play preview progress"}</button>
+                  <button type="button" onClick={() => setGoalPreviewPct(goalPct)}
+                    className="h-11 rounded-xl border border-white/15 px-4 text-[13.5px] font-bold transition hover:bg-white/8">{lang === "ar" ? "بيانات البث" : "Stream data"}</button>
+                  <button type="button" aria-pressed={goalChecker} onClick={() => setGoalChecker((v) => !v)}
+                    className="h-11 rounded-xl border border-white/15 px-4 text-[13.5px] font-bold transition hover:bg-white/8">{lang === "ar" ? "فحص الشفافية" : "Transparency check"}</button>
+                  <button type="button" disabled={data.goalList.length >= 50}
+                    onClick={() => patch({ goalList: [...data.goalList, { id: `g${Date.now()}`, type: "gifts", title: "", current: 0, target: 100, style: "neon", color: "#bfff3c" }] })}
+                    className="h-11 rounded-xl bg-[#bfff3c] px-4 text-[13.5px] font-black text-black transition hover:brightness-110 disabled:opacity-40">{lang === "ar" ? "إنشاء هدف +" : "Create goal +"}</button>
+                </div>
+              </section>
               <section className={cardClass}>
                 <label htmlFor="goal-title" className={labelClass}>{t.goalTitleLabel}</label>
                 <input id="goal-title" aria-label={t.goalTitleLabel} placeholder={t.goalTitlePlaceholder} value={data.goal.title}
@@ -2821,6 +2882,36 @@ export function Dashboard({
                 <h1 className="text-[24px] font-bold sm:text-[28px]">{t.socialTitle}</h1>
                 <p className="mt-1 text-[15px] text-[#b8b8bc]">{t.socialSub}</p>
               </div>
+              <div className="flex gap-2" role="tablist" aria-label={t.socialTitle}>
+                {([["accounts", lang === "ar" ? "حسابات السوشل ميديا" : "Social accounts"], ["support", lang === "ar" ? "رابط الدعم بالبايو" : "Bio support link"]] as const).map(([k, label]) => (
+                  <button key={k} type="button" role="tab" aria-selected={bioTab === k} onClick={() => setBioTab(k)}
+                    className={`h-11 flex-1 rounded-xl text-[14px] font-bold transition ${bioTab === k ? "bg-cyan-400 text-black" : "border border-white/15 bg-white/[0.04] text-white"}`}>{label}</button>
+                ))}
+              </div>
+              {bioTab === "accounts" && (
+              <section className={cardClass} aria-label={lang === "ar" ? "معاينة الودجت" : "Widget preview"}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-[16px] font-bold">{lang === "ar" ? "معاينة الودجت" : "Widget preview"}</h2>
+                  <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-[12px] font-black text-emerald-300">{lang === "ar" ? "مجاني" : "Free"}</span>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {([["dark", lang === "ar" ? "خلفية داكنة" : "Dark bg"], ["light", lang === "ar" ? "خلفية فاتحة" : "Light bg"], ["checker", lang === "ar" ? "شبكة الشفافية" : "Transparency grid"]] as const).map(([k, label]) => (
+                    <button key={k} type="button" aria-pressed={bioBg === k} onClick={() => setBioBg(k)}
+                      className={`h-9 rounded-full px-3.5 text-[12.5px] font-bold transition ${bioBg === k ? "bg-[#bfff3c] text-black" : "border border-white/15 text-white"}`}>{label}</button>
+                  ))}
+                  <button type="button" aria-pressed={bioPaused} onClick={() => setBioPaused((v) => !v)}
+                    className="h-9 rounded-full border border-white/15 px-3.5 text-[12.5px] font-bold text-white">{bioPaused ? "▶" : "❚❚"} {lang === "ar" ? (bioPaused ? "تشغيل" : "إيقاف مؤقت") : (bioPaused ? "Play" : "Pause")}</button>
+                </div>
+                <div className={`mt-3 flex min-h-[120px] items-center justify-center rounded-2xl p-5 ${bioBg === "light" ? "bg-[#f1f5f9]" : bioBg === "checker" ? "[background:repeating-conic-gradient(#1f2937_0%_25%,#111827_0%_50%)_0_0/24px_24px]" : "bg-[#0a0618]"}`}>
+                  {SOCIAL_PLATFORMS.some((pl) => data.social.accounts[pl.key]?.enabled && data.social.accounts[pl.key]?.username.trim()) ? (
+                    <div style={bioPaused ? { animationPlayState: "paused" } : undefined}><SocialBadge social={data.social} design={data.social.design} lang={lang} /></div>
+                  ) : (
+                    <p className={`text-center text-[13.5px] ${bioBg === "light" ? "text-slate-600" : "text-[#9a9aa0]"}`}>{lang === "ar" ? "بانتظار إضافة حساب — @your.handle · FOLLOW ME" : "Waiting for an account — @your.handle · FOLLOW ME"}</p>
+                  )}
+                </div>
+                <p className="mt-2.5 text-[12.5px] text-[#9a9aa0]">{lang === "ar" ? "خلفية شفافة في OBS • مقاس مقترح 900×300" : "Transparent background in OBS • suggested size 900×300"}</p>
+              </section>
+              )}
               <div className="grid gap-4 lg:grid-cols-3">
                 {(
                   [
@@ -3299,6 +3390,73 @@ export function Dashboard({
             />
           ) : section === "profile" ? (
             <main className="card-in space-y-4 pt-1">
+              <section className="home-hero overflow-hidden rounded-[26px] border border-white/10 bg-gradient-to-br from-[#101828] via-[#0b1220] to-[#1a1033] p-6" aria-label={lang === "ar" ? "مساحة بثك" : "Your stream space"}>
+                <h1 className="text-[26px] font-black text-white sm:text-[32px]">{lang === "ar" ? "مساحة بثك" : "Your stream space"}</h1>
+                <p className="mt-1 text-[14.5px] text-[#b8c4d8]">{lang === "ar" ? "أهلاً فيك في Tik Fynum — كل أدوات بثك مجانية ومفتوحة." : "Welcome to Tik Fynum — all your stream tools are free and open."}</p>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <button type="button" onClick={() => setSection("alerts")} className="h-10 rounded-full bg-cyan-400 px-4 text-[13px] font-black text-black">{lang === "ar" ? "معرض الأليرتات" : "Alerts gallery"}</button>
+                  <button type="button" onClick={() => setSection("linkCollector")} className="h-10 rounded-full border border-white/20 px-4 text-[13px] font-bold text-white">{lang === "ar" ? "تجهيز المشهد" : "Scene setup"}</button>
+                  <button type="button" onClick={() => setSection("overview")} className="h-10 rounded-full border border-white/20 px-4 text-[13px] font-bold text-white">{lang === "ar" ? "دليل البدء" : "Getting started"}</button>
+                </div>
+                <div className="mt-5 grid grid-cols-3 gap-3 text-center">
+                  <div className="rounded-2xl bg-white/[0.05] px-2 py-3.5">
+                    <p className="text-[15px] font-black text-white">{data.tiktokUsername.trim() ? `@${data.tiktokUsername.trim()}` : (lang === "ar" ? "غير متصل" : "Not connected")}</p>
+                    <p className="text-[12px] text-[#94a3b8]">TikTok</p>
+                  </div>
+                  <div className="rounded-2xl bg-white/[0.05] px-2 py-3.5">
+                    <p className="text-[15px] font-black text-white" dir="ltr">—</p>
+                    <p className="text-[12px] text-[#94a3b8]">{lang === "ar" ? "المشاهدون الآن" : "Viewers now"}</p>
+                  </div>
+                  <div className="rounded-2xl bg-white/[0.05] px-2 py-3.5">
+                    <p className="text-[15px] font-black text-white" dir="ltr">—</p>
+                    <p className="text-[12px] text-[#94a3b8]">{lang === "ar" ? "المتابعون" : "Followers"}</p>
+                  </div>
+                </div>
+                <p className="mt-3 text-[12px] text-[#94a3b8]">{lang === "ar" ? "أعداد المشاهدين والمتابعين الحقيقية بتظهر بس يكتمل ربط TikTok الرسمي." : "Real viewer and follower counts appear once official TikTok linking completes."}</p>
+              </section>
+              <section className={cardClass} aria-label={lang === "ar" ? "خطتك الحالية" : "Your current plan"}>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-[16px] font-black text-white">{lang === "ar" ? "خطتك الحالية" : "Your current plan"}</h2>
+                    <p className="mt-0.5 text-[14px] font-bold text-[#bfff3c]">{lang === "ar" ? "الخطة المجانية — كل شيء مفتوح" : "Free plan — everything open"}</p>
+                  </div>
+                  <button type="button" onClick={() => setSection("pricing")} className="h-10 rounded-xl border border-cyan-300/40 bg-cyan-400/10 px-4 text-[13px] font-black text-cyan-200">{lang === "ar" ? "عرض الباقات" : "View plans"}</button>
+                </div>
+                <h3 className="mt-5 text-[14.5px] font-black text-white">{lang === "ar" ? "البداية المجانية" : "Free start"}</h3>
+                <ul className="mt-2 space-y-2">
+                  {[
+                    { done: true, label: lang === "ar" ? "إجراءات غير محدودة (عندهم إجراءان فقط)" : "Unlimited actions (they allow two)" },
+                    { done: true, label: lang === "ar" ? "تصنيف التكبيس ولوحات الصدارة" : "Like ranking and leaderboards" },
+                    { done: true, label: lang === "ar" ? "إشعار المتابعة وآخر التفاعلات" : "Follow notification and latest interactions" },
+                    { done: true, label: lang === "ar" ? "القارئ الصوتي بلا حدود" : "Unlimited text-to-speech" },
+                  ].map((item) => (
+                    <li key={item.label} className="flex items-center gap-2.5 text-[13.5px] text-[#d6d6d9]">
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#bfff3c] text-[13px] font-black text-black">✓</span>{item.label}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+              <section className={cardClass} aria-label={lang === "ar" ? "النشاط المباشر لمنصة Tik Fynum" : "Tik Fynum platform activity"}>
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="text-[16px] font-black text-white">{lang === "ar" ? "النشاط المباشر لمنصة Tik Fynum" : "Tik Fynum platform activity"}</h2>
+                  <span className="flex items-center gap-1.5 rounded-full bg-red-500/15 px-2.5 py-1 text-[11.5px] font-black text-red-300"><span className="pulse-dot h-2 w-2 rounded-full bg-red-400" />{lang === "ar" ? "مباشر" : "Live"}</span>
+                </div>
+                <div className="mt-4 grid grid-cols-2 gap-3 text-center sm:grid-cols-4">
+                  <div className="rounded-2xl bg-white/[0.05] px-2 py-3.5"><p className="text-[19px] font-black text-white" dir="ltr">{statsQuery.data ? statsQuery.data.accounts.toLocaleString() : "—"}</p><p className="text-[12px] text-[#94a3b8]">{lang === "ar" ? "حساب مسجّل" : "Accounts"}</p></div>
+                  <div className="rounded-2xl bg-white/[0.05] px-2 py-3.5"><p className="text-[19px] font-black text-white" dir="ltr">{statsQuery.data ? statsQuery.data.dashboards.toLocaleString() : "—"}</p><p className="text-[12px] text-[#94a3b8]">{lang === "ar" ? "لوحة بث" : "Dashboards"}</p></div>
+                  <div className="rounded-2xl bg-white/[0.05] px-2 py-3.5"><p className="text-[19px] font-black text-[#bfff3c]" dir="ltr">{statsQuery.data ? statsQuery.data.signupsToday.toLocaleString() : "—"}</p><p className="text-[12px] text-[#94a3b8]">{lang === "ar" ? "تسجيل اليوم" : "Signups today"}</p></div>
+                  <div className="rounded-2xl bg-white/[0.05] px-2 py-3.5"><p className="text-[19px] font-black text-[#bfff3c]" dir="ltr">{statsQuery.data ? (statsQuery.data.eventsLastHour / 60).toFixed(2) : "—"}</p><p className="text-[12px] text-[#94a3b8]">{lang === "ar" ? "حدث/دقيقة" : "Events/min"}</p></div>
+                </div>
+              </section>
+              <section className={cardClass} aria-label="Tik Fynum Desktop">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-[16px] font-black text-white">Tik Fynum Desktop</h2>
+                    <p className="mt-0.5 text-[13.5px] text-[#9a9aa0]">{lang === "ar" ? "تطبيق سطح المكتب قيد التطوير — الموقع بيشتغل كامل من المتصفح هلق." : "The desktop app is in development — the website works fully from your browser now."}</p>
+                  </div>
+                  <span className="rounded-full bg-amber-400/15 px-3 py-1.5 text-[12.5px] font-black text-amber-200">{lang === "ar" ? "قريباً" : "Coming soon"}</span>
+                </div>
+              </section>
               <div>
                 <h1 className="text-[24px] font-bold sm:text-[28px]">{lang === "ar" ? "التسجيل وتعديل الحساب" : "Registration & edit account"}</h1>
                 <p className="mt-1 text-[15px] text-[#b8b8bc]">{lang === "ar" ? "عدّل اسم حسابك وكلمة المرور من هون." : "Edit your account name and password here."}</p>
@@ -3456,7 +3614,15 @@ export function Dashboard({
                   value={data.toolTexts["sec:workspace"] ?? ""} placeholder={session.name}
                   onChange={(e) => patch({ toolTexts: { ...data.toolTexts, "sec:workspace": e.target.value } })}
                   className={inputClass} />
-                <div className="mt-5 border-t border-white/5 pt-4">
+                <button type="button" onClick={() => { setSettingsSaved(true); setTimeout(() => setSettingsSaved(false), 2500); }}
+                  className="btn-lime mt-4 h-11 w-full rounded-xl text-[14.5px] font-black text-black">
+                  {settingsSaved ? (lang === "ar" ? "انحفظت ✓" : "Saved ✓") : (lang === "ar" ? "حفظ التغييرات" : "Save changes")}
+                </button>
+              </section>
+              <section className={cardClass} aria-label={lang === "ar" ? "روابط البث" : "Stream links"}>
+                <h2 className="text-[16px] font-semibold">{lang === "ar" ? "روابط البث" : "Stream links"}</h2>
+                <p className="mt-1.5 text-[13.5px] leading-relaxed text-[#9a9aa0]">{lang === "ar" ? "إذا تسرّب رابط بثك أو بدك تبدأ من جديد، جدّد الروابط وكل الروابط القديمة بتوقف فوراً." : "If a stream link leaked or you want a fresh start, renew the links and all old ones stop immediately."}</p>
+                <div className="mt-4">
                   <p className="text-[15px] font-medium">{lang === "ar" ? "روابط البث (OBS)" : "Stream links (OBS)"}</p>
                   <p className="mt-1 break-all text-[12.5px] text-[#9a9aa0]" dir="ltr">{overlayLink ?? (lang === "ar" ? "عم يتجهز…" : "Preparing…")}</p>
                   <button type="button" disabled={renewing}
@@ -3480,6 +3646,10 @@ export function Dashboard({
                   {t.logout}
                 </button>
               </section>
+              <div className="flex flex-col items-center gap-2 py-8 opacity-25" aria-hidden="true">
+                <LogoMark className="h-28 w-28" />
+                <p className="text-[22px] font-black tracking-tight text-white" dir="ltr">Tik Fynum</p>
+              </div>
             </main>
           )}
         </div>
@@ -3772,7 +3942,8 @@ export type TemplateStyle =
   | "gaming" | "cinematic" | "horror" | "classic" | "pink" | "fire"
   | "ice" | "gold" | "cyberpunk" | "anime" | "luxury" | "royal"
   | "space" | "ocean" | "forest" | "desert" | "crystal" | "neonNight"
-  | "pastel" | "retro" | "arabesque";
+  | "pastel" | "retro" | "arabesque"
+  | "volcano" | "candy" | "matrix" | "sunset" | "midnight" | "emerald" | "ruby" | "sapphire" | "amethyst" | "peach" | "mint" | "lavender" | "coral" | "turquoise" | "bronze" | "silver" | "obsidian" | "aurora" | "galaxy" | "jungle" | "sahara" | "arctic" | "sakura" | "bamboo" | "velvet" | "thunder" | "ocean2" | "flame2" | "rose2" | "violet2" | "lime2" | "sky2" | "sand2" | "berry" | "copper" | "pearl" | "onyx" | "jade";
 
 export const TEMPLATE_EVENTS: { key: TemplateEvent; ar: string; en: string; icon: string; sampleAr: string; sampleEn: string }[] = [
   { key: "gift", ar: "هدية", en: "Gift", icon: "🎁", sampleAr: "وردة ×10", sampleEn: "Rose ×10" },
@@ -3810,6 +3981,44 @@ export const TEMPLATE_STYLES: {
   { key: "pastel", ar: "باستيل", en: "Pastel", nameAr: "حلوى الباستيل", nameEn: "Pastel Candy", from: "#2e1065", to: "#701a3d", accent: "#f9a8d4", text: "#fdf2f8", anim: "tpl-float", shape: "pill" },
   { key: "retro", ar: "ريترو", en: "Retro", nameAr: "شريط الثمانينات", nameEn: "Eighties Tape", from: "#1a0b2e", to: "#4a1042", accent: "#fb7185", text: "#ffe4e6", anim: "tpl-shake", shape: "card" },
   { key: "arabesque", ar: "عربي مزخرف", en: "Arabesque", nameAr: "زخرفة الشرق", nameEn: "Eastern Ornament", from: "#0c1a12", to: "#134e2e", accent: "#d4af37", text: "#fef9e7", anim: "tpl-glow", shape: "banner" },
+  { key: "volcano", ar: "بركاني", en: "Volcano", nameAr: "ثوران الحمم", nameEn: "Lava Burst", from: "#1a0500", to: "#450a0a", accent: "#f97316", text: "#ffedd5", anim: "tpl-pop", shape: "pill" },
+  { key: "candy", ar: "حلوى", en: "Candy", nameAr: "مصاصة ملونة", nameEn: "Candy Pop", from: "#2b0a2e", to: "#500f4d", accent: "#f0abfc", text: "#fdf4ff", anim: "tpl-slide", shape: "card" },
+  { key: "matrix", ar: "ماتريكس", en: "Matrix", nameAr: "شيفرة خضراء", nameEn: "Green Code", from: "#001a05", to: "#052e12", accent: "#22c55e", text: "#dcfce7", anim: "tpl-glow", shape: "banner" },
+  { key: "sunset", ar: "غروب", en: "Sunset", nameAr: "أفق الغروب", nameEn: "Sunset Horizon", from: "#2b1005", to: "#7c2d12", accent: "#fbbf24", text: "#fff7ed", anim: "tpl-float", shape: "orb" },
+  { key: "midnight", ar: "منتصف الليل", en: "Midnight", nameAr: "ليل عميق", nameEn: "Deep Night", from: "#020617", to: "#172554", accent: "#93c5fd", text: "#eff6ff", anim: "tpl-shake", shape: "pill" },
+  { key: "emerald", ar: "زمردي", en: "Emerald", nameAr: "بريق الزمرد", nameEn: "Emerald Gleam", from: "#022c22", to: "#065f46", accent: "#34d399", text: "#ecfdf5", anim: "tpl-pop", shape: "card" },
+  { key: "ruby", ar: "ياقوتي", en: "Ruby", nameAr: "قلب الياقوت", nameEn: "Ruby Heart", from: "#2b0208", to: "#5b0a18", accent: "#fb7185", text: "#fff1f2", anim: "tpl-slide", shape: "banner" },
+  { key: "sapphire", ar: "ياقوت أزرق", en: "Sapphire", nameAr: "عمق الياقوت", nameEn: "Sapphire Depth", from: "#020a2b", to: "#0a2a5b", accent: "#60a5fa", text: "#eff6ff", anim: "tpl-glow", shape: "orb" },
+  { key: "amethyst", ar: "جمشتي", en: "Amethyst", nameAr: "وهج الجمشت", nameEn: "Amethyst Glow", from: "#1e0533", to: "#4c1d95", accent: "#c084fc", text: "#faf5ff", anim: "tpl-float", shape: "pill" },
+  { key: "peach", ar: "خوخي", en: "Peach", nameAr: "دفء الخوخ", nameEn: "Peach Warmth", from: "#2b1206", to: "#7c3a12", accent: "#fdba74", text: "#fff7ed", anim: "tpl-shake", shape: "card" },
+  { key: "mint", ar: "نعناعي", en: "Mint", nameAr: "نسمة نعناع", nameEn: "Mint Breeze", from: "#03211a", to: "#0b4f3a", accent: "#6ee7b7", text: "#ecfdf5", anim: "tpl-pop", shape: "banner" },
+  { key: "lavender", ar: "لافندر", en: "Lavender", nameAr: "حقل اللافندر", nameEn: "Lavender Field", from: "#1b1035", to: "#43307a", accent: "#c4b5fd", text: "#f5f3ff", anim: "tpl-slide", shape: "orb" },
+  { key: "coral", ar: "مرجاني", en: "Coral", nameAr: "شعاب مرجانية", nameEn: "Coral Reef", from: "#2b0d05", to: "#7c2d12", accent: "#fda4af", text: "#fff1f2", anim: "tpl-glow", shape: "pill" },
+  { key: "turquoise", ar: "فيروزي", en: "Turquoise", nameAr: "ماء فيروزي", nameEn: "Turquoise Water", from: "#02282b", to: "#0e4f57", accent: "#2dd4bf", text: "#f0fdfa", anim: "tpl-float", shape: "card" },
+  { key: "bronze", ar: "برونزي", en: "Bronze", nameAr: "درع برونزي", nameEn: "Bronze Shield", from: "#1f1305", to: "#57400f", accent: "#d97706", text: "#fef3c7", anim: "tpl-shake", shape: "banner" },
+  { key: "silver", ar: "فضي", en: "Silver", nameAr: "لمعة فضية", nameEn: "Silver Shine", from: "#111827", to: "#374151", accent: "#e5e7eb", text: "#f9fafb", anim: "tpl-pop", shape: "orb" },
+  { key: "obsidian", ar: "سبج", en: "Obsidian", nameAr: "حجر السبع", nameEn: "Obsidian Stone", from: "#030712", to: "#1f2937", accent: "#a78bfa", text: "#f5f3ff", anim: "tpl-slide", shape: "pill" },
+  { key: "aurora", ar: "شفق", en: "Aurora", nameAr: "شفق قطبي", nameEn: "Polar Aurora", from: "#02181f", to: "#134e4a", accent: "#5eead4", text: "#f0fdfa", anim: "tpl-glow", shape: "card" },
+  { key: "galaxy", ar: "مجرة", en: "Galaxy", nameAr: "درب التبانة", nameEn: "Milky Way", from: "#0b0620", to: "#312e81", accent: "#a5b4fc", text: "#eef2ff", anim: "tpl-float", shape: "banner" },
+  { key: "jungle", ar: "أدغال", en: "Jungle", nameAr: "قلب الأدغال", nameEn: "Jungle Heart", from: "#041a08", to: "#166534", accent: "#86efac", text: "#f0fdf4", anim: "tpl-shake", shape: "orb" },
+  { key: "sahara", ar: "صحاري", en: "Sahara", nameAr: "كثبان ذهبية", nameEn: "Golden Dunes", from: "#241503", to: "#92400e", accent: "#fcd34d", text: "#fffbeb", anim: "tpl-pop", shape: "pill" },
+  { key: "arctic", ar: "قطبي", en: "Arctic", nameAr: "جليد قطبي", nameEn: "Arctic Ice", from: "#082f49", to: "#155e75", accent: "#a5f3fc", text: "#ecfeff", anim: "tpl-slide", shape: "card" },
+  { key: "sakura", ar: "ساكورا", en: "Sakura", nameAr: "زهر الكرز", nameEn: "Cherry Blossom", from: "#2b0a1a", to: "#701a3d", accent: "#f9a8d4", text: "#fdf2f8", anim: "tpl-glow", shape: "banner" },
+  { key: "bamboo", ar: "خيزران", en: "Bamboo", nameAr: "غابة الخيزران", nameEn: "Bamboo Grove", from: "#0a1f0a", to: "#2d5a1e", accent: "#bef264", text: "#f7fee7", anim: "tpl-float", shape: "orb" },
+  { key: "velvet", ar: "مخملي", en: "Velvet", nameAr: "مخمل ليلي", nameEn: "Night Velvet", from: "#1a0525", to: "#4a0e4e", accent: "#e879f9", text: "#fdf4ff", anim: "tpl-shake", shape: "pill" },
+  { key: "thunder", ar: "رعدي", en: "Thunder", nameAr: "برق ورعد", nameEn: "Thunder Bolt", from: "#0f172a", to: "#334155", accent: "#facc15", text: "#fefce8", anim: "tpl-pop", shape: "card" },
+  { key: "ocean2", ar: "موجي", en: "Waves", nameAr: "موجة عاتية", nameEn: "Giant Wave", from: "#02203a", to: "#075985", accent: "#38bdf8", text: "#f0f9ff", anim: "tpl-slide", shape: "banner" },
+  { key: "flame2", ar: "جمر", en: "Ember", nameAr: "جمر متقد", nameEn: "Glowing Ember", from: "#1c0a02", to: "#7c2d12", accent: "#fb923c", text: "#fff7ed", anim: "tpl-glow", shape: "orb" },
+  { key: "rose2", ar: "ورد أحمر", en: "Red Rose", nameAr: "وردة حمراء", nameEn: "Red Rose", from: "#2b0208", to: "#881337", accent: "#fb7185", text: "#fff1f2", anim: "tpl-float", shape: "pill" },
+  { key: "violet2", ar: "بنفسجي", en: "Violet", nameAr: "بنفسج الليل", nameEn: "Night Violet", from: "#170533", to: "#5b21b6", accent: "#a78bfa", text: "#f5f3ff", anim: "tpl-shake", shape: "card" },
+  { key: "lime2", ar: "ليموني", en: "Lime", nameAr: "ليمون منعش", nameEn: "Fresh Lime", from: "#142b02", to: "#3f6212", accent: "#a3e635", text: "#f7fee7", anim: "tpl-pop", shape: "banner" },
+  { key: "sky2", ar: "سماوي", en: "Sky", nameAr: "سماء صافية", nameEn: "Clear Sky", from: "#082f49", to: "#0369a1", accent: "#7dd3fc", text: "#f0f9ff", anim: "tpl-slide", shape: "orb" },
+  { key: "sand2", ar: "رملي", en: "Sand", nameAr: "رمل ناعم", nameEn: "Soft Sand", from: "#29200e", to: "#713f12", accent: "#fde68a", text: "#fffbeb", anim: "tpl-glow", shape: "pill" },
+  { key: "berry", ar: "توتي", en: "Berry", nameAr: "توت بري", nameEn: "Wild Berry", from: "#24051f", to: "#701a4d", accent: "#f472b6", text: "#fdf2f8", anim: "tpl-float", shape: "card" },
+  { key: "copper", ar: "نحاسي", en: "Copper", nameAr: "نحاس لامع", nameEn: "Shiny Copper", from: "#241005", to: "#7c3f12", accent: "#fdba74", text: "#fff7ed", anim: "tpl-shake", shape: "banner" },
+  { key: "pearl", ar: "لؤلؤي", en: "Pearl", nameAr: "لؤلؤة البحر", nameEn: "Sea Pearl", from: "#1e293b", to: "#475569", accent: "#f1f5f9", text: "#f8fafc", anim: "tpl-pop", shape: "orb" },
+  { key: "onyx", ar: "عقيقي", en: "Onyx", nameAr: "عقيق أسود", nameEn: "Black Onyx", from: "#09090b", to: "#27272a", accent: "#d4d4d8", text: "#fafafa", anim: "tpl-slide", shape: "pill" },
+  { key: "jade", ar: "يشمي", en: "Jade", nameAr: "حجر اليشم", nameEn: "Jade Stone", from: "#02231c", to: "#065f46", accent: "#6ee7b7", text: "#ecfdf5", anim: "tpl-glow", shape: "card" },
 ];
 
 export type AlertTemplate = {
@@ -3831,7 +4040,7 @@ export const ALERT_TEMPLATES: AlertTemplate[] = [
       isNew: (si + ei * 2) % 7 === 0,
     })),
   ),
-  // 4 special-edition originals (21 styles x 8 events = 168, +4 = 172)
+  // 4 special-edition originals (59 styles x 8 events = 472, +4 = 476)
   { id: "special-gaming-gift", event: "gift" as TemplateEvent, style: "gaming" as TemplateStyle, popular: true, isNew: true, special: true },
   { id: "special-gold-subscribe", event: "subscribe" as TemplateEvent, style: "gold" as TemplateStyle, popular: true, isNew: true, special: true },
   { id: "special-arabesque-welcome", event: "welcome" as TemplateEvent, style: "arabesque" as TemplateStyle, popular: false, isNew: true, special: true },

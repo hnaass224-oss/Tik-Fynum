@@ -122,6 +122,7 @@ export function ChromaEditor({ lang }: { lang: "ar" | "en" }) {
   const [exportUrl, setExportUrl] = useState<string | null>(null);
   const [exportInfo, setExportInfo] = useState("");
   const [dragOver, setDragOver] = useState(false);
+  const [landingCompare, setLandingCompare] = useState(50);
   const [rotation, setRotation] = useState(0);
   const [outW, setOutW] = useState(100);
   const [outH, setOutH] = useState(100);
@@ -526,20 +527,52 @@ export function ChromaEditor({ lang }: { lang: "ar" | "en" }) {
           onDrop={(e) => { e.preventDefault(); setDragOver(false); const f = e.dataTransfer.files[0]; if (f) openFile(f); }}
           className={`rounded-[24px] border-2 border-dashed px-6 py-14 text-center transition ${dragOver ? "border-[#bfff3c] bg-[#bfff3c]/10" : "border-white/20 bg-white/[0.03]"}`}
         >
-          <p className="text-[52px]" aria-hidden="true">🎬</p>
-          <h2 className="mt-2 text-[22px] font-black text-white">{L("إزالة خلفية الفيديو", "Remove video background")}</h2>
+          <svg viewBox="0 0 24 24" className="mx-auto h-14 w-14 text-cyan-300" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 16V4m0 0 4.5 4.5M12 4 7.5 8.5" /><path d="M4 16v3a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-3" /></svg>
+          <h2 className="mt-3 text-[24px] font-black text-white">{L("اسحب الملف إلى هنا", "Drag the file here")}</h2>
           <p className="mx-auto mt-2 max-w-md text-[14.5px] leading-relaxed text-[#b8b8bc]">
-            {L("اسحب فيديو بخلفية خضراء أو ملوّنة وحطه هون، والمعالجة كلها على جهازك بدون رفع لخادم.", "Drag a green-screen or colored-background video here — all processing stays on your device, nothing is uploaded.")}
+            {L("فيديو بخلفية خضراء أو ملوّنة، ونشيل الخلفية ونصدّره شفافاً لبثك — والمعالجة كلها على جهازك بدون رفع لخادم.", "A green-screen or colored-background video — we remove the background and export it transparent for your stream, all on your device.")}
           </p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-            <label className="btn-lime cursor-pointer rounded-xl px-6 py-3 text-[15px] font-black text-black">
-              {L("اختيار ملف فيديو", "Choose a video file")}
-              <input type="file" accept="video/*" className="hidden" aria-label={L("اختيار ملف فيديو", "Choose a video file")}
+            <label className="cursor-pointer rounded-xl bg-cyan-400 px-7 py-3 text-[15px] font-black text-black transition hover:brightness-110">
+              {L("اختر ملفاً", "Choose a file")}
+              <input type="file" accept="video/*" className="hidden" aria-label={L("اختر ملفاً", "Choose a file")}
                 onChange={(e) => { const f = e.target.files?.[0]; if (f) openFile(f); }} />
             </label>
             <button type="button" onClick={openDemo} className="rounded-xl border border-white/25 px-6 py-3 text-[15px] font-bold text-white transition hover:bg-white/10">
-              ▶ {L("فيديو تجريبي", "Demo video")}
+              ▶ {L("جرّب بفيديو تجريبي", "Try a demo video")}
             </button>
+          </div>
+          <div className="mx-auto mt-6 flex max-w-lg flex-wrap items-center justify-center gap-1.5" dir="ltr">
+            <span className="text-[12px] font-bold text-[#9a9aa0]">{L("فيديو:", "Video:")}</span>
+            {["MP4", "MOV", "ProRes", "WEBM", "MKV", "GIF"].map((f) => <span key={f} className="rounded-md bg-white/[0.07] px-2 py-0.5 text-[11.5px] font-black text-white/85">{f}</span>)}
+            <span className="ms-2 text-[12px] font-bold text-[#9a9aa0]">{L("صورة أو لوغو:", "Image or logo:")}</span>
+            {["PNG", "JPG", "WEBP", "AVIF"].map((f) => <span key={f} className="rounded-md bg-white/[0.07] px-2 py-0.5 text-[11.5px] font-black text-white/85">{f}</span>)}
+          </div>
+          <p className="mt-3 text-[12.5px] font-semibold text-[#9a9aa0]">{L("الفيديو حتى دقيقتين وبدقة 4K — والتصدير الشفاف مجاني بالكامل.", "Video up to two minutes at 4K — transparent export is fully free.")}</p>
+          <div className="relative mx-auto mt-8 max-w-lg select-none overflow-hidden rounded-2xl border border-white/12" aria-label={L("مقارنة قبل وبعد", "Before and after compare")}>
+            <div className="flex h-[190px] items-center justify-center bg-[linear-gradient(135deg,#16a34a,#15803d)]">
+              <svg viewBox="0 0 24 24" className="h-24 w-24 text-amber-300 drop-shadow-[0_6px_16px_rgba(0,0,0,0.45)]" fill="currentColor" aria-hidden="true"><path d="M3 18h18M4 16 2.8 7.5 8 11l4-6.5L16 11l5.2-3.5L20 16H4Z" /></svg>
+            </div>
+            <div className="absolute inset-0 flex h-[190px] items-center justify-center [background:repeating-conic-gradient(#1f2937_0%_25%,#111827_0%_50%)_0_0/22px_22px]" style={{ clipPath: `inset(0 ${100 - landingCompare}% 0 0)` }}>
+              <svg viewBox="0 0 24 24" className="h-24 w-24 text-amber-300 drop-shadow-[0_6px_16px_rgba(0,0,0,0.45)]" fill="currentColor" aria-hidden="true"><path d="M3 18h18M4 16 2.8 7.5 8 11l4-6.5L16 11l5.2-3.5L20 16H4Z" /></svg>
+            </div>
+            <span className="absolute start-3 top-3 rounded-md bg-black/65 px-2.5 py-1 text-[11.5px] font-black text-white">{L("قبل", "Before")}</span>
+            <span className="absolute end-3 top-3 rounded-md bg-black/65 px-2.5 py-1 text-[11.5px] font-black text-white">{L("بعد", "After")}</span>
+            <span className="absolute top-0 h-full w-[3px] bg-white shadow-[0_0_12px_rgba(255,255,255,0.8)]" style={{ insetInlineStart: `${landingCompare}%` }} aria-hidden="true" />
+          </div>
+          <input type="range" min={0} max={100} value={landingCompare} onChange={(e) => setLandingCompare(Number(e.target.value))}
+            aria-label={L("مقبض مقارنة قبل وبعد", "Before after compare handle")} className="mx-auto mt-3 block w-full max-w-lg accent-cyan-300" />
+          <div className="mx-auto mt-6 grid max-w-lg gap-2.5 text-start sm:grid-cols-3">
+            {[
+              { t: L("شفافية حقيقية", "Real transparency"), d: L("قناة ألفا نظيفة للبث بدون مربع أسود.", "Clean alpha channel for your stream, no black box.") },
+              { t: L("أي خلفية تقريباً", "Almost any background"), d: L("أخضر أو أي لون تختاره بالقطّارة.", "Green or any color you pick with the eyedropper.") },
+              { t: L("ملفك لا يغادر جهازك", "Your file stays on device"), d: L("المعالجة والتصدير محلياً، بدون رفع.", "Processing and export are local, no upload.") },
+            ].map((f) => (
+              <div key={f.t} className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3.5">
+                <p className="text-[14px] font-black text-white">{f.t}</p>
+                <p className="mt-1 text-[12.5px] leading-relaxed text-[#9a9aa0]">{f.d}</p>
+              </div>
+            ))}
           </div>
           <ol className="mx-auto mt-8 grid max-w-lg gap-2 text-start text-[14px] text-white/85 sm:grid-cols-3">
             {[L("١ · ارفع الفيديو", "1 · Upload"), L("٢ · عدّل الإزالة", "2 · Tune removal"), L("٣ · صدّر شفافاً مجاناً", "3 · Export transparent, free")].map((s) => (

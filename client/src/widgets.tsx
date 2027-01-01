@@ -922,7 +922,7 @@ export function FollowersCountDesign({ lang, variant, count, demo, title, color,
 
 /** Card in the reference structure: title, big preview with arrows + demo badge, design picker, link row. */
 export function OverlayCard({
-  lang, title, icon, designs, active, onSelect, link, copied, onCopy, onTest, soundOn, onToggleSound, demo, children, note, onSettings,
+  lang, title, icon, designs, active, onSelect, link, copied, onCopy, onTest, soundOn, onToggleSound, demo, children, note, onSettings, isNew,
 }: {
   lang: "ar" | "en";
   title: string;
@@ -940,6 +940,7 @@ export function OverlayCard({
   children: ReactNode;
   note?: string;
   onSettings?: () => void;
+  isNew?: boolean;
 }) {
   const ar = lang === "ar";
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -954,7 +955,7 @@ export function OverlayCard({
         <h2 className="flex items-center gap-2 text-[17px] font-black text-white">
           <span aria-hidden="true">{icon}</span>{title}
         </h2>
-        <span className="rounded-full bg-[#bfff3c]/15 px-3 py-1 text-[12px] font-black text-[#bfff3c]">Tik Fynum</span>
+        <span className="flex items-center gap-1.5">{isNew && <span className="rounded-full bg-cyan-400 px-2.5 py-1 text-[11px] font-black text-black">{ar ? "جديد" : "New"}</span>}<span className="rounded-full bg-emerald-500/15 px-3 py-1 text-[12px] font-black text-emerald-300">{ar ? "مجاني" : "Free"}</span></span>
       </header>
       <div className="relative flex min-h-[340px] items-center justify-center bg-[radial-gradient(70%_80%_at_50%_20%,#16263f,#0b1220_75%)] px-12 py-8">
         {demo && (
