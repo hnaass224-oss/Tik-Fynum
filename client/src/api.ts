@@ -1,15 +1,13 @@
-// Standalone action client: POSTs { action, args } to ./actions.
-type AnyArgs = Record<string, unknown>;
-async function call(action: string, args: AnyArgs): Promise<unknown> {
-  const res = await fetch("./actions", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ action, args: args ?? {} }),
-  });
-  if (!res.ok) throw new Error(`action ${action} failed: ${res.status}`);
-  return res.json();
-}
-export const api = new Proxy(
-  {},
-  { get: (_t, prop: string) => (args: AnyArgs) => call(prop, args) },
-) as Record<string, (args: AnyArgs) => Promise<never>>;
+// Standalone RPC client: POST {action, args} to ./actions.
+export const api: any = new Proxy({}, {
+  get: (_t, action: string) => async (args: unknown = {}) => {
+    const res = await fetch("./actions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action, args }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error((data as any)?.error || `Request failed (${res.status})`);
+    return data;
+  },
+});

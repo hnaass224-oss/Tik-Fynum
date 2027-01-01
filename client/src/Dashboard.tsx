@@ -74,7 +74,7 @@ const CFG0: ToolCfg = { design: 0, font: 18, opacity: 90, color: "#bfff3c", show
 function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange: (v: boolean) => void }) {
   return (
     <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)}
-      className={`relative h-7 w-12 shrink-0 rounded-full transition ${on ? "bg-[#bfff3c]" : "bg-white/15"}`}>
+      className={`relative h-7 w-12 shrink-0 rounded-full transition ${on ? "bg-sky-400" : "bg-white/15"}`}>
       <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${on ? "start-6" : "start-1"}`} />
     </button>
   );
@@ -125,6 +125,10 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
   const setList = (id: string, list: string[]) =>
     patch({ ...data, toolTexts: { ...(data.toolTexts ?? {}), [`sec:ov-${id}-list`]: JSON.stringify(list.slice(0, 30)) } });
   const [draft, setDraft] = useState("");
+  const [collapsed, setCollapsed] = useState(false);
+  const [light, setLight] = useState(false);
+  const [previewHidden, setPreviewHidden] = useState(false);
+  const [tab, setTab] = useState<"design" | "settings">("design");
   const token = tokenQ.data?.token ?? "";
   const linkFor = (id: string) =>
     `${window.location.origin}${window.location.pathname}#overlay=${token}&tool=${id}`;
@@ -139,11 +143,11 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
       <div className="flex items-center gap-3 px-2">
         <img src={logoImg} alt="Tik Fynum" className="h-11 w-11 rounded-full object-cover" />
         <p className="text-[18px] font-black" dir="ltr">Tik Fynum</p>
-        <span className="ms-auto rounded-full bg-[#bfff3c]/15 px-2.5 py-1 text-[11px] font-black text-[#bfff3c]">{L("مجاني", "Free")}</span>
+        <span className="ms-auto rounded-full bg-amber-400/20 px-2.5 py-1 text-[11px] font-black text-amber-300">{L("مجاني", "Free")}</span>
       </div>
       <input value={search} onChange={(e) => setSearch(e.target.value)}
         aria-label={L("بحث في الأقسام", "Search sections")} placeholder={L("بحث…", "Search…")}
-        className="mt-4 h-10 w-full rounded-xl border border-white/12 bg-white/[0.04] px-3 text-[13.5px] text-white placeholder:text-zinc-500 outline-none focus:border-[#bfff3c]/50" />
+        className="mt-4 h-10 w-full rounded-xl border border-white/12 bg-white/[0.04] px-3 text-[13.5px] text-white placeholder:text-zinc-500 outline-none focus:border-sky-400/50" />
       <nav aria-label={L("الأقسام", "Sections")} className="mt-2">
         {GROUPS.map((g) => {
           const pages = g.pages.filter((p) => !search.trim() || p.ar.includes(search.trim()) || p.en.toLowerCase().includes(search.trim().toLowerCase()));
@@ -154,7 +158,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
               <div className="mt-1.5 space-y-1">
                 {pages.map((p) => (
                   <button key={p.id} type="button" onClick={() => go(p.id)} aria-current={page === p.id ? "page" : undefined}
-                    className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start text-[14.5px] transition ${page === p.id ? "bg-[#bfff3c]/15 font-black text-white" : "font-medium text-zinc-300 hover:bg-white/[0.05]"}`}>
+                    className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start text-[14.5px] transition ${page === p.id ? "bg-sky-400/15 font-black text-white" : "font-medium text-zinc-300 hover:bg-white/[0.05]"}`}>
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/[0.06] text-[15px]" aria-hidden="true">{p.icon}</span>
                     <span className="truncate">{L(p.ar, p.en)}</span>
                   </button>
@@ -166,7 +170,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
       </nav>
       <div className="mt-auto space-y-2 pt-6">
         <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-3.5 py-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#bfff3c]/20 text-[16px] font-black text-[#bfff3c]">{session.name.slice(0, 1)}</span>
+          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-sky-400/20 text-[16px] font-black text-sky-300">{session.name.slice(0, 1)}</span>
           <div className="min-w-0">
             <p className="truncate text-[14px] font-bold">{session.name}</p>
             <p className="truncate text-[11.5px] text-zinc-400" dir="ltr">{session.email}</p>
@@ -186,7 +190,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
       <input readOnly value={token ? linkFor(id) : L("عم يتجهز الرابط…", "Preparing link…")} aria-label={L("رابط التركيبة", "Overlay link")} dir="ltr"
         className="min-w-0 flex-1 rounded-xl border border-white/12 bg-black/40 px-3 py-2.5 text-[12px] text-zinc-300" />
       <button type="button" disabled={!token} onClick={() => copy(id)}
-        className="shrink-0 rounded-xl bg-[#bfff3c] px-4 text-[13px] font-black text-black disabled:opacity-40">
+        className="shrink-0 rounded-xl bg-sky-400 px-4 text-[13px] font-black text-black disabled:opacity-40">
         {copied === id ? L("اننسخ ✓", "Copied ✓") : L("نسخ الرابط", "Copy link")}
       </button>
       <a href={token ? linkFor(id) : undefined} target="_blank" rel="noreferrer" aria-label={L("فتح التركيبة", "Open overlay")}
@@ -245,20 +249,35 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
     return (
       <main className="card-in space-y-4 pt-1">
         <div className="flex items-center gap-3">
-          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#bfff3c]/15 text-[22px]" aria-hidden="true">{p.icon}</span>
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-400/15 text-[22px]" aria-hidden="true">{p.icon}</span>
           <div>
-            <h1 className="text-[24px] font-black sm:text-[28px]">{L(p.ar, p.en)}</h1>
+            <h1 className="text-[26px] font-black italic tracking-tight sm:text-[32px]">{L(p.ar, p.en)}</h1>
             <p className="text-[13px] text-zinc-400">{L("كل شي مجاني — بدون اشتراك.", "Everything free — no subscription.")}</p>
           </div>
         </div>
-        {preview(p, cfg)}
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={() => setPreviewHidden((v) => !v)} className="h-9 rounded-full border border-white/15 px-4 text-[12.5px] font-bold">
+            {previewHidden ? L("إظهار المعاينة", "Show preview") : L("إخفاء المعاينة", "Hide preview")}
+          </button>
+          <button type="button" onClick={() => { const el = document.getElementById("ov-preview"); el?.requestFullscreen?.().catch(() => {}); }}
+            className="flex h-9 items-center rounded-full border border-white/15 px-4 text-[12.5px] font-bold">{L("ملء الشاشة", "Fullscreen")}</button>
+        </div>
+        {!previewHidden && <div id="ov-preview" className="bg-transparent">{preview(p, cfg)}</div>}
         <section className="rounded-[24px] border border-white/10 bg-white/[0.03] p-5" aria-label={L("الإعدادات", "Settings")}>
-          <h2 className="text-[16px] font-black">{L("الإعدادات", "Settings")}</h2>
+          <div className="flex items-center gap-2">
+            <h2 className="text-[16px] font-black italic">{L("الإعدادات", "Settings")}</h2>
+            <div className="ms-auto flex gap-1.5" role="tablist" aria-label={L("تبويبات الإعدادات", "Settings tabs")}>
+              {([["design", L("التصميم", "Design")], ["settings", L("التحكم", "Controls")]] as ["design" | "settings", string][]).map(([k, label]) => (
+                <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+                  className={`rounded-full px-4 py-2 text-[12.5px] font-black ${tab === k ? "bg-sky-400 text-black" : "bg-white/10 text-white"}`}>{label}</button>
+              ))}
+            </div>
+          </div>
           {p.id === "alerts" && (
             <div className="mt-3 flex flex-wrap gap-2">
               {ALERT_TYPES.map((t) => (
                 <button key={t} type="button" onClick={() => setCfg(p.id, { title: t })}
-                  className={`rounded-full px-4 py-2 text-[13px] font-black ${cfg.title === t ? "bg-[#bfff3c] text-black" : "bg-white/10 text-white"}`}>{t}</button>
+                  className={`rounded-full px-4 py-2 text-[13px] font-black ${cfg.title === t ? "bg-sky-400 text-black" : "bg-white/10 text-white"}`}>{t}</button>
               ))}
             </div>
           )}
@@ -266,7 +285,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
             <div className="mt-3 flex flex-wrap gap-2">
               {WIDGETS.map((t) => (
                 <button key={t} type="button" onClick={() => setCfg(p.id, { title: t })}
-                  className={`rounded-full px-4 py-2 text-[13px] font-black ${cfg.title === t ? "bg-[#bfff3c] text-black" : "bg-white/10 text-white"}`}>{t}</button>
+                  className={`rounded-full px-4 py-2 text-[13px] font-black ${cfg.title === t ? "bg-sky-400 text-black" : "bg-white/10 text-white"}`}>{t}</button>
               ))}
             </div>
           )}
@@ -277,7 +296,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
               <div className="flex flex-wrap gap-2">
                 {[L("مداري ثلاثي","Orbital 3D"),L("قائمة مكدسة","Stacked menu"),L("انزلاق","Slide"),L("لوحة بث","Stream panel"),L("سكة نيون","Neon rail"),L("عدّاد","Counter"),L("بسيط","Minimal")].map((t, i) => (
                   <button key={t} type="button" onClick={() => setCfg(p.id, { design: i, title: t })}
-                    className={`rounded-full px-4 py-2 text-[13px] font-black ${cfg.design === i ? "bg-[#bfff3c] text-black" : "bg-white/10 text-white"}`}>{t}</button>
+                    className={`rounded-full px-4 py-2 text-[13px] font-black ${cfg.design === i ? "bg-sky-400 text-black" : "bg-white/10 text-white"}`}>{t}</button>
                 ))}
               </div>
               <p className="text-[13px] font-bold text-zinc-300">{L("عناصر القائمة (حتى 10)", "Menu items (up to 10)")}</p>
@@ -295,13 +314,37 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
                   className="min-w-0 flex-1 rounded-xl border border-white/15 bg-black/40 px-3 py-2.5 text-[14px] text-white" />
                 <button type="button" disabled={!draft.trim() || listOf(p.id).length >= 10}
                   onClick={() => { setList(p.id, [...listOf(p.id), draft.trim()]); setDraft(""); }}
-                  className="shrink-0 rounded-xl bg-[#bfff3c] px-4 text-[13px] font-black text-black disabled:opacity-40">+ {L("إضافة", "Add")}</button>
+                  className="shrink-0 rounded-xl bg-sky-400 px-4 text-[13px] font-black text-black disabled:opacity-40">+ {L("إضافة", "Add")}</button>
               </div>
               <div className="flex flex-wrap gap-2">
                 {[L("خلفيات","Backgrounds"),L("ملاحظات بث","Stream notes"),L("قلوب صاعدة","Rising hearts"),L("قلوب أعلام","Flag hearts"),L("تأثيرات شاشة","Screen effects"),L("شاشات انتظار","Waiting screens")].map((t) => (
                   <button key={t} type="button" onClick={() => setCfg(p.id, { title: t })}
-                    className="rounded-full border border-white/20 px-4 py-2 text-[13px] font-bold text-white">{t}</button>
+                    className={`rounded-full px-4 py-2 text-[13px] font-bold ${cfg.title === t ? "bg-sky-400 text-black" : "border border-white/20 text-white"}`}>{t}</button>
                 ))}
+              </div>
+              <div className="grid gap-3 sm:grid-cols-3">
+                {([[L("الكثافة", "Density"), "font"], [L("السرعة", "Speed"), "duration"], [L("الحجم / الشدة", "Size / intensity"), "opacity"]] as [string, "font" | "duration" | "opacity"][]).map(([label, key]) => (
+                  <label key={key} className="block">
+                    <span className="mb-1.5 block text-[13px] font-bold text-zinc-300">{label}: {cfg[key]}</span>
+                    <input type="range" min={key === "opacity" ? 0 : 2} max={key === "opacity" ? 100 : 40} value={cfg[key]} aria-label={label}
+                      onChange={(e) => setCfg(p.id, { [key]: Number(e.target.value) })} className="w-full accent-sky-400" />
+                  </label>
+                ))}
+              </div>
+              <div className="flex flex-wrap gap-1.5" aria-label={L("اختيار علم", "Pick a flag")}>
+                {FLAGS.map((f) => (
+                  <button key={f} type="button" aria-label={`${L("علم", "Flag")} ${f}`} onClick={() => setList(`${p.id}-flag`, [f])}
+                    className={`rounded-xl px-2.5 py-1.5 text-[20px] ${listOf(`${p.id}-flag`)[0] === f ? "bg-sky-400/25 ring-1 ring-sky-300" : "bg-white/[0.04]"}`}>{f}</button>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[13px] font-bold text-zinc-300">{L("جانب الشاشة", "Screen side")}:</span>
+                {[L("يمين", "Right"), L("يسار", "Left"), L("أعلى", "Top"), L("أسفل", "Bottom")].map((t) => (
+                  <button key={t} type="button" onClick={() => setList(`${p.id}-side`, [t])}
+                    className={`rounded-full px-3.5 py-1.5 text-[12.5px] font-black ${listOf(`${p.id}-side`)[0] === t ? "bg-sky-400 text-black" : "bg-white/10 text-white"}`}>{t}</button>
+                ))}
+                <span className="ms-2 text-[13px] font-bold text-zinc-300">{L("تدرج", "Gradient")}:</span>
+                <Toggle label={L("تدرج", "Gradient")} on={listOf(`${p.id}-gradient`)[0] === "on"} onChange={(v) => setList(`${p.id}-gradient`, v ? ["on"] : [])} />
               </div>
             </div>
           )}
@@ -323,15 +366,27 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
                   className="min-w-0 flex-1 rounded-xl border border-white/15 bg-black/40 px-3 py-2.5 text-[14px] text-white" />
                 <button type="button" disabled={!draft.trim()}
                   onClick={() => { setList(p.id, [...listOf(p.id), draft.trim()]); setDraft(""); }}
-                  className="shrink-0 rounded-xl bg-[#bfff3c] px-4 text-[13px] font-black text-black disabled:opacity-40">+ {L("إضافة", "Add")}</button>
+                  className="shrink-0 rounded-xl bg-sky-400 px-4 text-[13px] font-black text-black disabled:opacity-40">+ {L("إضافة", "Add")}</button>
               </div>
+            </div>
+          )}
+          {(p.id === "live-summaries" || p.id === "live-start-alerts") && (
+            <div className="mt-4 space-y-2">
+              <p className="text-[13.5px] leading-relaxed text-zinc-400">
+                {p.id === "live-summaries"
+                  ? L("ملخص كل بث (مشاهدون، هدايا، متابعون جدد) بيظهر هون بعد أول بث مربوط.", "Each stream summary (viewers, gifts, new followers) appears here after your first connected stream.")
+                  : L("تنبيه بينبعت لمتابعيك عند بدء البث. فعّله وخصّص نصه.", "An alert sent to followers when you go live. Enable it and customize its text.")}
+              </p>
+              <input value={cfg.title} onChange={(e) => setCfg(p.id, { title: e.target.value })}
+                aria-label={L("نص التنبيه", "Alert text")} placeholder={L("نص التنبيه…", "Alert text…")}
+                className="w-full rounded-xl border border-white/15 bg-black/40 px-3 py-2.5 text-[14px] text-white" />
             </div>
           )}
           {p.id === "tts" && (
             <div className="mt-4 flex flex-wrap gap-2">
               <button type="button" onClick={() => {
                 try { const u = new SpeechSynthesisUtterance(ar ? "أهلاً فيك في بث Tik Fynum" : "Welcome to the Tik Fynum stream"); u.lang = ar ? "ar-SA" : "en-US"; speechSynthesis.speak(u); } catch { /* no speech */ }
-              }} className="h-11 rounded-xl bg-[#bfff3c] px-6 text-[14px] font-black text-black">🔊 {L("جرّب الصوت", "Test voice")}</button>
+              }} className="h-11 rounded-xl bg-sky-400 px-6 text-[14px] font-black text-black">🔊 {L("جرّب الصوت", "Test voice")}</button>
             </div>
           )}
           {p.id === "gift-video" && (
@@ -408,7 +463,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
             {Array.from({ length: designs }, (_, i) => (
               <button key={i} type="button" aria-label={`${L("تصميم", "Design")} ${i + 1}`} aria-pressed={cfg.design === i}
                 onClick={() => setCfg(p.id, { design: i })}
-                className={`h-12 rounded-xl border text-[13px] font-black transition ${cfg.design === i ? "border-[#bfff3c] bg-[#bfff3c]/15 text-white" : "border-white/12 bg-white/[0.03] text-zinc-400"}`}
+                className={`h-12 rounded-xl border text-[13px] font-black transition ${cfg.design === i ? "border-sky-400 bg-sky-400/15 text-white" : "border-white/12 bg-white/[0.03] text-zinc-400"}`}
                 style={{ boxShadow: cfg.design === i ? `inset 0 -3px 0 ${COLORS[i % COLORS.length]}` : undefined }}>
                 {i + 1}
               </button>
@@ -418,17 +473,17 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
             <label className="block">
               <span className="mb-1.5 block text-[13px] font-bold text-zinc-300">{L("حجم الخط", "Font size")}: {cfg.font}</span>
               <input type="range" min={12} max={36} value={cfg.font} aria-label={L("حجم الخط", "Font size")}
-                onChange={(e) => setCfg(p.id, { font: Number(e.target.value) })} className="w-full accent-[#bfff3c]" />
+                onChange={(e) => setCfg(p.id, { font: Number(e.target.value) })} className="w-full accent-sky-400" />
             </label>
             <label className="block">
               <span className="mb-1.5 block text-[13px] font-bold text-zinc-300">{L("شفافية الخلفية", "Background opacity")}: {cfg.opacity}%</span>
               <input type="range" min={0} max={100} value={cfg.opacity} aria-label={L("شفافية الخلفية", "Background opacity")}
-                onChange={(e) => setCfg(p.id, { opacity: Number(e.target.value) })} className="w-full accent-[#bfff3c]" />
+                onChange={(e) => setCfg(p.id, { opacity: Number(e.target.value) })} className="w-full accent-sky-400" />
             </label>
             <label className="block">
               <span className="mb-1.5 block text-[13px] font-bold text-zinc-300">{L("المدة (ثوانٍ)", "Duration (sec)")}: {cfg.duration}</span>
               <input type="range" min={2} max={30} value={cfg.duration} aria-label={L("المدة", "Duration")}
-                onChange={(e) => setCfg(p.id, { duration: Number(e.target.value) })} className="w-full accent-[#bfff3c]" />
+                onChange={(e) => setCfg(p.id, { duration: Number(e.target.value) })} className="w-full accent-sky-400" />
             </label>
           </div>
           <p className="mt-4 text-[13px] font-bold text-zinc-300">{L("اللون", "Color")}</p>
@@ -455,7 +510,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
             <button type="button" onClick={() => setTestKey((n) => n + 1)}
-              className="h-11 rounded-xl bg-[#bfff3c] px-6 text-[14px] font-black text-black">{L("▶ تجربة", "▶ Test")}</button>
+              className="h-11 rounded-xl bg-sky-400 px-6 text-[14px] font-black text-black">{L("▶ تجربة", "▶ Test")}</button>
             <span className="flex items-center text-[12.5px] font-bold text-zinc-400" role="status">
               {saveM.isPending ? L("عم ينحفظ…", "Saving…") : L("بينحفظ تلقائياً ✓", "Saved automatically ✓")}
             </span>
@@ -472,7 +527,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
     const list = GAMES.filter((g) => !q || g.includes(q));
     return (
       <main className="card-in space-y-4 pt-1">
-        <h1 className="text-[24px] font-black sm:text-[28px]">{L(p.ar, p.en)}</h1>
+        <h1 className="text-[26px] font-black italic tracking-tight sm:text-[32px]">{L(p.ar, p.en)}</h1>
         <p className="text-[13.5px] text-zinc-400">{L("24 لعبة بث تفاعلية — كلها مجانية برابط شفاف.", "24 interactive stream games — all free with a transparent link.")}</p>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {list.map((g, i) => (
@@ -482,7 +537,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
               <p className="mt-3 text-[15px] font-black">{g}</p>
               <div className="mt-2.5 flex gap-2">
                 <button type="button" onClick={() => { setCfg(p.id, { title: g }); setTestKey((n) => n + 1); }}
-                  className="h-9 flex-1 rounded-lg bg-[#bfff3c] text-[12.5px] font-black text-black">{L("استخدام", "Use")}</button>
+                  className="h-9 flex-1 rounded-lg bg-sky-400 text-[12.5px] font-black text-black">{L("استخدام", "Use")}</button>
                 <button type="button" disabled={!token} onClick={() => copy(`${p.id}-${i}`)}
                   className="h-9 flex-1 rounded-lg border border-white/20 text-[12.5px] font-bold disabled:opacity-40">
                   {copied === `${p.id}-${i}` ? "✓" : L("نسخ الرابط", "Copy link")}
@@ -491,7 +546,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
             </div>
           ))}
         </div>
-        {cfg.title && <p className="text-[13.5px] font-bold text-[#bfff3c]">{L("اللعبة المختارة", "Selected game")}: {cfg.title}</p>}
+        {cfg.title && <p className="text-[13.5px] font-bold text-sky-300">{L("اللعبة المختارة", "Selected game")}: {cfg.title}</p>}
         {linkRow(p.id)}
       </main>
     );
@@ -507,10 +562,10 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
     ];
     return (
       <main className="card-in space-y-4 pt-1">
-        <section className="relative overflow-hidden rounded-[28px] border border-[#bfff3c]/30 p-6 sm:p-8"
+        <section className="relative overflow-hidden rounded-[28px] border border-sky-400/30 p-6 sm:p-8"
           style={{ background: "radial-gradient(120% 160% at 85% 0%, #1d3a08 0%, #0b0f06 55%, #07070c 100%)" }}>
-          <p className="text-[12px] font-bold tracking-wide text-[#bfff3c]">Tik Fynum · {L("استوديو صانع المحتوى", "Creator studio")}</p>
-          <h1 className="mt-2 text-[34px] font-black leading-tight sm:text-[44px]">{L(`أهلاً ${session.name}`, `Welcome ${session.name}`)}</h1>
+          <p className="text-[12px] font-bold tracking-wide text-sky-300">Tik Fynum · {L("استوديو صانع المحتوى", "Creator studio")}</p>
+          <h1 className="mt-2 text-[34px] font-black italic leading-tight tracking-tight sm:text-[46px]">{L(`أهلاً ${session.name}`, `Welcome ${session.name}`)}</h1>
           <p className="mt-2 max-w-[520px] text-[15px] leading-relaxed text-[#c9c9cd]">
             {L("مساحة بثك الجديدة: تركيبات وألعاب وتنبيهات بروابط شفافة — وكل شي مجاني.", "Your new stream space: overlays, games and alerts with transparent links — everything free.")}
           </p>
@@ -535,8 +590,8 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
               [L("انسخ الرابط لبثك", "Copy the link to your stream"), "widgets"],
             ] as [string, string][]).map(([label, id], i) => (
               <li key={id}>
-                <button type="button" onClick={() => go(id)} className="flex w-full items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3.5 text-start transition hover:border-[#bfff3c]/40">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#bfff3c] text-[14px] font-black text-black">{i + 1}</span>
+                <button type="button" onClick={() => go(id)} className="flex w-full items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3.5 text-start transition hover:border-sky-400/40">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sky-400 text-[14px] font-black text-black">{i + 1}</span>
                   <span className="text-[14px] font-bold">{label}</span>
                 </button>
               </li>
@@ -551,7 +606,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
               const p = ALL_PAGES.find((x) => x.id === id)!;
               return (
                 <button key={id} type="button" onClick={() => go(id)}
-                  className="rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-4 text-center transition hover:border-[#bfff3c]/40">
+                  className="rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-4 text-center transition hover:border-sky-400/40">
                   <span className="block text-[24px]" aria-hidden="true">{p.icon}</span>
                   <span className="mt-1.5 block text-[13px] font-black">{L(p.ar, p.en)}</span>
                 </button>
@@ -571,7 +626,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
             <h2 className="text-[17px] font-black">{L("أفضل المهدين", "Top gifters")}</h2>
             <div className="mt-3 flex gap-2">
               {[L("اليوم", "Today"), L("7 أيام", "7 days"), L("30 يوم", "30 days")].map((t, i) => (
-                <span key={t} className={`rounded-full px-4 py-2 text-[12.5px] font-black ${i === 0 ? "bg-[#bfff3c] text-black" : "bg-white/10 text-zinc-300"}`}>{t}</span>
+                <span key={t} className={`rounded-full px-4 py-2 text-[12.5px] font-black ${i === 0 ? "bg-sky-400 text-black" : "bg-white/10 text-zinc-300"}`}>{t}</span>
               ))}
             </div>
             <p className="mt-3 text-[13.5px] text-zinc-400">{L("لسا ما في بيانات هدايا — بتظهر بعد أول بث مربوط.", "No gift data yet — it appears after your first connected stream.")}</p>
@@ -583,9 +638,9 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
 
   const current = ALL_PAGES.find((p) => p.id === page) ?? ALL_PAGES[0]!;
   return (
-    <div dir={ar ? "rtl" : "ltr"} className="min-h-dvh bg-[#0b0b0d] text-[#f5f5f4]">
+    <div dir={ar ? "rtl" : "ltr"} className={`min-h-dvh text-[#f5f5f4] ${light ? "bg-[#e8eef7] !text-[#0b1220]" : ""}`} style={light ? undefined : { background: "radial-gradient(90% 60% at 50% 0%, #0b2a44 0%, #05070f 55%)" }}>
       <div className="mx-auto flex w-full max-w-[1440px]">
-        <aside className="sticky top-0 hidden h-dvh w-[272px] shrink-0 border-e border-white/10 bg-[#0e0e11] lg:block">{sidebar}</aside>
+        <aside className={`sticky top-0 hidden h-dvh shrink-0 border-e border-white/10 bg-[#070d1a]/90 transition-all lg:block ${collapsed ? "w-[76px]" : "w-[272px]"}`}>{sidebar}</aside>
         {drawer && (
           <div className="fixed inset-0 z-40 lg:hidden">
             <button type="button" aria-label={L("إغلاق القائمة", "Close menu")} onClick={() => setDrawer(false)} className="absolute inset-0 bg-black/70" />
@@ -599,7 +654,26 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
             <img src={logoImg} alt="Tik Fynum" className="h-9 w-9 rounded-full object-cover" />
             <p className="text-[16px] font-black" dir="ltr">Tik Fynum</p>
           </div>
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => setCollapsed((v) => !v)} aria-label={L("طي القائمة", "Collapse menu")}
+              className="hidden h-10 w-10 items-center justify-center rounded-full border border-white/15 text-[15px] lg:flex">{collapsed ? "»" : "«"}</button>
+            <span className="rounded-full bg-amber-400 px-3.5 py-1.5 text-[11.5px] font-black tracking-wide text-black">● {L("بانتظار البث", "WAITING FOR LIVE")}</span>
+            <button type="button" onClick={() => go("kick")} className="h-10 rounded-full bg-sky-400 px-4 text-[13px] font-black text-black">{L("اتصال", "Connect")}</button>
+            <button type="button" onClick={() => go("home")} className="h-10 rounded-full border border-white/15 px-4 text-[13px] font-bold">{L("ما الجديد", "What's new")}</button>
+            <div className="ms-auto flex items-center gap-2">
+              <button type="button" onClick={() => setLight((v) => !v)} aria-label={L("تبديل السمة", "Toggle theme")}
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 text-[15px]">{light ? "🌙" : "☀"}</button>
+              <button type="button" onClick={onSwitchLang} className="h-10 rounded-full border border-white/15 px-4 text-[13px] font-bold">{ar ? "English" : "العربية"}</button>
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-sky-400/20 text-[15px] font-black text-sky-300" title={session.email}>{session.name.slice(0, 1)}</span>
+            </div>
+          </div>
           {page === "home" ? homePage() : page === "games" || page === "games-store" ? gamesPage(current) : toolPage(current)}
+          <div className="fixed bottom-safe-offset-5 end-4 z-30 flex flex-col gap-2.5">
+            <button type="button" onClick={() => onSupport?.()} aria-label={L("المساعد", "Assistant")}
+              className="flex h-12 w-12 items-center justify-center rounded-full bg-sky-400 text-[20px] shadow-[0_12px_30px_rgba(56,189,248,.45)]">💬</button>
+            <button type="button" onClick={() => onSupport?.()} aria-label={L("ديسكورد — قريباً، افتح الدعم", "Discord — coming soon, open support")}
+              className="flex h-12 w-12 items-center justify-center rounded-full bg-[#5865f2] text-[18px] text-white shadow-[0_12px_30px_rgba(88,101,242,.45)]">🎧</button>
+          </div>
         </div>
       </div>
     </div>
