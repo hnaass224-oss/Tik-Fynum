@@ -1252,6 +1252,16 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
     );
   };
 
+  const isLinked = (platform: "tiktok" | "kick") => {
+    const saved = data.toolTexts?.[`conn:${platform}`];
+    if (saved !== undefined) return saved === "1";
+    return Boolean((platform === "tiktok" ? data.tiktokUsername : data.kickUsername).trim());
+  };
+  const disconnect = (platform: "tiktok" | "kick") => {
+    setConnError("");
+    setConn((prev) => ({ ...prev, [platform]: undefined, ...(platform === "kick" ? { kickLive: false } : {}) }));
+    patch({ ...data, toolTexts: { ...(data.toolTexts ?? {}), [`conn:${platform}`]: "0" } });
+  };
   const checkConn = async (platform: "tiktok" | "kick" | "both") => {
     const tt = data.tiktokUsername.trim().replace(/^@/, "");
     const kk = data.kickUsername.trim().replace(/^@/, "");
@@ -1262,15 +1272,19 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
     try {
       const r = await api.checkChannels({
         sessionToken: session.token,
-        tiktokUsername: platform === "kick" ? "" : tt,
-        kickUsername: platform === "tiktok" ? "" : kk,
+        tiktokUsername: platform === "kick" || (platform === "both" && !isLinked("tiktok")) ? "" : tt,
+        kickUsername: platform === "tiktok" || (platform === "both" && !isLinked("kick")) ? "" : kk,
       });
       setConn((prev) => ({
         ...prev,
         ...(r.tiktok ? { tiktok: r.tiktok.status } : {}),
         ...(r.kick ? { kick: r.kick.status, kickLive: r.kick.live } : {}),
       }));
-      if (platform !== "both") patch({ ...data, tiktokUsername: tt, kickUsername: kk });
+      if (platform !== "both") {
+        const ok = platform === "tiktok" ? r.tiktok?.status === "ok" : r.kick?.status === "ok";
+        patch({ ...data, tiktokUsername: tt, kickUsername: kk,
+          toolTexts: { ...(data.toolTexts ?? {}), [`conn:${platform}`]: ok ? "1" : "0" } });
+      }
     } catch {
       setConn((prev) => ({ ...prev, ...(platform !== "kick" ? { tiktok: "error" } : {}), ...(platform !== "tiktok" ? { kick: "error" } : {}) }));
     } finally { setConnecting(""); }
@@ -1278,7 +1292,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
   useEffect(() => {
     if (!settingsQ.data || connChecked.current) return;
     connChecked.current = true;
-    if (data.tiktokUsername.trim() || data.kickUsername.trim()) void checkConn("both");
+    if (isLinked("tiktok") || isLinked("kick")) void checkConn("both");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settingsQ.data]);
 
@@ -1329,20 +1343,22 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
                       : { text: L("غير متصل", "Not connected"), cls: "border-rose-400/40 bg-rose-400/10 text-rose-300" };
             return (
               <div key={row.id} className="flex items-center gap-2">
-                <button type="button" disabled={busy} onClick={() => void checkConn(row.id)}
-                  aria-label={L(`اتصال ${row.label}`, `Connect ${row.label}`)}
-                  className="h-11 w-[76px] shrink-0 rounded-xl bg-[#0e7d99] text-[14px] font-black text-white shadow-[0_10px_26px_rgba(14,125,153,.45),inset_0_1px_0_rgba(255,255,255,.3)] disabled:opacity-60">
-                  {busy ? "…" : L("اتصال", "Connect")}
+                <button type="button" disabled={busy} aria-pressed={isLinked(row.id)}
+                  onClick={() => (isLinked(row.id) ? disconnect(row.id) : void checkConn(row.id))}
+                  aria-label={isLinked(row.id) ? L(`فصل اتصال ${row.label}`, `Disconnect ${row.label}`) : L(`اتصال ${row.label}`, `Connect ${row.label}`)}
+                  className={`h-11 w-[84px] shrink-0 rounded-xl text-[13.5px] font-black text-white shadow-[inset_0_1px_0_rgba(255,255,255,.3)] disabled:opacity-60 ${isLinked(row.id) ? "bg-[#9f1239] shadow-[0_10px_26px_rgba(159,18,57,.45)]" : "bg-[#0e7d99] shadow-[0_10px_26px_rgba(14,125,153,.45)]"}`}>
+                  {busy ? "…" : isLinked(row.id) ? L("فصل الاتصال", "Disconnect") : L("اتصال", "Connect")}
                 </button>
                 <span className="relative min-w-0 flex-1">
                   <span className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-zinc-200">{row.icon}</span>
                   <input value={row.value} aria-label={row.placeholder} placeholder={row.placeholder} maxLength={60}
                     onChange={(e) => {
                       const v = e.target.value.replace(/^@/, "");
-                      patch(row.id === "tiktok" ? { ...data, tiktokUsername: v } : { ...data, kickUsername: v });
+                      patch({ ...(row.id === "tiktok" ? { ...data, tiktokUsername: v } : { ...data, kickUsername: v }),
+                        toolTexts: { ...(data.toolTexts ?? {}), [`conn:${row.id}`]: "0" } });
                       setConn((prev) => ({ ...prev, [row.id]: undefined }));
                     }}
-                    onKeyDown={(e) => { if (e.key === "Enter") void checkConn(row.id); }}
+                    onKeyDown={(e) => { if (e.key === "Enter" && !isLinked(row.id)) void checkConn(row.id); }}
                     className="h-11 w-full rounded-xl border border-white/20 bg-white/[0.03] ps-10 pe-3 text-[13.5px] font-bold text-white placeholder:font-medium placeholder:text-zinc-400 outline-none focus:border-sky-400/60" />
                 </span>
                 <span className={`flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-2 text-[11.5px] font-black ${badge.cls}`}>
