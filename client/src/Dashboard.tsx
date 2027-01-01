@@ -11,7 +11,7 @@ import {
 } from "./widgets";
 import { EXTRA_SECTIONS, ExtraSection, Podium3 } from "./sections";
 
-const FIELDS: any = new Proxy({}, { get: () => new Proxy({}, { get: () => ({}) })});
+const FIELDS: any = new Proxy({}, { get: () => new Proxy({}, { get: () => ({}) }) });
 
 export type Lang = "ar" | "en";
 export type Session = { name: string; email: string; token: string };
@@ -259,7 +259,7 @@ const STRINGS = {
     notLiveNow: "غير مباشر هلق",
     followersNA: "غير متاحة من Kick",
     streamSpace: "مساحة بثك",
-    streamSpaceSub: "جهّز مشهدك، خصّص تنبيهاتك، وتابع جمهورك من مكان واحد.",
+    streamSpaceSub: "مساحتك الخاصة: حسابك وقنواتك ونشاطك بمكان واحد، وكل شي مجاني.",
     creatorStudio: "استوديو صانع المحتوى",
     alertsGalleryBtn: "معرض الأليرتات",
     setupSceneBtn: "تجهيز المشهد",
@@ -519,7 +519,7 @@ const STRINGS = {
     notLiveNow: "Not live now",
     followersNA: "Not provided by Kick",
     streamSpace: "Your stream space",
-    streamSpaceSub: "Set up your scene, customize your alerts, and follow your audience in one place.",
+    streamSpaceSub: "Your own space: your account, channels and activity in one place — all free.",
     creatorStudio: "Creator studio",
     alertsGalleryBtn: "Alerts gallery",
     setupSceneBtn: "Set up scene",
@@ -965,7 +965,10 @@ export function Dashboard({
 }) {
   const t = STRINGS[lang];
   const dir = lang === "ar" ? "rtl" : "ltr";
-  const [section, setSection] = useState<Section>("overview");
+  const [section, setSectionRaw] = useState<Section>("overview");
+  // Owner deleted every section except home (2027-01-01): navigation is
+  // locked to الرئيسية; dormant section code is unreachable from the UI.
+  const setSection = (_next: Section) => setSectionRaw("overview");
   const [data, setData] = useState<DashboardData | null>(null);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "failed">("idle");
   const [channelCheck, setChannelCheck] = useState<{
@@ -1156,15 +1159,6 @@ export function Dashboard({
     setDrawerOpen(false);
   }
 
-  const checks = data
-    ? [
-        { done: Boolean(data.tiktokUsername.trim() || data.kickUsername.trim()), label: t.checkChannel, go: "overview" as Section },
-        { done: data.alerts.enabled, label: t.checkAlerts, go: "alerts" as Section },
-        { done: Boolean(data.goal.title.trim()), label: t.checkGoal, go: "goals" as Section },
-        { done: Boolean(data.bio.username.trim() && data.bio.links.length > 0), label: t.checkBio, go: "bio" as Section },
-      ]
-    : [];
-  const setupPct = checks.length ? Math.round((checks.filter((c) => c.done).length / checks.length) * 100) : 0;
   const goalPct = data ? Math.min(100, Math.round((data.goal.current / Math.max(1, data.goal.target)) * 100)) : 0;
 
   function testVoice() {
@@ -1193,9 +1187,6 @@ export function Dashboard({
       {lbl("جديد", "New")}
     </span>
   );
-  const sideGroup = (ar: string, en: string) => (
-    <p className="px-4 pb-1.5 pt-5 text-[12.5px] font-semibold tracking-wide text-slate-400/90">{lbl(ar, en)}</p>
-  );
   const sideRow = (item: SideItem) => {
     const active = section === item.id;
     return (
@@ -1218,34 +1209,6 @@ export function Dashboard({
       </button>
     );
   };
-  const sideGridCard = (item: SideItem, highlighted = false) => {
-    const active = section === item.id;
-    const lit = active || highlighted;
-    return (
-      <button
-        key={item.id}
-        type="button"
-        onClick={() => go(item.id)}
-        aria-current={active ? "page" : undefined}
-        className={`flex min-h-[72px] w-full items-start gap-2.5 whitespace-normal rounded-2xl border px-3.5 py-3 text-start transition ${
-          lit
-            ? "border-cyan-300/55 bg-cyan-400/[0.13] shadow-[0_0_24px_rgba(34,211,238,0.20)]"
-            : "border-white/[0.09] bg-[#0c1a2e]/90 hover:border-white/20 hover:bg-[#10233c]"
-        }`}
-      >
-        <span className={`mt-[1px] shrink-0 ${lit ? "text-cyan-300" : "text-slate-300"}`}>
-          <Icon className="h-5 w-5">{icons[item.id]}</Icon>
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col items-start gap-1">
-          <span className={`block w-full break-words text-[14.5px] leading-snug ${lit ? "font-bold text-white" : "font-semibold text-slate-100"}`}>
-            {lbl(item.ar, item.en)}
-          </span>
-          {item.isNew && newBadge}
-        </span>
-      </button>
-    );
-  };
-
   const sidebarContent = (
     <div className="flex h-full flex-col overflow-y-auto px-3 pb-5 pt-5">
       {/* brand */}
@@ -1265,91 +1228,6 @@ export function Dashboard({
 
       <nav aria-label={t.dashboard} className="mt-3">
         {sideRow({ id: "overview", ar: "الرئيسية", en: "Home" })}
-        <div className="mt-1">{sideRow({ id: "creators", ar: "المبدعون", en: "Creators", isNew: true })}</div>
-
-        {sideGroup("أدوات", "Tools")}
-        {sideRow({ id: "alertEditor", ar: "محرر الأليرتات", en: "Alert editor" })}
-
-        {sideGroup("تصميم البث", "Stream design")}
-        {sideRow({ id: "sceneSetup", ar: "رتّب بثك", en: "Arrange your stream" })}
-
-        {sideGroup("شاشة البث", "Stream screen")}
-        <button
-          type="button"
-          onClick={() => go("royalAlerts")}
-          aria-current={section === "royalAlerts" ? "page" : undefined}
-          className={`flex w-full items-center gap-3 rounded-2xl border px-4 py-3.5 text-start transition ${
-            section === "royalAlerts"
-              ? "border-red-400/70 bg-[linear-gradient(120deg,#3d0d16,#1c060c_60%,#2a0a12)] shadow-[0_0_28px_rgba(220,38,38,0.35)]"
-              : "border-red-500/35 bg-[linear-gradient(120deg,#2a0a10,#150509_60%,#1f0a12)] hover:border-red-400/60"
-          }`}
-        >
-          <span className="shrink-0 text-red-400 drop-shadow-[0_0_8px_rgba(248,113,113,0.8)]">
-            <Icon className="h-6 w-6">{icons.royalAlerts}</Icon>
-          </span>
-          <span className="text-[16px] font-black text-white">{lbl("أليرتات ملكية", "Royal alerts")}</span>
-          <span className="ms-auto shrink-0 rounded-md border border-red-400/45 bg-[#8f1d2c] px-2 py-[1px] text-[11px] font-bold leading-5 text-red-50">
-            {lbl("جديد", "New")}
-          </span>
-        </button>
-        <div className="mt-2 grid grid-cols-2 gap-2">
-          {sideGridCard({ id: "linkCollector", ar: "شاشة جمع الروابط", en: "Link collector" })}
-          {sideGridCard({ id: "actions", ar: "الإجراءات", en: "Actions" })}
-          {sideGridCard({ id: "alerts", ar: "معرض الأليرتات", en: "Alerts gallery" })}
-          {sideGridCard({ id: "overlays", ar: "إضافات", en: "Add-ons", isNew: true }, true)}
-        </div>
-        <button
-          type="button"
-          onClick={() => go("ramadan")}
-          aria-current={section === "ramadan" ? "page" : undefined}
-          className={`mt-2 flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-start transition ${
-            section === "ramadan"
-              ? "border-cyan-300/55 bg-cyan-400/[0.13] shadow-[0_0_24px_rgba(34,211,238,0.20)]"
-              : "border-white/[0.09] bg-[#0c1a2e]/90 hover:border-white/20 hover:bg-[#10233c]"
-          }`}
-        >
-          <span className="shrink-0 text-amber-300">
-            <Icon className="h-[22px] w-[22px]">{icons.ramadan}</Icon>
-          </span>
-          <span className="flex flex-col items-start gap-1">
-            <span className="text-[15px] font-bold text-white">{lbl("رمضان والأذكار", "Ramadan & adhkar")}</span>
-            {newBadge}
-          </span>
-        </button>
-
-        {sideGroup("جمهورك", "Your audience")}
-        {sideRow({ id: "giftGallery", ar: "معرض الهدايا", en: "Gift gallery" })}
-        {sideRow({ id: "supporterRanking", ar: "تصنيف الداعمين", en: "Supporter ranking" })}
-        {sideRow({ id: "leaderboards", ar: "لوحات الصدارة", en: "Leaderboards", isNew: true })}
-        {sideRow({ id: "latestInteractions", ar: "آخر التفاعلات", en: "Latest interactions", isNew: true })}
-        {sideRow({ id: "analytics", ar: "تحليلات البث", en: "Stream analytics" })}
-
-        {sideGroup("تفاعل وصوت", "Interaction & sound")}
-        {sideRow({ id: "streamRoom", ar: "غرفة إدارة البث", en: "Stream room" })}
-        {sideRow({ id: "challenges", ar: "تحديات البث", en: "Stream challenges", isNew: true })}
-        {sideRow({ id: "games", ar: "ألعاب Tik Fynum", en: "Tik Fynum Games", isNew: true })}
-        {sideRow({ id: "musicPlayer", ar: "مشغل الموسيقى", en: "Music player" })}
-        {sideRow({ id: "tts", ar: "القارئ الصوتي", en: "Voice reader" })}
-        {sideRow({ id: "chatBot", ar: "بوت شات", en: "Chat bot" })}
-        {sideRow({ id: "commentsScreen", ar: "التعليقات", en: "Comments", isNew: true })}
-
-        {sideGroup("مكتبة البث", "Stream library")}
-        {sideRow({ id: "goals", ar: "أهداف البث", en: "Stream goals", isNew: true })}
-        {sideRow({ id: "bio", ar: "السوشل ميديا", en: "Social media" })}
-        {sideRow({ id: "donationAlerts", ar: "تنبيهات التبرعات", en: "Donation alerts" })}
-
-        {sideGroup("أدوات إضافية", "Extra tools")}
-        {sideRow({ id: "finTools", ar: "البداية والإعداد", en: "Setup & start", isNew: true })}
-        {sideRow({ id: "finWidgets", ar: "معرض التركيبات", en: "Widget gallery", isNew: true })}
-        {sideRow({ id: "finSimulator", ar: "محاكي الأحداث", en: "Event simulator", isNew: true })}
-        {sideRow({ id: "finPoints", ar: "النقاط والولاء", en: "Points & loyalty", isNew: true })}
-        {sideRow({ id: "finSongs", ar: "طلبات الأغاني", en: "Song requests", isNew: true })}
-        {sideRow({ id: "finStreamTools", ar: "أدوات البث", en: "Stream tools", isNew: true })}
-        {sideRow({ id: "finAgencies", ar: "سجل الوكالات", en: "Agency directory", isNew: true })}
-
-        {sideGroup("حسابك", "Your account")}
-        {sideRow({ id: "profile", ar: "التسجيل", en: "Registration" })}
-        {sideRow({ id: "settings", ar: "الإعدادات", en: "Settings" })}
       </nav>
 
       {/* user + logout */}
@@ -1584,35 +1462,12 @@ export function Dashboard({
                     </p>
                     <h1 className="mt-2 bg-gradient-to-l from-white via-white to-[#bfff3c] bg-clip-text text-[38px] font-black leading-tight text-transparent sm:text-[52px]">{t.streamSpace}</h1>
                     <p className="mt-2 max-w-[480px] text-[15px] leading-relaxed text-[#c9c9cd]">{t.streamSpaceSub}</p>
-                    <div className="mt-5 flex flex-wrap gap-2.5">
-                      <button
-                        type="button"
-                        onClick={() => setSection("alerts")}
-                        className="btn-lime h-12 rounded-2xl px-6 text-[15px] font-bold text-black"
-                      >
-                        {t.alertsGalleryBtn}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setSection("overlays")}
-                        className="h-12 rounded-2xl border border-white/20 bg-white/[0.05] px-6 text-[15px] font-semibold transition hover:bg-white/10"
-                      >
-                        {t.setupSceneBtn}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setSection("streamDoctor")}
-                        className="h-12 rounded-2xl px-4 text-[15px] font-semibold text-[#d6d6d9] transition hover:bg-white/5"
-                      >
-                        {t.startGuideBtn}
-                      </button>
-                    </div>
                   </div>
                   <div className="badge-halo logo-orbit flex h-32 w-32 shrink-0 items-center justify-center rounded-full border-2 border-[#bfff3c]/60 bg-black/50 backdrop-blur sm:h-44 sm:w-44" aria-hidden="true">
                     <LogoMark className="h-20 w-20 sm:h-24 sm:w-24" />
                   </div>
                 </div>
-                <div className="mt-6 grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
+                <div className="mt-6 grid grid-cols-3 gap-2.5 sm:gap-3">
                   {(() => {
                     const isConnected = channelCheck?.tiktok?.status === "ok" || channelCheck?.kick?.status === "ok";
                     const isLive = !!channelCheck?.kick?.live;
@@ -1656,13 +1511,6 @@ export function Dashboard({
                                   : "—"}
                           </p>
                         </div>
-                        <button type="button" onClick={() => setSection("actions")} aria-label={t.actionsUsed} className={`${tile} cursor-pointer`}>
-                          <span className={`${iconCircle} bg-gradient-to-br from-amber-300/35 to-amber-600/15 text-amber-300 shadow-[0_0_26px_rgba(251,191,36,.5)]`} aria-hidden="true"><SparkIcon className="icon-breathe h-6 w-6" /></span>
-                          <p className="mt-2 text-[11px] font-medium text-[#9a9aa0]">{t.actionsUsed}</p>
-                          <p className="mt-1 bg-gradient-to-l from-white to-amber-300 bg-clip-text text-[15px] font-black text-transparent sm:text-[19px]" dir="ltr">
-                            {Object.values(data.actions).filter(Boolean).length} / {Object.values(data.actions).length}
-                          </p>
-                        </button>
                       </>
                     );
                   })()}
@@ -1700,13 +1548,6 @@ export function Dashboard({
                   <div className="mt-5 flex flex-wrap gap-2.5">
                     <button
                       type="button"
-                      onClick={() => setSection("settings")}
-                      className="h-11 rounded-xl border border-white/15 px-5 text-[14px] font-semibold transition hover:bg-white/8"
-                    >
-                      {t.editAccount}
-                    </button>
-                    <button
-                      type="button"
                       onClick={onLogout}
                       className="h-11 rounded-xl px-5 text-[14px] font-semibold text-red-400 transition hover:bg-red-500/10"
                     >
@@ -1722,50 +1563,8 @@ export function Dashboard({
                   <h2 className="flex items-center gap-3 text-[17px] font-semibold"><span className="logo-orbit flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/15 backdrop-blur bg-gradient-to-br from-amber-300/30 to-amber-600/10 text-amber-300 shadow-[0_0_22px_rgba(251,191,36,.4)]"><GemIcon className="icon-breathe h-5.5 w-5.5" /></span>{t.currentPlan}</h2>
                   <p className="mt-3 text-[24px] font-black">{t.freePlanName}</p>
                   <p className="mt-1 text-[13px] text-[#9a9aa0]">{t.noPaidSub}</p>
-                  <div className="mt-5">
-                    <div className="flex items-center justify-between text-[12px] text-[#9a9aa0]">
-                      <span>{t.actionsUsed}</span>
-                      <span className="font-bold text-white" dir="ltr">{Object.values(data.actions).filter(Boolean).length} / 3</span>
-                    </div>
-                    <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-white/10">
-                      <div
-                        className="h-full rounded-full bg-gradient-to-l from-amber-200 to-amber-500 shadow-[0_0_16px_rgba(251,191,36,.55)] transition-all duration-700"
-                        style={{ width: `${Math.min(100, (Object.values(data.actions).filter(Boolean).length / 3) * 100)}%` }}
-                      />
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setSection("pricing")}
-                    className="btn-lime mt-5 h-12 w-full rounded-2xl text-[15px] font-bold text-black"
-                  >
-                    {t.viewPlans}
-                  </button>
                 </section>
               </div>
-
-              <section className="glass-card home-rise" style={{ animationDelay: "140ms" }} aria-label={t.freeStart}>
-                <div className="flex items-center justify-between gap-3">
-                  <h2 className="flex items-center gap-3 text-[17px] font-semibold"><span className="logo-orbit flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/15 backdrop-blur bg-gradient-to-br from-pink-300/30 to-pink-600/10 text-pink-300 shadow-[0_0_22px_rgba(244,114,182,.4)]"><GiftIcon className="icon-breathe h-5.5 w-5.5" /></span>{t.freeStart}</h2>
-                  <span className="text-[14px] font-bold text-[#bfff3c]" dir="ltr">
-                    {Object.values(data.actions).filter(Boolean).length} / 3 {t.actionsUsed}
-                  </span>
-                </div>
-                <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-white/10">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-l from-pink-200 to-pink-500 shadow-[0_0_16px_rgba(244,114,182,.55)] transition-all duration-700"
-                    style={{ width: `${Math.min(100, (Object.values(data.actions).filter(Boolean).length / 3) * 100)}%` }}
-                  />
-                </div>
-                <ul className="mt-4 space-y-2.5 text-[14.5px] text-[#e8e8ea]">
-                  {[t.freeFeature1, t.freeFeature2, t.freeFeature3, t.freeFeature4, t.freeFeature5].map((f) => (
-                    <li key={f} className="flex items-center gap-2.5">
-                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#bfff3c]/15 text-[12px] font-bold text-[#bfff3c]">✓</span>
-                      {f}
-                    </li>
-                  ))}
-                </ul>
-              </section>
 
               <div className="grid items-start gap-4 lg:grid-cols-[1.6fr_1fr]">
               <section className="glass-card home-rise" style={{ animationDelay: "200ms" }} aria-label={t.platformActivity}>
@@ -1884,8 +1683,8 @@ export function Dashboard({
                 </div>
                 <p className="mt-4 text-[14px] leading-relaxed text-[#c9c9cd]">
                   {lang === "ar"
-                    ? "عم نشتغل على تطبيق سطح مكتب لويندوز وماك. لحد ما يجهز، كل أدواتك بتشتغل كاملة من المتصفح هون."
-                    : "We're working on a desktop app for Windows and Mac. Until it's ready, all your tools work fully in the browser here."}
+                    ? "عم نشتغل على تطبيق سطح مكتب لويندوز وماك. لحد ما يجهز، كل شي بيشتغل كامل من المتصفح هون."
+                    : "We're working on a desktop app for Windows and Mac. Until it's ready, everything works fully in the browser here."}
                 </p>
                 <button
                   type="button"
@@ -1897,31 +1696,6 @@ export function Dashboard({
               </section>
               </div>
 
-
-              <div className="grid gap-4 lg:grid-cols-2">
-              <section className="glass-card home-rise" style={{ animationDelay: "240ms" }} aria-label={t.setupTitle}>
-                <div className="flex items-center justify-between gap-3">
-                  <h2 className="flex items-center gap-3 text-[17px] font-semibold"><span className="logo-orbit flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/15 backdrop-blur bg-gradient-to-br from-teal-300/30 to-teal-600/10 text-teal-300 shadow-[0_0_22px_rgba(45,212,191,.4)]"><SparkIcon className="icon-breathe h-5.5 w-5.5" /></span>{t.setupTitle}</h2>
-                  <span className="text-[15px] font-bold text-[#bfff3c]">{setupPct}%</span>
-                </div>
-                <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-valuenow={setupPct} aria-valuemin={0} aria-valuemax={100} aria-label={t.setupTitle}>
-                  <div className="h-full rounded-full bg-[#bfff3c] transition-all" style={{ width: `${setupPct}%` }} />
-                </div>
-                {setupPct === 100 ? (
-                  <p className="mt-3 text-[15px] text-[#d6d6d9]">{t.setupDone}</p>
-                ) : (
-                  <ul className="mt-3 space-y-0.5">
-                    {checks.map((c) => (
-                      <li key={c.label}>
-                        <button type="button" onClick={() => setSection(c.go)} className="flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-start text-[14.5px] transition hover:bg-white/5">
-                          <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[13px] font-bold ${c.done ? "bg-[#bfff3c] text-black" : "border border-white/25 text-transparent"}`}>✓</span>
-                          <span className={c.done ? "text-[#9a9aa0]" : "text-[#e8e8ea]"}>{c.label}</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
 
               <section className="glass-card home-rise" style={{ animationDelay: "280ms" }} aria-label={t.channelsTitle}>
                 <h2 className="flex items-center gap-3 text-[17px] font-semibold"><span className="logo-orbit flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/15 backdrop-blur bg-gradient-to-br from-[#d8ff7a]/30 to-[#8fe000]/10 text-[#d8ff7a] shadow-[0_0_22px_rgba(191,255,60,.4)]"><BroadcastIcon className="icon-breathe h-5.5 w-5.5" /></span>{t.channelsTitle}</h2>
@@ -1997,91 +1771,6 @@ export function Dashboard({
                 </div>
               </section>
 
-              </div>
-
-              <section aria-label={lang === "ar" ? "أدوات الاستوديو" : "Studio tools"}>
-                <h2 className="mb-3 flex items-center gap-3 text-[17px] font-semibold"><span className="logo-orbit flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/15 backdrop-blur bg-gradient-to-br from-violet-300/30 to-violet-600/10 text-violet-300 shadow-[0_0_22px_rgba(167,139,250,.4)]"><GemIcon className="icon-breathe h-5.5 w-5.5" /></span>{lang === "ar" ? "أدوات الاستوديو" : "Studio tools"}</h2>
-                <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4">
-                  {([
-                    ["alerts", lang === "ar" ? "معرض الأليرتات" : "Alerts gallery", t.gallerySub],
-                    ["goals", t.goals, t.goalsDesc],
-                    ["overlays", lang === "ar" ? "التركيبات" : "Overlays", t.overlaysDesc],
-                    ["actions", t.actions, t.actionsSub],
-                    ["tts", t.tts, t.ttsSub],
-                    ["supporterRanking", subLabel("supporterRanking"), lang === "ar" ? "رتّب داعميك حسب نقاطهم." : "Rank your supporters by points."],
-                    ["linkCollector", subLabel("linkCollector"), lang === "ar" ? "كل روابطك بشاشة وحدة للبث." : "All your links on one stream screen."],
-                    ["commentsScreen", subLabel("commentsScreen"), lang === "ar" ? "تعليقات مشاهديك فوق البث." : "Your viewers' comments over the stream."],
-                    ["streamlabs", "Streamlabs", t.streamlabsSub],
-                    ["chatBot", subLabel("chatBot"), lang === "ar" ? "أوامر وردود تلقائية بالشات." : "Automatic chat commands and replies."],
-                    ["musicPlayer", subLabel("musicPlayer"), lang === "ar" ? "موسيقى وطلبات أغاني لبثك." : "Music and song requests for your stream."],
-                    ["challenges", subLabel("challenges"), lang === "ar" ? "تحديات تفاعلية مع جمهورك." : "Interactive challenges with your audience."],
-                  ] as [Section, string, string][]).map(([id, label, desc]) => (
-                    <button key={id} type="button" onClick={() => setSection(id)} aria-label={`${label} — ${t.open}`}
-                      className="glass-card home-rise text-start">
-                      <span className="logo-orbit flex h-12 w-12 items-center justify-center rounded-full border border-white/15 bg-gradient-to-br from-[#d8ff7a]/30 to-[#8fe000]/10 text-[#d8ff7a] shadow-[0_0_22px_rgba(191,255,60,.4)] backdrop-blur">
-                        <Icon className="h-6 w-6">{icons[id]}</Icon>
-                      </span>
-                      <span className="mt-3 block text-[16px] font-semibold">{label}</span>
-                      <span className="mt-1 block text-sm leading-relaxed text-[#b8b8bc]">{desc}</span>
-                    </button>
-                  ))}
-                </div>
-              </section>
-
-              <section className="glass-card home-rise" aria-label={lang === "ar" ? "التكاملات" : "Integrations"}>
-                <h2 className="flex items-center gap-3 text-[17px] font-semibold">
-                  <span className="logo-orbit flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/15 bg-gradient-to-br from-teal-300/30 to-teal-600/10 text-teal-300 shadow-[0_0_22px_rgba(45,212,191,.4)] backdrop-blur"><BroadcastIcon className="icon-breathe h-5.5 w-5.5" /></span>
-                  {lang === "ar" ? "التكاملات" : "Integrations"}
-                </h2>
-                <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                  {([
-                    {
-                      name: "TikTok", glyph: "♪", color: "#25f4ee",
-                      status: channelCheck?.tiktok?.status === "ok" ? t.connected : data.tiktokUsername.trim() ? (lang === "ar" ? "محفوظ، بانتظار التحقق" : "Saved, awaiting check") : t.notConnected,
-                      ok: channelCheck?.tiktok?.status === "ok",
-                      note: lang === "ar" ? "التحقق من الحساب شغال؛ أحداث البث بانتظار موافقة TikTok الرسمية." : "Account check works; stream events await TikTok's official approval.",
-                      go: "overview" as Section,
-                    },
-                    {
-                      name: "Streamlabs", glyph: "S", color: "#80f5d2",
-                      status: data.streamlabsUsername.trim() ? (lang === "ar" ? "اسم محفوظ" : "Username saved") : t.notConnected,
-                      ok: Boolean(data.streamlabsUsername.trim()),
-                      note: lang === "ar" ? "احفظ اسم حسابك؛ الربط المباشر خطوة جاية." : "Save your username; direct linking is a next step.",
-                      go: "streamlabs" as Section,
-                    },
-                    {
-                      name: "OBS Studio", glyph: "◉", color: "#ffffff",
-                      status: overlayToken ? (lang === "ar" ? "رابط الأوفرلاي جاهز" : "Overlay link ready") : (lang === "ar" ? "عم يتجهز" : "Preparing"),
-                      ok: Boolean(overlayToken),
-                      note: lang === "ar" ? "حط روابط المتراكبات كمصدر متصفح وبتشتغل فوراً." : "Add overlay links as a Browser Source and they work instantly.",
-                      go: "obsLink" as Section,
-                    },
-                    {
-                      name: "TikTok LIVE Studio", glyph: "▶", color: "#fe2c55",
-                      status: lang === "ar" ? "يدوي برابط المتراكبات" : "Manual via overlay link",
-                      ok: Boolean(overlayToken),
-                      note: lang === "ar" ? "الصق رابط أي تصميم كمصدر متصفح داخل LIVE Studio." : "Paste any design link as a Browser Source in LIVE Studio.",
-                      go: "overlays" as Section,
-                    },
-                  ]).map((it) => (
-                    <div key={it.name} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="flex items-center gap-2.5 font-bold">
-                          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-black/50 text-[17px] font-black" style={{ color: it.color }} aria-hidden="true">{it.glyph}</span>
-                          <span dir="ltr">{it.name}</span>
-                        </span>
-                        <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${it.ok ? "bg-[#bfff3c]/12 text-[#bfff3c]" : "bg-white/[0.06] text-[#9a9aa0]"}`}>{it.status}</span>
-                      </div>
-                      <p className="mt-3 min-h-[42px] text-[13px] leading-relaxed text-[#9a9aa0]">{it.note}</p>
-                      <button type="button" onClick={() => setSection(it.go)} aria-label={`${it.name} — ${t.open}`}
-                        className="mt-2 h-10 w-full rounded-xl border border-white/15 text-[13.5px] font-bold transition hover:bg-white/8">
-                        {t.open}
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </section>
-
               <section className="glass-card home-rise" aria-label={lang === "ar" ? "تواصل مع المطور" : "Contact the developer"}>
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <div className="min-w-[240px] flex-1">
@@ -2093,8 +1782,8 @@ export function Dashboard({
                     </h2>
                     <p className="mt-2 text-[14px] leading-relaxed text-[#c9c9cd]">
                       {lang === "ar"
-                        ? "عندك فكرة، مشكلة، أو طلب تصميم؟ ابعتلنا من محادثة الدعم وبنرد عليك بأقرب وقت."
-                        : "Have an idea, a problem, or a design request? Message us in the support chat and we'll reply as soon as we can."}
+                        ? "عندك فكرة أو مشكلة؟ ابعتلنا من محادثة الدعم وبنرد عليك بأقرب وقت."
+                        : "Have an idea or a problem? Message us in the support chat and we'll reply as soon as we can."}
                     </p>
                     <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-[13.5px] font-semibold">
                       <a href="https://tik-fynum.onrender.com" target="_blank" rel="noreferrer" className="text-[#bfff3c] transition hover:brightness-125" dir="ltr">tik-fynum.onrender.com</a>
@@ -2108,7 +1797,7 @@ export function Dashboard({
               </section>
 
               <footer className="home-rise rounded-[24px] border border-white/10 bg-[#0a0f0d] px-5 py-6 sm:px-7" aria-label="Tik Fynum">
-                <div className="grid gap-6 sm:grid-cols-3">
+                <div className="grid gap-6 sm:grid-cols-2">
                   <div>
                     <div className="flex items-center gap-2.5">
                       <LogoMark className="h-10 w-10" />
@@ -2116,26 +1805,10 @@ export function Dashboard({
                     </div>
                     <p className="mt-2.5 max-w-[280px] text-[13px] leading-relaxed text-[#9a9aa0]">
                       {lang === "ar"
-                        ? "منصة أدوات بث مباشر عربية لصنّاع المحتوى: أليرتات، متراكبات، أهداف وتفاعل — وكلها مجانية."
-                        : "An Arabic-first live-streaming tools platform for creators: alerts, overlays, goals and interaction — all free."}
+                        ? "منصة عربية لصنّاع المحتوى على Tik Fynum — وكل شي فيها مجاني."
+                        : "An Arabic-first platform for creators on Tik Fynum — everything is free."}
                     </p>
                   </div>
-                  <nav aria-label={lang === "ar" ? "أدوات" : "Tools"}>
-                    <p className="text-[13px] font-black tracking-wide text-white">{lang === "ar" ? "أدوات" : "Tools"}</p>
-                    <ul className="mt-2.5 space-y-1.5 text-[13.5px] text-[#9a9aa0]">
-                      {([
-                        ["alerts", lang === "ar" ? "معرض الأليرتات" : "Alerts gallery"],
-                        ["overlays", t.overlays],
-                        ["goals", t.goals],
-                        ["alertEditor", subLabel("alertEditor")],
-                        ["pricing", subLabel("pricing")],
-                      ] as [Section, string][]).map(([id, label]) => (
-                        <li key={id}>
-                          <button type="button" onClick={() => setSection(id)} className="transition hover:text-white">{label}</button>
-                        </li>
-                      ))}
-                    </ul>
-                  </nav>
                   <nav aria-label={lang === "ar" ? "قانوني ودعم" : "Legal & support"}>
                     <p className="text-[13px] font-black tracking-wide text-white">{lang === "ar" ? "قانوني ودعم" : "Legal & support"}</p>
                     <ul className="mt-2.5 space-y-1.5 text-[13.5px] text-[#9a9aa0]">
@@ -2158,7 +1831,7 @@ export function Dashboard({
                 </div>
                 <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-white/8 pt-4 text-[12px] text-[#8a8a90]">
                   <p dir="ltr">© 2027 Tik Fynum</p>
-                  <p>{lang === "ar" ? "كل الأدوات الحالية مجانية" : "All current tools are free"}</p>
+                  <p>{lang === "ar" ? "كل شي مجاني" : "Everything is free"}</p>
                 </div>
               </footer>
             </main>
@@ -3657,15 +3330,6 @@ export function Dashboard({
 
       {/* floating quick actions (support chat floats on the other side) */}
       <div className="fixed bottom-safe-offset-5 left-4 z-30 flex flex-col gap-2.5 sm:left-6">
-        <button
-          type="button"
-          onClick={() => go("overlays")}
-          aria-label={t.overlays}
-          title={t.overlays}
-          className="flex h-12 w-12 items-center justify-center rounded-full border border-[#bfff3c]/40 bg-[#0a0f0d]/90 text-[18px] text-[#bfff3c] shadow-[0_12px_30px_rgba(0,0,0,.6),0_0_20px_rgba(191,255,60,.25)] backdrop-blur transition hover:bg-[#bfff3c]/15"
-        >
-          <span aria-hidden="true">♥</span>
-        </button>
         <button
           type="button"
           onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
