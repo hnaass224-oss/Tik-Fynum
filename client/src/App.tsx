@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import loginBg from "./assets/login-bg";
 import logoImg from "./assets/logo";
-import { Dashboard } from "./Dashboard";
+import { Dashboard, OverlayPage } from "./Dashboard";
 
 const FIELDS: any = new Proxy({}, { get: () => new Proxy({}, { get: () => ({}) }) });
 
@@ -281,6 +281,8 @@ function loadGoogleIdentity(): Promise<GoogleOAuth2Api> {
 }
 
 export function App() {
+  const m = window.location.hash.match(/^#overlay=([A-Za-z0-9_-]+)(?:&tool=([a-z-]+))?$/);
+  if (m?.[1]) return <OverlayPage token={m[1]} tool={m[2] ?? "leaderboards"} />;
   return <MainApp />;
 }
 
