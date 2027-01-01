@@ -622,6 +622,270 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
     );
   };
 
+  // ===== Goals section (rebuilt) =====
+  const GOAL_CARDS = [
+    { id: "love", ar: "هدف هدية أحبني", en: "Love gift goal", shape: "heart", color: "#F59E0B" },
+    { id: "follow", ar: "هدف المتابعة", en: "Follow goal", shape: "star", color: "#38BDF8" },
+    { id: "likes", ar: "هدف الإعجابات", en: "Likes goal", shape: "crescent", color: "#A78BFA" },
+    { id: "gifts", ar: "هدف الهدايا", en: "Gifts goal", shape: "flask", color: "#34D399" },
+    { id: "donations", ar: "هدف التبرعات بالدولار", en: "Donations goal ($)", shape: "orb", color: "#FB7185" },
+  ];
+  const GOAL_SHAPES: Record<string, string> = {
+    heart: "M50 88S14 62 14 36A18 18 0 0 1 50 26a18 18 0 0 1 36 10c0 26-36 52-36 52z",
+    star: "M50 6l12 26 28 3-21 19 6 28-25-15-25 15 6-28L10 35l28-3z",
+    crescent: "M68 8a38 38 0 1 0 24 58A44 44 0 0 1 68 8z",
+    crown: "M14 78h72M18 78L12 34l24 18L50 22l14 30 24-18-6 44z",
+    shield: "M50 6l34 12v26c0 24-15 38-34 48C31 82 16 68 16 44V18z",
+    rocket: "M50 4c14 12 20 30 18 48l14 14-18-4c-4 8-8 14-14 20-6-6-10-12-14-20l-18 4 14-14C30 34 36 16 50 4z",
+    butterfly: "M50 30C38 10 14 8 14 30c0 16 20 20 34 22-14 2-30 8-26 22 4 16 24 8 28-12 4 20 24 28 28 12 4-14-12-20-26-22 14-2 34-6 34-22 0-22-24-20-36 0z",
+    ring: "M50 92a34 34 0 1 0 0-68 34 34 0 0 0 0 68zM50 74a16 16 0 1 0 0-32 16 16 0 0 0 0 32z",
+    flask: "M42 6h16M46 6v26L24 78a10 10 0 0 0 9 14h34a10 10 0 0 0 9-14L54 32V6",
+    orb: "M50 92a42 42 0 1 0 0-84 42 42 0 0 0 0 84z",
+    diamond: "M28 14h44l16 24-38 52L12 38zM12 38h76M38 14l12 24 12-24M50 90L38 38M50 90l12-52",
+    trophy: "M30 8h40v26a20 20 0 0 1-40 0zM30 14H14a16 16 0 0 0 18 16M70 14h16a16 16 0 0 1-18 16M50 54v14M34 84h32M42 68h16l4 16H38z",
+  };
+  const GOAL_FONTS = ["IBM Plex Sans Arabic", "Cairo", "Tajawal", "Almarai", "Rubik", "Changa", "El Messiri", "Amiri", "Aref Ruqaa", "Lemonada", "Mada", "Harmattan", "Markazi Text", "Noto Kufi Arabic", "Readex Pro", "Vazirmatn"];
+  type GoalDesign = { shape: string; title: string; target: number; font: string; fontPct: number; color: string; speed: number; glow: number; counting: string };
+  const goalDesignOf = (card: typeof GOAL_CARDS[number]): GoalDesign => {
+    const base: GoalDesign = { shape: card.shape, title: L(card.ar, card.en), target: 100, font: GOAL_FONTS[0]!, fontPct: 100, color: card.color, speed: 50, glow: 50, counting: "total" };
+    try { return { ...base, ...JSON.parse(listOf(`goals-${card.id}`)[0] ?? "{}") }; } catch { return base; }
+  };
+  const setGoalDesign = (id: string, d: GoalDesign) => setList(`goals-${id}`, [JSON.stringify(d)]);
+  const [goalPct, setGoalPct] = useState(0);
+  const [goalPlaying, setGoalPlaying] = useState(false);
+  const [goalLiveData, setGoalLiveData] = useState(false);
+  const [goalChecker, setGoalChecker] = useState(true);
+  const [goalVibe, setGoalVibe] = useState("all");
+  const [goalModal, setGoalModal] = useState<string | null>(null);
+  const [goalDraft, setGoalDraft] = useState<GoalDesign | null>(null);
+  useEffect(() => {
+    if (!goalPlaying) return;
+    const t = window.setInterval(() => setGoalPct((v) => (v >= 100 ? 0 : v + 1)), Math.max(25, 190 - (goalDraft?.speed ?? (GOAL_CARDS.reduce((a, c) => a + goalDesignOf(c).speed, 0) / GOAL_CARDS.length)) * 1.6));
+    return () => window.clearInterval(t);
+  }, [goalPlaying, goalDraft?.speed]);
+  const goalShapeSvg = (shape: string, pct: number, color: string, glow: number, size = 150, uid = "", speed = 50) => (
+    <svg viewBox="0 0 100 100" width={size} height={size} aria-hidden="true"
+      style={{ filter: `drop-shadow(0 0 ${glow / 2.2}px ${color})` }}>
+      <defs>
+        <clipPath id={`gc-${shape}-${size}-${uid}-${color.replace("#", "")}`}><path d={GOAL_SHAPES[shape] ?? GOAL_SHAPES.heart} /></clipPath>
+        <linearGradient id={`gg-${shape}-${size}-${uid}-${color.replace("#", "")}`} x1="0" y1="1" x2="0" y2="0">
+          <stop offset="0%" stopColor={color} /><stop offset="100%" stopColor="#ffffff" stopOpacity="0.85" />
+        </linearGradient>
+      </defs>
+      <path d={GOAL_SHAPES[shape] ?? GOAL_SHAPES.heart} fill="rgba(255,255,255,0.07)" stroke={color} strokeWidth="2.5" />
+      <g clipPath={`url(#gc-${shape}-${size}-${uid}-${color.replace("#", "")})`}>
+        <rect x="0" y={100 - pct} width="100" height={pct} fill={`url(#gg-${shape}-${size}-${uid}-${color.replace("#", "")})`} opacity="0.92"
+          style={{ transition: `y ${Math.max(0.05, 0.6 - speed / 200)}s ease, height ${Math.max(0.05, 0.6 - speed / 200)}s ease` }} />
+        <ellipse cx="50" cy={100 - pct} rx="52" ry="5" fill="#ffffff" opacity="0.55" />
+      </g>
+    </svg>
+  );
+  const goalsPage = () => {
+    const custom = (((data as { goalList?: { id: string; title: string; current: number; target: number; color: string }[] }).goalList) ?? []);
+    const modalCard = GOAL_CARDS.find((c) => c.id === goalModal);
+    return (
+      <main className="card-in space-y-4 pt-1">
+        <section className="rounded-[28px] border border-white/10 p-6" aria-label={L("أهداف البث", "Stream goals")}>
+          <div className="flex flex-wrap items-center gap-4">
+            <PageIcon id="goals" size={56} />
+            <div className="min-w-[220px] flex-1">
+              <h1 className="text-[28px] font-black italic tracking-tight sm:text-[34px]">{L("أهداف البث", "Stream goals")}</h1>
+              <p className="mt-1 text-[14px] text-zinc-400">{L("إطارات متوهجة تمتلئ مع تقدم هدفك — كل التصاميم مفتوحة مجاناً.", "Glowing frames that fill with your goal progress — every design free.")}</p>
+            </div>
+            <span className="rounded-full bg-amber-400/20 px-3 py-1.5 text-[11.5px] font-black text-amber-300">{L("مجاني", "Free")}</span>
+          </div>
+          <div className="mt-5 flex flex-wrap items-center gap-2" role="group" aria-label={L("طابع التصميم", "Design vibe")}>
+            <span className="text-[13px] font-black text-zinc-300">{L("طابع التصميم", "Design vibe")}:</span>
+            {([["all", L("الكل", "All")], ["youth", L("شبابي", "Youthful")], ["feminine", L("أنثوي", "Feminine")]] as [string, string][]).map(([k, label]) => (
+              <button key={k} type="button" onClick={() => setGoalVibe(k)} aria-pressed={goalVibe === k}
+                className={`rounded-full px-4 py-2 text-[12.5px] font-black ${goalVibe === k ? "bg-sky-400 text-black" : "bg-white/10 text-white"}`}>{label}</button>
+            ))}
+          </div>
+          <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-black/30 px-4 py-3">
+            <button type="button" onClick={() => setGoalPlaying((v) => !v)} aria-label={goalPlaying ? L("إيقاف تقدم المعاينة", "Pause preview progress") : L("تشغيل تقدم المعاينة", "Play preview progress")}
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-sky-400 text-[16px] font-black text-black">{goalPlaying ? "❚❚" : "▶"}</button>
+            <label className="min-w-[180px] flex-1">
+              <span className="mb-1 block text-[12.5px] font-bold text-zinc-300">{L("تقدم تجريبي", "Preview progress")}: {goalPct}%</span>
+              <input type="range" min={0} max={100} value={goalPct} aria-label={L("منزلق تقدم تجريبي", "Preview progress slider")}
+                onChange={(e) => setGoalPct(Number(e.target.value))} className="w-full accent-sky-400" />
+            </label>
+            <span className="flex items-center gap-2 text-[12.5px] font-bold text-zinc-300">{L("بيانات البث", "Live data")}
+              <Toggle label={L("بيانات البث", "Live data")} on={goalLiveData} onChange={setGoalLiveData} /></span>
+            <span className="flex items-center gap-2 text-[12.5px] font-bold text-zinc-300">{L("فحص الشفافية", "Transparency check")}
+              <Toggle label={L("فحص الشفافية", "Transparency check")} on={goalChecker} onChange={setGoalChecker} /></span>
+            <button type="button" onClick={() => patch({ ...data, goalList: [...custom, { id: `g${Date.now()}`, type: "custom", title: L("هدف جديد", "New goal"), current: 0, target: 100, style: "glow", color: "#F59E0B" }] } as Data)}
+              className="h-11 rounded-full bg-amber-400 px-5 text-[13.5px] font-black text-black">+ {L("إنشاء هدف", "Create goal")}</button>
+          </div>
+          {goalLiveData && <p className="mt-3 text-[13px] text-zinc-400">{L("بيانات البث الحية بتظهر بعد ربط القناة؛ أحداث TikTok ناطرة الموافقة الرسمية.", "Live stream data appears after connecting your channel; TikTok events await official approval.")}</p>}
+        </section>
+
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {GOAL_CARDS.filter((card) => goalVibe === "all" || (goalVibe === "feminine" ? ["love", "likes", "donations"].includes(card.id) : ["follow", "gifts"].includes(card.id))).map((card) => {
+            const d = goalDesignOf(card);
+            const shapeKeys = Object.keys(GOAL_SHAPES);
+            const idx = Math.max(0, shapeKeys.indexOf(d.shape));
+            const shown = Math.round((goalPct / 100) * d.target);
+            return (
+              <section key={card.id} className="rounded-[26px] border border-white/10 p-5" aria-label={d.title}>
+                <div className="relative flex items-center justify-center rounded-2xl py-5"
+                  style={goalChecker ? { background: "repeating-conic-gradient(#1a1a1e 0% 25%,#121215 0% 50%)", backgroundSize: "24px 24px" } : undefined}>
+                  {goalShapeSvg(d.shape, goalPct, d.color, d.glow, 150, card.id, d.speed)}
+                  <button type="button" aria-label={L("التصميم السابق", "Previous design")}
+                    onClick={() => setGoalDesign(card.id, { ...d, shape: shapeKeys[(idx + shapeKeys.length - 1) % shapeKeys.length]! })}
+                    className="absolute start-2 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-black/50 text-[18px] font-black">‹</button>
+                  <button type="button" aria-label={L("التصميم التالي", "Next design")}
+                    onClick={() => setGoalDesign(card.id, { ...d, shape: shapeKeys[(idx + 1) % shapeKeys.length]! })}
+                    className="absolute end-2 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-black/50 text-[18px] font-black">›</button>
+                </div>
+                <h2 className="mt-4 text-center text-[19px] font-black" style={{ fontFamily: d.font, fontSize: `${19 * d.fontPct / 100}px` }}>{d.title}</h2>
+                <p className="mt-1 text-center text-[22px] font-black" dir="ltr" style={{ color: d.color }}>{shown}<span className="text-zinc-500">/{d.target}</span></p>
+                {linkRow("goals")}
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button type="button" onClick={() => setGoalPct(0)} className="h-10 flex-1 rounded-xl border border-white/15 text-[12.5px] font-black">{L("إعادة تعيين", "Reset")}</button>
+                  <button type="button" onClick={() => { setGoalPct(0); setGoalPlaying(true); }} className="h-10 flex-1 rounded-xl border border-white/15 text-[12.5px] font-black">{L("تجربة", "Test")}</button>
+                  <button type="button" onClick={() => { setGoalModal(card.id); setGoalDraft(d); }}
+                    className="h-10 flex-[1.4] rounded-xl bg-sky-400 text-[12.5px] font-black text-black">{L("معاينة التصاميم", "View designs")}</button>
+                </div>
+              </section>
+            );
+          })}
+          {custom.map((g) => (
+            <section key={g.id} className="rounded-[26px] border border-white/10 p-5" aria-label={g.title}>
+              <div className="flex items-center justify-center rounded-2xl py-5"
+                style={goalChecker ? { background: "repeating-conic-gradient(#1a1a1e 0% 25%,#121215 0% 50%)", backgroundSize: "24px 24px" } : undefined}>
+                {goalShapeSvg("heart", Math.min(100, (g.current / Math.max(1, g.target)) * 100), g.color, 50, 150, g.id)}
+              </div>
+              <input value={g.title} aria-label={L("عنوان الهدف", "Goal title")}
+                onChange={(e) => patch({ ...data, goalList: custom.map((x) => x.id === g.id ? { ...x, title: e.target.value } : x) } as Data)}
+                className="mt-4 w-full rounded-xl border border-white/15 bg-black/40 px-3 py-2.5 text-center text-[16px] font-black text-white" />
+              <p className="mt-2 text-center text-[20px] font-black" dir="ltr" style={{ color: g.color }}>{g.current}<span className="text-zinc-500">/{g.target}</span></p>
+              <div className="mt-3 flex items-center justify-center gap-2" dir="ltr">
+                <input type="number" aria-label={L("القيمة الحالية", "Current value")} value={g.current} min={0}
+                  onChange={(e) => patch({ ...data, goalList: custom.map((x) => x.id === g.id ? { ...x, current: Math.max(0, Number(e.target.value) || 0) } : x) } as Data)}
+                  className="w-24 rounded-lg border border-white/15 bg-black/40 px-2 py-2 text-center text-white" />
+                <span className="text-zinc-500">/</span>
+                <input type="number" aria-label={L("قيمة الهدف", "Goal target")} value={g.target} min={1}
+                  onChange={(e) => patch({ ...data, goalList: custom.map((x) => x.id === g.id ? { ...x, target: Math.max(1, Number(e.target.value) || 1) } : x) } as Data)}
+                  className="w-24 rounded-lg border border-white/15 bg-black/40 px-2 py-2 text-center text-white" />
+              </div>
+              {linkRow("goals")}
+              <button type="button" onClick={() => patch({ ...data, goalList: custom.filter((x) => x.id !== g.id) } as Data)}
+                className="mt-3 h-10 w-full rounded-xl bg-red-500/15 text-[12.5px] font-black text-red-300">{L("حذف الهدف", "Delete goal")}</button>
+            </section>
+          ))}
+        </div>
+
+        {modalCard && goalDraft && (
+          <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label={L("مكتبة تصاميم الأهداف", "Goal design library")}>
+            <div className="card-in max-h-[92dvh] w-full max-w-[880px] overflow-y-auto rounded-[28px] border border-sky-400/30 bg-[#0a1122] p-5 shadow-2xl">
+              <div className="flex items-center gap-3">
+                <h2 className="flex-1 text-[20px] font-black italic">{L("تصاميم", "Designs")} · {goalDraft.title}</h2>
+                <button type="button" aria-label={L("إغلاق", "Close")} onClick={() => { setGoalModal(null); setGoalDraft(null); }}
+                  className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 text-[16px] font-black">✕</button>
+              </div>
+              <div className="mt-4 grid gap-5 lg:grid-cols-2">
+                <div>
+                  <div className="flex flex-wrap gap-2" role="group" aria-label={L("طابع التصميم", "Design vibe")}>
+                    {([["all", L("الكل", "All")], ["youth", L("شبابي", "Youthful")], ["feminine", L("أنثوي", "Feminine")]] as [string, string][]).map(([k, label]) => (
+                      <button key={k} type="button" onClick={() => setGoalVibe(k)} aria-pressed={goalVibe === k}
+                        className={`rounded-full px-4 py-2 text-[12.5px] font-black ${goalVibe === k ? "bg-sky-400 text-black" : "bg-white/10 text-white"}`}>{label}</button>
+                    ))}
+                  </div>
+                  {([[L("مجسمات فاخرة", "Luxury figures"), ["heart", "star", "crown", "trophy", "diamond", "orb"]],
+                     [L("إطارات", "Frames"), ["crescent", "shield", "rocket", "butterfly", "ring", "flask"]]] as [string, string[]][]).map(([group, shapes]) => (
+                    <div key={group} className="mt-4">
+                      <h3 className="text-[14px] font-black text-zinc-300">{group}</h3>
+                      <div className="mt-2 grid grid-cols-3 gap-2">
+                        {shapes.filter((shape) => goalVibe === "all" || (goalVibe === "feminine" ? ["heart", "butterfly", "ring", "crescent", "diamond", "orb"].includes(shape) : ["star", "crown", "trophy", "shield", "rocket", "flask"].includes(shape))).map((shape) => (
+                          <button key={shape} type="button" aria-label={`${L("تصميم", "Design")} ${shape}`} aria-pressed={goalDraft.shape === shape}
+                            onClick={() => setGoalDraft({ ...goalDraft, shape })}
+                            className={`flex items-center justify-center rounded-2xl border py-2 ${goalDraft.shape === shape ? "border-sky-400 bg-sky-400/15" : "border-white/10 bg-white/[0.03]"}`}>
+                            {goalShapeSvg(shape, goalPct, goalDraft.color, goalDraft.glow, 64, shape, goalDraft.speed)}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div>
+                  <div className="flex flex-col items-center rounded-2xl py-5"
+                    style={goalChecker ? { background: "repeating-conic-gradient(#1a1a1e 0% 25%,#121215 0% 50%)", backgroundSize: "24px 24px" } : undefined}>
+                    {goalShapeSvg(goalDraft.shape, goalPct, goalDraft.color, goalDraft.glow, 170, "modal", goalDraft.speed)}
+                    <p className="mt-2 font-black" style={{ fontFamily: goalDraft.font, fontSize: `${20 * goalDraft.fontPct / 100}px` }}>{goalDraft.title}</p>
+                    <p className="text-[20px] font-black" dir="ltr" style={{ color: goalDraft.color }}>{Math.round((goalPct / 100) * goalDraft.target)}<span className="text-zinc-500">/{goalDraft.target}</span></p>
+                  </div>
+                  <div className="mt-3 flex items-center gap-2">
+                    <button type="button" onClick={() => setGoalPlaying((v) => !v)} aria-label={goalPlaying ? L("إيقاف المعاينة", "Pause preview") : L("تشغيل المعاينة", "Play preview")}
+                      className="flex h-10 w-10 items-center justify-center rounded-full bg-sky-400 font-black text-black">{goalPlaying ? "❚❚" : "▶"}</button>
+                    <button type="button" onClick={() => setGoalPct(0)} className="h-10 rounded-full border border-white/15 px-4 text-[12.5px] font-black">{L("إعادة", "Restart")}</button>
+                    <input type="range" min={0} max={100} value={goalPct} aria-label={L("منزلق المعاينة", "Preview slider")}
+                      onChange={(e) => setGoalPct(Number(e.target.value))} className="min-w-0 flex-1 accent-sky-400" />
+                    <span className="text-[12.5px] font-black" dir="ltr">{goalPct}%</span>
+                  </div>
+                  <div className="mt-4 space-y-3">
+                    <label className="block"><span className="mb-1 block text-[13px] font-bold text-zinc-300">{L("قيمة الهدف", "Goal target")}</span>
+                      <input type="number" min={1} value={goalDraft.target} aria-label={L("قيمة الهدف", "Goal target")}
+                        onChange={(e) => setGoalDraft({ ...goalDraft, target: Math.max(1, Number(e.target.value) || 1) })}
+                        className="w-full rounded-xl border border-white/15 bg-black/40 px-3 py-2.5 text-white" /></label>
+                    <label className="block"><span className="mb-1 block text-[13px] font-bold text-zinc-300">{L("عنوان الهدف", "Goal title")}</span>
+                      <input value={goalDraft.title} aria-label={L("عنوان الهدف", "Goal title")}
+                        onChange={(e) => setGoalDraft({ ...goalDraft, title: e.target.value })}
+                        className="w-full rounded-xl border border-white/15 bg-black/40 px-3 py-2.5 text-white" /></label>
+                    <label className="block"><span className="mb-1 block text-[13px] font-bold text-zinc-300">{L("الخط", "Font")}</span>
+                      <select value={goalDraft.font} aria-label={L("الخط", "Font")} onChange={(e) => setGoalDraft({ ...goalDraft, font: e.target.value })}
+                        className="w-full rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white">
+                        {GOAL_FONTS.map((f) => <option key={f} value={f}>{f}</option>)}
+                      </select></label>
+                    <label className="block"><span className="mb-1 block text-[13px] font-bold text-zinc-300">{L("حجم الخط", "Font size")}: {goalDraft.fontPct}%</span>
+                      <input type="range" min={0} max={250} value={goalDraft.fontPct} aria-label={L("حجم الخط", "Font size")}
+                        onChange={(e) => setGoalDraft({ ...goalDraft, fontPct: Number(e.target.value) })} className="w-full accent-sky-400" /></label>
+                    {modalCard.id === "follow" && (
+                      <label className="block"><span className="mb-1 block text-[13px] font-bold text-zinc-300">{L("طريقة العد", "Counting method")}</span>
+                        <select value={goalDraft.counting} aria-label={L("طريقة العد", "Counting method")} onChange={(e) => setGoalDraft({ ...goalDraft, counting: e.target.value })}
+                          className="w-full rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white">
+                          <option value="total">{L("إجمالي متابعي القناة", "Total channel followers")}</option>
+                          <option value="session">{L("متابعو هذا البث", "This stream's followers")}</option>
+                        </select></label>
+                    )}
+                    <details className="rounded-2xl border border-white/10 bg-white/[0.03] p-3">
+                      <summary className="cursor-pointer text-[13.5px] font-black">{L("متقدم", "Advanced")}</summary>
+                      <div className="mt-3 space-y-3">
+                        <div>
+                          <p className="mb-2 text-[13px] font-bold text-zinc-300">{L("لون الهدف", "Goal color")}</p>
+                          <div className="flex flex-wrap gap-2">
+                            {COLORS.map((c) => (
+                              <button key={c} type="button" aria-label={`${L("لون", "Color")} ${c}`} aria-pressed={goalDraft.color === c}
+                                onClick={() => setGoalDraft({ ...goalDraft, color: c })}
+                                className={`h-9 w-9 rounded-full border-2 ${goalDraft.color === c ? "border-white" : "border-transparent"}`} style={{ background: c }} />
+                            ))}
+                            <button type="button" onClick={() => setGoalDraft({ ...goalDraft, color: modalCard.color })}
+                              className="h-9 rounded-full border border-white/20 px-3.5 text-[12px] font-black">{L("استعادة الألوان", "Restore colors")}</button>
+                          </div>
+                        </div>
+                        <label className="block"><span className="mb-1 block text-[13px] font-bold text-zinc-300">{L("سرعة الحركة", "Animation speed")}: {goalDraft.speed}%</span>
+                          <input type="range" min={0} max={100} value={goalDraft.speed} aria-label={L("سرعة الحركة", "Animation speed")}
+                            onChange={(e) => setGoalDraft({ ...goalDraft, speed: Number(e.target.value) })} className="w-full accent-sky-400" /></label>
+                        <label className="block"><span className="mb-1 block text-[13px] font-bold text-zinc-300">{L("قوة التوهج", "Glow strength")}: {goalDraft.glow}%</span>
+                          <input type="range" min={0} max={100} value={goalDraft.glow} aria-label={L("قوة التوهج", "Glow strength")}
+                            onChange={(e) => setGoalDraft({ ...goalDraft, glow: Number(e.target.value) })} className="w-full accent-sky-400" /></label>
+                      </div>
+                    </details>
+                  </div>
+                  <div className="mt-5 flex gap-2">
+                    <button type="button" onClick={() => { setGoalDesign(modalCard.id, goalDraft); setGoalModal(null); setGoalDraft(null); }}
+                      className="h-12 flex-[1.6] rounded-2xl bg-sky-400 text-[14px] font-black text-black">{L("استخدام هذا التصميم", "Use this design")}</button>
+                    <button type="button" onClick={() => { setGoalModal(null); setGoalDraft(null); }}
+                      className="h-12 flex-1 rounded-2xl border border-white/20 text-[14px] font-black">{L("إلغاء", "Cancel")}</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+    );
+  };
+
   const homePage = () => {
     const enabledTools = Object.keys(data.toolTexts ?? {}).filter((k) => k.startsWith("sec:ov-")).length;
     const stats: [string, string][] = [
@@ -763,7 +1027,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
               </ul>
             </section>
           )}
-          {page === "home" ? homePage() : page === "games" || page === "games-store" ? gamesPage(current) : toolPage(current)}
+          {page === "home" ? homePage() : page === "goals" ? goalsPage() : page === "games" || page === "games-store" ? gamesPage(current) : toolPage(current)}
           <div className="fixed bottom-safe-offset-5 end-4 z-30 flex flex-col gap-2.5">
             <button type="button" onClick={() => onSupport?.()} aria-label={L("المساعد", "Assistant")}
               className="flex h-12 w-12 items-center justify-center rounded-full bg-sky-400 text-[20px] shadow-[0_12px_30px_rgba(56,189,248,.45)]">💬</button>
