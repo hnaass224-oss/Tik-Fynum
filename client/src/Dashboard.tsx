@@ -82,6 +82,48 @@ const PAGE_DEFAULTS: Record<string, Partial<ToolCfg>> = {
 };
 const cfgDefault = (id: string): ToolCfg => ({ ...CFG0, ...(PAGE_DEFAULTS[id] ?? {}) });
 
+
+const ICON_PATHS: Record<string, string> = {
+  home: "M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10",
+  kick: "M6 3v18M6 12l7-9M8 10l8 11",
+  "live-viewers": "M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
+  "live-room": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
+  "live-summaries": "M5 4h14v16H5zM9 9h6M9 13h6M9 17h4",
+  "live-start-alerts": "M6 16v-5a6 6 0 1 1 12 0v5l1.5 3h-15zM10 21a2 2 0 0 0 4 0",
+  "song-requests": "M9 18V5l10-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM19 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z",
+  tts: "M4 10v4h4l6 5V5L8 10H4zM17 9a4 4 0 0 1 0 6M19.5 6.5a8 8 0 0 1 0 11",
+  chatbot: "M5 8h14v10H5zM12 8V4M8 4h8M9 13h.01M15 13h.01M9 16h6",
+  "sound-alerts": "M4 10v4h4l6 5V5L8 10H4zM17 9a4 4 0 0 1 0 6",
+  leaderboards: "M4 18h16M5 18l-1-9 5 4 3-7 3 7 5-4-1 9",
+  goals: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z",
+  "recent-events": "M4 6h16M4 12h16M4 18h10",
+  "gift-video": "M5 5h14v14H5zM10 9l5 3-5 3z",
+  alerts: "M6 16v-5a6 6 0 1 1 12 0v5l1.5 3h-15zM10 21a2 2 0 0 0 4 0",
+  widgets: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+  games: "M7 8h10a5 5 0 0 1 5 5c0 2.8-2.2 5-5 5-1.4 0-2.6-.6-3.5-1.5h-3C9.6 17.4 8.4 18 7 18a5 5 0 0 1-5-5c0-2.8 2.2-5 5-5zM8 11v4M6 13h4M16 11h.01M18.5 14h.01",
+  "country-pride": "M5 21V4m0 1h11l-2.5 3.5L16 12H5",
+  "games-store": "M4 5h2l2.4 11h9.4L20 8H7M10 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM17 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2z",
+  "game-keys": "M14 10a5 5 0 1 0-4.9 6L3 22v-4h4v-4h4l1.6-1.6A5 5 0 0 0 14 10zM16 8h.01",
+  comments: "M4 5h16v11H9l-5 4zM8 9h8M8 12.5h5",
+  "stream-design": "M12 3a9 9 0 1 0 0 18c1.4 0 2-1 2-2s-.6-1.6-.6-2.6c0-1 .8-1.4 2-1.4H18a3 3 0 0 0 3-3c0-4.4-4-8-9-8zM7.5 10h.01M11 7.5h.01M15.5 9h.01",
+  donations: "M12 20.5S4 15.5 4 9.8A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8 2.8c0 5.7-8 10.7-8 10.7z",
+  bio: "M10 14a4 4 0 0 0 6 0l3-3a4 4 0 1 0-6-6l-1.5 1.5M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 1 0 6 6L12.5 17.5",
+  rewards: "M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6L12 16.7 6.6 19.6l1.1-6L3.2 9.4l6.1-.8z",
+  desktop: "M4 5h16v11H4zM9 20h6M12 16v4",
+};
+const ICON_HUES = [199, 43, 265, 340, 160, 24, 190, 300];
+function PageIcon({ id, size = 34 }: { id: string; size?: number }) {
+  const hue = ICON_HUES[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % ICON_HUES.length]!;
+  return (
+    <span className="tf-icon" style={{ width: size, height: size, ["--h" as string]: hue }} aria-hidden="true">
+      <svg viewBox="0 0 24 24" width={size * 0.58} height={size * 0.58} fill="none" stroke="currentColor"
+        strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <path d={ICON_PATHS[id] ?? ICON_PATHS.widgets} />
+      </svg>
+    </span>
+  );
+}
+
 function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange: (v: boolean) => void }) {
   return (
     <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)}
@@ -172,7 +214,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
                 {pages.map((p) => (
                   <button key={p.id} type="button" onClick={() => go(p.id)} aria-current={page === p.id ? "page" : undefined}
                     className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start text-[14.5px] transition ${page === p.id ? "bg-sky-400/15 font-black text-white" : "font-medium text-zinc-300 hover:bg-white/[0.05]"}`}>
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/[0.06] text-[15px]" aria-hidden="true">{p.icon}</span>
+                    <PageIcon id={p.id} size={34} />
                     <span className="truncate">{L(p.ar, p.en)}</span>
                   </button>
                 ))}
@@ -262,7 +304,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
     return (
       <main className="card-in space-y-4 pt-1">
         <div className="flex items-center gap-3">
-          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-400/15 text-[22px]" aria-hidden="true">{p.icon}</span>
+          <PageIcon id={p.id} size={52} />
           <div>
             <h1 className="text-[26px] font-black italic tracking-tight sm:text-[32px]">{L(p.ar, p.en)}</h1>
             <p className="text-[13px] text-zinc-400">{L("كل شي مجاني — بدون اشتراك.", "Everything free — no subscription.")}</p>
@@ -646,7 +688,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
               return (
                 <button key={id} type="button" onClick={() => go(id)}
                   className="rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-4 text-center transition hover:border-sky-400/40">
-                  <span className="block text-[24px]" aria-hidden="true">{p.icon}</span>
+                  <span className="flex justify-center"><PageIcon id={p.id} size={46} /></span>
                   <span className="mt-1.5 block text-[13px] font-black">{L(p.ar, p.en)}</span>
                 </button>
               );
