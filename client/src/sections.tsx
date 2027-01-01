@@ -678,10 +678,10 @@ export function ExtraSection(props: ExtraProps) {
     requestsOn: true, followersOnly: false, maxPerUser: 3, skipVotes: 0, skipNeeded: 5,
   });
   const [finStreamTools, setFinStreamTools] = useJson(props, "finStreamTools", {
-    likeathonMinutes: 30, likeathonLikes: 0, timerMinutes: 10, timerLeft: 0,
+    likeathonMinutes: 30, likeathonLikes: 0, likeathonGoal: 10000, likeathonSecPerLike: 1, timerMinutes: 10, timerLeft: 0,
     countdownTo: "", giveawayPrize: "", giveawayEntries: [] as string[], giveawayWinner: "",
     pollQuestion: "", pollOptions: ["", ""] as string[], pollVotes: {} as Record<string, number>,
-    wheelItems: [] as string[], wheelResult: "",
+    wheelItems: [] as string[], wheelResult: "", dropPoints: 100, dropKeyword: "!drop", challengeGoal: 500, challengeCurrent: 0, halvingEvery: 100, eventWebhook: "",
   });
   const [finAgencies, setFinAgencies] = useJson(props, "finAgencies", {
     mine: [] as { name: string; country: string; members: number; note: string }[],
@@ -4631,8 +4631,23 @@ export function ExtraSection(props: ExtraProps) {
               <>
                 <NumIn label={L("مدة اللايكاثون (دقائق)", "Likeathon length (minutes)")} value={t.likeathonMinutes} min={1} max={600}
                   onChange={(v) => setFinStreamTools({ likeathonMinutes: v })} />
+                <NumIn label={L("هدف الإعجابات", "Like goal")} value={t.likeathonGoal ?? 10000} min={100} max={10000000}
+                  onChange={(v) => setFinStreamTools({ likeathonGoal: v })} />
+                <NumIn label={L("ثوانٍ تُضاف لكل إعجاب", "Seconds added per like")} value={t.likeathonSecPerLike ?? 1} min={0} max={60}
+                  onChange={(v) => setFinStreamTools({ likeathonSecPerLike: v })} />
+                <p className="text-center text-[40px] font-black tracking-wider text-white" dir="ltr">
+                  {(() => { const total = t.likeathonMinutes * 60 + t.likeathonLikes * (t.likeathonSecPerLike ?? 1);
+                    return `${String(Math.floor(total / 3600)).padStart(2, "0")}:${String(Math.floor((total % 3600) / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`; })()}
+                </p>
+                <p className="text-center text-[12.5px] font-bold text-[#8fa3ba]">
+                  {L("الوقت الكلي مع الإعجابات المضافة", "Total time incl. added likes")}
+                </p>
+                <div className="mt-2 h-3 overflow-hidden rounded-full bg-white/12">
+                  <div className="h-full rounded-full bg-gradient-to-l from-rose-400 to-pink-500 transition-all"
+                    style={{ width: `${Math.min(100, (t.likeathonLikes / Math.max(1, t.likeathonGoal ?? 10000)) * 100)}%` }} />
+                </div>
                 <p className="text-[15px] font-black text-white">
-                  {L("إعجابات الجلسة", "Session likes")}: <span dir="ltr" className="text-rose-300">{t.likeathonLikes.toLocaleString()}</span>
+                  {L("إعجابات الجلسة", "Session likes")}: <span dir="ltr" className="text-rose-300">{t.likeathonLikes.toLocaleString()} / {(t.likeathonGoal ?? 10000).toLocaleString()}</span>
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {[100, 1000].map((n) => (
@@ -4791,6 +4806,60 @@ export function ExtraSection(props: ExtraProps) {
                 <CopyRow link={widgetLink("wheel", "prize-wheel")} ar={ar} copiedKey="wheel" copied={copied} onCopy={copy} />
               </>
             ))}
+            {toolCard("⬇", L("إسقاط النقاط", "Points drop"), "#38bdf8", (
+              <>
+                <NumIn label={L("نقاط كل إسقاط", "Points per drop")} value={t.dropPoints ?? 100} min={1} max={100000}
+                  onChange={(v) => setFinStreamTools({ dropPoints: v })} />
+                <TextIn label={L("كلمة المشاركة بالشات", "Chat keyword")} value={t.dropKeyword ?? "!drop"}
+                  onChange={(v) => setFinStreamTools({ dropKeyword: v })} placeholder="!drop" />
+                <button type="button" onClick={() => { beep(880, 0.25); setTestMsg(L("تم إسقاط النقاط تجريبياً", "Test points drop sent")); }}
+                  className="rounded-xl bg-sky-400 px-5 py-2.5 text-[13.5px] font-black text-black">{L("إسقاط تجريبي", "Test drop")}</button>
+                <CopyRow link={widgetLink("chatbox", "points-drop")} ar={ar} copiedKey="points-drop" copied={copied} onCopy={copy} />
+              </>
+            ))}
+            {toolCard("🏁", L("تحدٍّ", "Challenge"), "#f59e0b", (
+              <>
+                <NumIn label={L("هدف التحدي", "Challenge goal")} value={t.challengeGoal ?? 500} min={1} max={1000000}
+                  onChange={(v) => setFinStreamTools({ challengeGoal: v })} />
+                <div className="h-3 overflow-hidden rounded-full bg-white/12">
+                  <div className="h-full rounded-full bg-amber-400 transition-all" style={{ width: `${Math.min(100, ((t.challengeCurrent ?? 0) / Math.max(1, t.challengeGoal ?? 500)) * 100)}%` }} />
+                </div>
+                <p className="text-[14px] font-black text-white" dir="ltr">{(t.challengeCurrent ?? 0).toLocaleString()} / {(t.challengeGoal ?? 500).toLocaleString()}</p>
+                <div className="flex flex-wrap gap-2">
+                  {[10, 50].map((n) => (
+                    <button key={n} type="button" onClick={() => setFinStreamTools({ challengeCurrent: (t.challengeCurrent ?? 0) + n })}
+                      className="rounded-xl bg-amber-400/20 px-4 py-2.5 text-[13px] font-black text-amber-100" dir="ltr">+{n}</button>
+                  ))}
+                  <button type="button" onClick={() => setFinStreamTools({ challengeCurrent: 0 })}
+                    className="rounded-xl border border-white/20 px-4 py-2.5 text-[13px] font-bold text-white">{L("تصفير", "Reset")}</button>
+                </div>
+                <CopyRow link={widgetLink("goalbar", "challenge")} ar={ar} copiedKey="challenge" copied={copied} onCopy={copy} />
+              </>
+            ))}
+            {toolCard("½", L("التنصيف", "Halving"), "#a78bfa", (
+              <>
+                <NumIn label={L("تنصيف كل (إعجاب)", "Halve every (likes)")} value={t.halvingEvery ?? 100} min={10} max={100000}
+                  onChange={(v) => setFinStreamTools({ halvingEvery: v })} />
+                <p className="text-[13.5px] leading-relaxed text-[#c9d6e8]">
+                  {L("كل ما وصلت الإعجابات لهالعدد، بينتصف الوقت المتبقي باللايكاثون.", "Each time likes hit this count, the likeathon time left is halved.")}
+                </p>
+                <CopyRow link={widgetLink("likescolumn", "halving")} ar={ar} copiedKey="halving" copied={copied} onCopy={copy} />
+              </>
+            ))}
+            {toolCard("{}", "Event API", "#34d399", (
+              <>
+                <TextIn label={L("رابط الويب هوك", "Webhook URL")} value={t.eventWebhook ?? ""}
+                  onChange={(v) => setFinStreamTools({ eventWebhook: v })} placeholder="https://…" />
+                <pre className="overflow-x-auto rounded-xl bg-black/50 p-3 text-[11.5px] text-emerald-200" dir="ltr">{`{ "event": "gift", "user": "@name", "coins": 100 }`}</pre>
+                <button type="button" disabled={!t.eventWebhook}
+                  onClick={async () => {
+                    try { await fetch(t.eventWebhook, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: "test", source: "Tik Fynum" }) }); setTestMsg(L("انبعت حدث الاختبار", "Test event sent")); }
+                    catch { setTestMsg(L("ما وصل — تأكد من الرابط", "Not delivered — check the URL")); }
+                  }}
+                  className="rounded-xl bg-emerald-400 px-5 py-2.5 text-[13.5px] font-black text-black disabled:opacity-40">{L("إرسال حدث اختبار", "Send test event")}</button>
+                {testMsg && <p className="text-[13px] font-bold text-[#bfff3c]" role="status">{testMsg}</p>}
+              </>
+            ))}
           </div>
           <section className={navyCard}>
             <h2 className="text-[17px] font-black text-white">{L("أهداف البث", "Stream goals")}</h2>
@@ -4822,7 +4891,7 @@ export function ExtraSection(props: ExtraProps) {
       return (
         <main className="card-in space-y-4 pt-1">
           <H title={L("سجل الوكالات", "Agency directory")}
-            sub={L("وكالات صناع المحتوى ببحث ومرشحات — سجّل وكالتك مجاناً.", "Creator agencies with search and filters — register yours free.")} />
+            sub={L("وكالات صناع المحتوى ببحث ومرشحات، وطلباتي المسجلة — سجّل وكالتك مجاناً.", "Creator agencies with search and filters, plus my registered requests — register yours free.")} />
           <FreeBanner ar={ar} />
           <div className="flex flex-wrap gap-2">
             <div className="min-w-[220px] flex-1"><SearchBox label={L("ابحث عن وكالة…", "Search an agency…")} value={q} onChange={setQ} /></div>

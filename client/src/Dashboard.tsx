@@ -757,15 +757,6 @@ function GemIcon({ className }: { className?: string }) {
   );
 }
 
-function GiftIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
-      <rect x="3.5" y="8" width="17" height="4" rx="1" stroke="currentColor" strokeWidth="1.9" />
-      <path d="M5.5 12v8h13v-8M12 8v12" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
-      <path d="M12 8c-4.5 0-5.6-4.6-2.8-4.6C11.4 3.4 12 8 12 8Zm0 0c4.5 0 5.6-4.6 2.8-4.6C12.6 3.4 12 8 12 8Z" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" />
-    </svg>
-  );
-}
 
 function ChartIcon({ className }: { className?: string }) {
   return (
@@ -776,14 +767,6 @@ function ChartIcon({ className }: { className?: string }) {
   );
 }
 
-function SparkIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
-      <path d="M12 2.5l1.9 6.1 6.1 1.9-6.1 1.9L12 18.5l-1.9-6.1L4 10.5l6.1-1.9L12 2.5Z" />
-      <path d="M19 15.5l.8 2.4 2.4.8-2.4.8-.8 2.4-.8-2.4-2.4-.8 2.4-.8.8-2.4Z" opacity="0.7" />
-    </svg>
-  );
-}
 
 function LogoMark({ className = "h-10 w-10" }: { className?: string }) {
   return <img src={logoImg} alt="Tik Fynum" className={`${className} rounded-full object-cover ring-2 ring-violet-400/70 shadow-[0_0_22px_rgba(168,85,247,0.55)]`} />;
@@ -965,10 +948,8 @@ export function Dashboard({
 }) {
   const t = STRINGS[lang];
   const dir = lang === "ar" ? "rtl" : "ltr";
-  const [section, setSectionRaw] = useState<Section>("overview");
-  // Owner deleted every section except home (2027-01-01): navigation is
-  // locked to الرئيسية; dormant section code is unreachable from the UI.
-  const setSection = (_next: Section) => setSectionRaw("overview");
+  const [section, setSection] = useState<Section>("overview");
+  const [finSearch, setFinSearch] = useState("");
   const [data, setData] = useState<DashboardData | null>(null);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "failed">("idle");
   const [channelCheck, setChannelCheck] = useState<{
@@ -1149,11 +1130,6 @@ export function Dashboard({
     events: t.events, games: t.games, streamlabs: t.streamlabs, bio: t.bio, settings: t.settings,
     ...Object.fromEntries(SUBTOOLS.map((x) => [x.id, lang === "ar" ? x.ar : x.en])),
   } as Record<Section, string>;
-  const subLabel = (id: Section): string => {
-    if (id === "commentator") return lang === "ar" ? "المعلق الصوتي" : "Voice commentator";
-    const tool = SUBTOOLS.find((x) => x.id === id);
-    return tool ? (lang === "ar" ? tool.ar : tool.en) : allLabels[id];
-  };
   function go(next: Section) {
     setSection(next);
     setDrawerOpen(false);
@@ -1209,6 +1185,80 @@ export function Dashboard({
       </button>
     );
   };
+
+  // TikFinity-style structure (owner request 2027-01-01): narrow colored
+  // icon rail (10 sections) + submenu column, in Tik Fynum identity.
+  type FinItem = { id: Section; ar: string; en: string };
+  const FIN_NAV: { key: string; ar: string; en: string; color: string; icon: Section; items: FinItem[] }[] = [
+    { key: "start", ar: "البداية", en: "Start", color: "#bfff3c", icon: "overview", items: [
+      { id: "overview", ar: "الرئيسية", en: "Home" },
+      { id: "creators", ar: "المبدعون", en: "Creators" },
+      { id: "analytics", ar: "تحليلات البث", en: "Analytics" },
+      { id: "streamRoom", ar: "غرفة إدارة البث", en: "Stream room" },
+      { id: "pricing", ar: "الخطة المجانية", en: "Free plan" },
+    ]},
+    { key: "setup", ar: "الإعداد", en: "Setup", color: "#38bdf8", icon: "settings", items: [
+      { id: "finTools", ar: "إعداد الحساب والأدوات", en: "Account & tools setup" },
+      { id: "settings", ar: "الإعدادات", en: "Settings" },
+      { id: "profile", ar: "الملف الشخصي", en: "Profile" },
+      { id: "bio", ar: "رابط الدعم بالبايو", en: "Link in bio" },
+      { id: "streamlabs", ar: "Streamlabs", en: "Streamlabs" },
+      { id: "kickLink", ar: "ربط Kick", en: "Link Kick" },
+    ]},
+    { key: "overlays", ar: "التركيبات", en: "Overlays", color: "#a78bfa", icon: "overlays", items: [
+      { id: "finWidgets", ar: "معرض الودجتات", en: "Widget gallery" },
+      { id: "overlays", ar: "المتراكبات", en: "Overlays" },
+      { id: "goals", ar: "أهداف البث", en: "Stream goals" },
+      { id: "leaderboards", ar: "لوحات الصدارة", en: "Leaderboards" },
+      { id: "supporterRanking", ar: "تصنيف الداعمين", en: "Supporter ranking" },
+      { id: "latestInteractions", ar: "آخر التفاعلات", en: "Latest interactions" },
+      { id: "giftGallery", ar: "معرض الهدايا", en: "Gift gallery" },
+      { id: "linkCollector", ar: "شاشة جمع الروابط", en: "Link collector" },
+      { id: "sceneSetup", ar: "رتّب بثك", en: "Arrange your stream" },
+      { id: "royalAlerts", ar: "أليرتات ملكية", en: "Royal alerts" },
+      { id: "ramadan", ar: "رمضان والأذكار", en: "Ramadan & adhkar" },
+      { id: "donationAlerts", ar: "تنبيهات التبرعات", en: "Donation alerts" },
+      { id: "alertEditor", ar: "محرر الأليرتات", en: "Alert editor" },
+    ]},
+    { key: "actions", ar: "الإجراءات والأحداث", en: "Actions & Events", color: "#fbbf24", icon: "actions", items: [
+      { id: "actions", ar: "الإجراءات", en: "Actions" },
+      { id: "finSimulator", ar: "محاكي الأحداث", en: "Event simulator" },
+      { id: "alerts", ar: "معرض الأليرتات", en: "Alerts gallery" },
+      { id: "challenges", ar: "تحديات البث", en: "Challenges" },
+      { id: "games", ar: "ألعاب Tik Fynum", en: "Games" },
+    ]},
+    { key: "sounds", ar: "الأصوات", en: "Sounds", color: "#fb7185", icon: "tts", items: [
+      { id: "tts", ar: "القارئ الصوتي", en: "Text to speech" },
+      { id: "commentator", ar: "المعلق الصوتي", en: "AI commentator" },
+      { id: "soundEffects", ar: "المؤثرات الصوتية", en: "Sound effects" },
+    ]},
+    { key: "chat", ar: "الشات", en: "Chat", color: "#34d399", icon: "chatBot", items: [
+      { id: "chatBot", ar: "بوت شات", en: "Chat bot" },
+      { id: "commentsScreen", ar: "التعليقات", en: "Comments" },
+      { id: "chat", ar: "الشات", en: "Chat" },
+    ]},
+    { key: "points", ar: "النقاط", en: "Points", color: "#f59e0b", icon: "viewerLoyalty", items: [
+      { id: "finPoints", ar: "النقاط والولاء", en: "Points & loyalty" },
+      { id: "viewerLoyalty", ar: "ولاء المشاهدين", en: "Viewer loyalty" },
+    ]},
+    { key: "song", ar: "الأغاني", en: "Song requests", color: "#e879f9", icon: "musicPlayer", items: [
+      { id: "finSongs", ar: "طلبات الأغاني", en: "Song requests" },
+      { id: "musicPlayer", ar: "مشغل الموسيقى", en: "Music player" },
+    ]},
+    { key: "tools", ar: "الأدوات", en: "Tools", color: "#22d3ee", icon: "finStreamTools", items: [
+      { id: "finStreamTools", ar: "لايكاثون وأدوات البث", en: "Likeathon & stream tools" },
+      { id: "wheel", ar: "عجلة الحظ", en: "Prize wheel" },
+      { id: "livePoll", ar: "التصويت المباشر", en: "Live poll" },
+    ]},
+    { key: "agencies", ar: "الوكالات", en: "Agencies", color: "#94a3b8", icon: "finAgencies", items: [
+      { id: "finAgencies", ar: "سجل الوكالات", en: "Agency directory" },
+    ]},
+  ];
+  const finActiveGroup = FIN_NAV.find((g) => g.items.some((i) => i.id === section)) ?? FIN_NAV[0]!;
+  const finQuery = finSearch.trim().toLowerCase();
+  const finVisibleItems = finQuery
+    ? FIN_NAV.flatMap((g) => g.items).filter((i) => i.ar.includes(finSearch.trim()) || i.en.toLowerCase().includes(finQuery))
+    : finActiveGroup.items;
   const sidebarContent = (
     <div className="flex h-full flex-col overflow-y-auto px-3 pb-5 pt-5">
       {/* brand */}
@@ -1226,9 +1276,38 @@ export function Dashboard({
         </button>
       </div>
 
-      <nav aria-label={t.dashboard} className="mt-3">
-        {sideRow({ id: "overview", ar: "الرئيسية", en: "Home" })}
-      </nav>
+      <div className="mt-3 flex gap-2.5">
+        {/* narrow colored icon rail */}
+        <nav aria-label={t.dashboard} className="flex w-[52px] shrink-0 flex-col items-center gap-1.5">
+          {FIN_NAV.map((g) => {
+            const active = g.key === finActiveGroup.key && !finQuery;
+            return (
+              <button key={g.key} type="button" onClick={() => { setFinSearch(""); go(g.items[0]!.id); }}
+                aria-label={lbl(g.ar, g.en)} title={lbl(g.ar, g.en)} aria-current={active ? "page" : undefined}
+                className={`flex h-11 w-11 items-center justify-center rounded-2xl border transition ${active ? "border-white/25 bg-white/[0.10]" : "border-transparent hover:bg-white/[0.05]"}`}
+                style={{ color: g.color, boxShadow: active ? `0 0 20px ${g.color}55, inset 0 0 0 1px ${g.color}66` : undefined }}>
+                <Icon className="h-[22px] w-[22px]">{icons[g.icon]}</Icon>
+              </button>
+            );
+          })}
+        </nav>
+        {/* submenu column */}
+        <div className="min-w-0 flex-1">
+          <input value={finSearch} onChange={(e) => setFinSearch(e.target.value)}
+            aria-label={lbl("بحث في الأقسام", "Search sections")}
+            placeholder={lbl("بحث…", "Search…")}
+            className="h-10 w-full rounded-xl border border-white/12 bg-white/[0.04] px-3 text-[13.5px] text-white placeholder:text-slate-500 outline-none focus:border-cyan-300/50" />
+          <p className="mt-3 px-1 text-[12px] font-black tracking-wide" style={{ color: finActiveGroup.color }}>
+            {finQuery ? lbl("نتائج البحث", "Search results") : lbl(finActiveGroup.ar, finActiveGroup.en)}
+          </p>
+          <nav aria-label={lbl(finActiveGroup.ar, finActiveGroup.en)} className="mt-1.5 space-y-1">
+            {finVisibleItems.map((item) => sideRow(item))}
+            {finVisibleItems.length === 0 && (
+              <p className="px-2 py-3 text-[13px] text-slate-400">{lbl("ما في نتائج.", "No results.")}</p>
+            )}
+          </nav>
+        </div>
+      </div>
 
       {/* user + logout */}
       <div className="mt-6 space-y-2">
@@ -1314,7 +1393,7 @@ export function Dashboard({
         {/* sidebar — desktop, reference layout */}
         <aside
           style={{ order: flipped ? 2 : 1 }}
-          className="sticky top-0 hidden h-dvh w-[284px] shrink-0 border-e border-cyan-100/10 bg-[linear-gradient(180deg,#081426_0%,#050d1a_55%,#04070f_100%)] lg:block"
+          className="sticky top-0 hidden h-dvh w-[324px] shrink-0 border-e border-cyan-100/10 bg-[linear-gradient(180deg,#081426_0%,#050d1a_55%,#04070f_100%)] lg:block"
         >
           {sidebarContent}
         </aside>
@@ -1323,7 +1402,7 @@ export function Dashboard({
         {drawerOpen && (
           <div className="fixed inset-0 z-40 lg:hidden">
             <button type="button" aria-label={t.menu} onClick={() => setDrawerOpen(false)} className="absolute inset-0 bg-black/70" />
-            <aside className={`card-in absolute inset-y-0 w-[308px] max-w-[86vw] bg-[linear-gradient(180deg,#081426_0%,#050d1a_55%,#04070f_100%)] shadow-2xl ${flipped ? "end-0" : "start-0"}`}>
+            <aside className={`card-in absolute inset-y-0 w-[340px] max-w-[86vw] bg-[linear-gradient(180deg,#081426_0%,#050d1a_55%,#04070f_100%)] shadow-2xl ${flipped ? "end-0" : "start-0"}`}>
               {sidebarContent}
             </aside>
           </div>
@@ -1768,6 +1847,35 @@ export function Dashboard({
                       )}
                     </p>
                   )}
+                </div>
+              </section>
+
+              <section className="glass-card home-rise" aria-label={lang === "ar" ? "الوصول السريع" : "Quick access"}>
+                <h2 className="text-[17px] font-semibold">{lang === "ar" ? "الوصول السريع" : "Quick access"}</h2>
+                <div className="mt-3 grid gap-2.5 sm:grid-cols-3">
+                  {([
+                    { label: lang === "ar" ? "التنبيهات الصوتية" : "Sound alerts", on: data.alerts.enabled, toggle: () => patch({ alerts: { ...data.alerts, enabled: !data.alerts.enabled } }), go: "tts" as Section },
+                    { label: lang === "ar" ? "المعلق الصوتي" : "AI commentator", on: data.commentator.enabled, toggle: () => patch({ commentator: { ...data.commentator, enabled: !data.commentator.enabled } }), go: "commentator" as Section },
+                    { label: lang === "ar" ? "شكر المتابعين" : "Follow thanks", on: data.actions.followThanks, toggle: () => patch({ actions: { ...data.actions, followThanks: !data.actions.followThanks } }), go: "actions" as Section },
+                  ]).map((q) => (
+                    <div key={q.label} className="flex items-center justify-between gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-3.5 py-3">
+                      <button type="button" onClick={() => setSection(q.go)} className="text-start text-[14px] font-bold text-white">{q.label}</button>
+                      <Toggle label={q.label} on={q.on} onChange={q.toggle} />
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-4 space-y-2">
+                  <h3 className="text-[15px] font-semibold">{lang === "ar" ? "الأسئلة الشائعة" : "FAQ"}</h3>
+                  {([
+                    [lang === "ar" ? "هل كل شيء مجاني فعلاً؟" : "Is everything really free?", lang === "ar" ? "إي، كل الأقسام والأدوات والروابط مجانية بدون اشتراك." : "Yes — every section, tool and link is free, no subscription."],
+                    [lang === "ar" ? "كيف أضيف تركيبة لبثي؟" : "How do I add an overlay?", lang === "ar" ? "انسخ رابط أي ودجت من قسم التركيبات وحطه كمصدر متصفح في OBS أو TikTok LIVE Studio." : "Copy any widget link from Overlays and add it as a Browser Source in OBS or TikTok LIVE Studio."],
+                    [lang === "ar" ? "ليش أحداث TikTok الحية لسا ما بتشتغل؟" : "Why don't live TikTok events work yet?", lang === "ar" ? "ناطرين موافقة TikTok الرسمية؛ لحد وقتها المحاكي والتجربة شغالين." : "We're awaiting TikTok's official approval; until then the simulator and tests work."],
+                  ] as [string, string][]).map(([q, a]) => (
+                    <details key={q} className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3">
+                      <summary className="cursor-pointer text-[14px] font-bold text-white">{q}</summary>
+                      <p className="mt-1.5 text-[13.5px] leading-relaxed text-[#c9c9cd]">{a}</p>
+                    </details>
+                  ))}
                 </div>
               </section>
 
