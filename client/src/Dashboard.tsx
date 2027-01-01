@@ -1203,7 +1203,7 @@ export function Dashboard({
         type="button"
         onClick={() => go(item.id)}
         aria-current={active ? "page" : undefined}
-        className={`flex min-h-[72px] w-full items-start gap-2.5 rounded-2xl border px-3.5 py-3 text-start transition ${
+        className={`flex min-h-[72px] w-full items-start gap-2.5 whitespace-normal rounded-2xl border px-3.5 py-3 text-start transition ${
           lit
             ? "border-cyan-300/55 bg-cyan-400/[0.13] shadow-[0_0_24px_rgba(34,211,238,0.20)]"
             : "border-white/[0.09] bg-[#0c1a2e]/90 hover:border-white/20 hover:bg-[#10233c]"
@@ -1212,8 +1212,8 @@ export function Dashboard({
         <span className={`mt-[1px] shrink-0 ${lit ? "text-cyan-300" : "text-slate-300"}`}>
           <Icon className="h-5 w-5">{icons[item.id]}</Icon>
         </span>
-        <span className="flex min-w-0 flex-col items-start gap-1">
-          <span className={`max-w-full text-[14.5px] leading-snug ${lit ? "font-bold text-white" : "font-semibold text-slate-100"}`}>
+        <span className="flex min-w-0 flex-1 flex-col items-start gap-1">
+          <span className={`block w-full break-words text-[14.5px] leading-snug ${lit ? "font-bold text-white" : "font-semibold text-slate-100"}`}>
             {lbl(item.ar, item.en)}
           </span>
           {item.isNew && newBadge}
