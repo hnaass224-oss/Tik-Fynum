@@ -521,6 +521,7 @@ function MainApp() {
           lang={lang}
           onSwitchLang={() => setLang(lang === "ar" ? "en" : "ar")}
           onLogout={logout}
+          onSupport={() => setSupportOpen(true)}
         />
         <SupportChat
           open={supportOpen}

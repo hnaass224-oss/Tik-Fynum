@@ -409,20 +409,41 @@ const actions = {
   },
   async platformStats({ sessionToken }) {
     const email = await resolveSession(sessionToken);
-    if (!email) return { error: "unauthorized", accounts: 0, dashboards: 0, supportMessages: 0, dailySignups: [], recent: [] };
-    const accountRows = await query("SELECT name, created_at FROM accounts");
+    if (!email) return { error: "unauthorized", accounts: 0, dashboards: 0, supportMessages: 0, dailySignups: [], recent: [], signupsToday: 0, eventsLastHour: 0, googleAccounts: 0, localAccounts: 0, recentEvents: [] };
+    const accountRows = await query("SELECT name, google_sub, created_at FROM accounts");
     const dashboardRows = await query("SELECT email FROM dashboard_settings");
-    const supportRows = await query("SELECT id FROM support_messages");
+    const supportRows = await query("SELECT email, created_at FROM support_messages");
     const days = [];
     for (let i = 6; i >= 0; i--) {
       const key = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
       days.push({ day: key, count: accountRows.filter((a) => new Date(Number(a.created_at)).toISOString().slice(0, 10) === key).length });
     }
+    const mask = (name) => (name.length > 2 ? name.slice(0, 2) + "\u2022\u2022\u2022" : name);
     const recent = [...accountRows]
       .sort((a, b) => Number(b.created_at) - Number(a.created_at))
       .slice(0, 6)
-      .map((a) => ({ name: a.name.length > 2 ? a.name.slice(0, 2) + "\u2022\u2022\u2022" : a.name, at: Number(a.created_at) }));
-    return { error: null, accounts: accountRows.length, dashboards: dashboardRows.length, supportMessages: supportRows.length, dailySignups: days, recent };
+      .map((a) => ({ name: mask(a.name), at: Number(a.created_at) }));
+    const now = Date.now();
+    const todayKey = new Date(now).toISOString().slice(0, 10);
+    const recentEvents = [
+      ...accountRows.map((a) => ({ kind: "signup", name: mask(a.name), at: Number(a.created_at) })),
+      ...supportRows.map((s) => ({ kind: "support", name: s.email ? mask(String(s.email).split("@")[0] ?? "") : "\u2022\u2022\u2022", at: Number(s.created_at) })),
+    ].sort((a, b) => b.at - a.at).slice(0, 6);
+    return {
+      error: null,
+      accounts: accountRows.length,
+      dashboards: dashboardRows.length,
+      supportMessages: supportRows.length,
+      dailySignups: days,
+      recent,
+      signupsToday: accountRows.filter((a) => new Date(Number(a.created_at)).toISOString().slice(0, 10) === todayKey).length,
+      eventsLastHour:
+        accountRows.filter((a) => now - Number(a.created_at) < 3600000).length +
+        supportRows.filter((s) => now - Number(s.created_at) < 3600000).length,
+      googleAccounts: accountRows.filter((a) => a.google_sub).length,
+      localAccounts: accountRows.filter((a) => !a.google_sub).length,
+      recentEvents,
+    };
   },
   async sendSupportMessage({ email, message }) {
     await run(

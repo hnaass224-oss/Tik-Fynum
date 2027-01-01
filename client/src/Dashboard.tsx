@@ -848,16 +848,110 @@ const SUBTOOLS: SubTool[] = [
   { id: "pricing", ar: "الأسعار والباقات", en: "Pricing", descAr: "الأسعار والباقات في Tik Fynum.", descEn: "Pricing in Tik Fynum." },
 ];
 
+type LegalKey = "terms" | "privacy" | "refund" | "faq" | "guides" | "support";
+const LEGAL_PAGES: Record<LegalKey, Record<Lang, { title: string; body: string[] }>> = {
+  terms: {
+    ar: { title: "شروط الاستخدام", body: [
+      "Tik Fynum منصة أدوات بث مباشر لصنّاع المحتوى. باستخدامك الموقع أنت توافق على هالشروط.",
+      "كل الأدوات الحالية مجانية. ما في اشتراك مدفوع مفروض عليك، وإذا أطلقنا باقات مدفوعة بالمستقبل رح نعلن عنها بوضوح قبل أي خصم.",
+      "أنت مسؤول عن حسابك وكلمة مرورك وعن المحتوى اللي بتعرضه ببثك. ممنوع استخدام المنصة لمحتوى مخالف للقانون أو لحقوق غيرك.",
+      "روابط الأوفرلاي الشخصية خاصة فيك؛ شاركها بس مع برامج بثك. فينا نوقف أي حساب بيستغل المنصة أو بيحاول يضرّها.",
+      "الخدمة بتتطوّر باستمرار، وبعض الربط مع المنصات الخارجية بيحتاج موافقات رسمية منها، فممكن تتغيّر الميزات أو تتأخر.",
+    ] },
+    en: { title: "Terms of use", body: [
+      "Tik Fynum is a live-streaming tools platform for creators. By using the site you agree to these terms.",
+      "All current tools are free. No paid subscription is imposed on you; if paid plans launch later we will announce them clearly before any charge.",
+      "You are responsible for your account, your password, and the content you show on your stream. Using the platform for unlawful content or to infringe others' rights is prohibited.",
+      "Your personal overlay links are yours; share them only with your streaming software. We may suspend accounts that abuse or try to harm the platform.",
+      "The service keeps evolving, and some platform integrations need official approvals from those platforms, so features may change or be delayed.",
+    ] },
+  },
+  privacy: {
+    ar: { title: "سياسة الخصوصية", body: [
+      "منجمع بس اللي بيحتاجه تشغيل حسابك: الاسم والبريد الإلكتروني (أو بيانات دخول Google الأساسية)، وإعدادات لوحتك وأدواتك، ورسائل الدعم اللي بتبعتلنا ياها.",
+      "كلمات المرور بتنحفظ مشفّرة (hash) وما منشوفها. ما منبيع بياناتك ولا منشاركها مع معلنين.",
+      "أسماء قنواتك على TikTok وKick بتنحفظ بإعداداتك لتفحص حالتها من واجهات المنصات العامة.",
+      "أرقام نشاط المنصة بالرئيسية مجمّعة من قاعدة بياناتنا، وأسماء أحدث التسجيلات بتظهر مقنّعة جزئياً.",
+      "فيك تطلب حذف حسابك وبياناتك من زر الدعم، ومننفّذ الحذف بعد التحقق من هويتك.",
+    ] },
+    en: { title: "Privacy policy", body: [
+      "We collect only what your account needs: your name and email (or basic Google sign-in data), your dashboard and tool settings, and support messages you send us.",
+      "Passwords are stored hashed and we never see them. We do not sell your data or share it with advertisers.",
+      "Your TikTok and Kick channel names are saved in your settings so we can check their status via the platforms' public APIs.",
+      "Platform activity numbers on the home page are aggregated from our own database, and recent signup names are shown partially masked.",
+      "You can request deletion of your account and data via the support button; we delete after verifying your identity.",
+    ] },
+  },
+  refund: {
+    ar: { title: "سياسة الاسترداد", body: [
+      "كل أدوات Tik Fynum الحالية مجانية بالكامل، وما في أي دفع أو خصم منك هلق، فما في شي يُسترد.",
+      "إذا أطلقنا باقات مدفوعة بالمستقبل، رح تنشر سياسة استرداد واضحة قبل بدء أي بيع، ورح تشمل مدة الاسترداد وطريقته.",
+      "إذا وصلك أي طلب دفع باسم Tik Fynum من خارج موقعنا الرسمي، لا تدفع وتواصل معنا من زر الدعم فوراً.",
+    ] },
+    en: { title: "Refund policy", body: [
+      "All current Tik Fynum tools are completely free and nothing is charged to you today, so there is nothing to refund.",
+      "If paid plans launch in the future, a clear refund policy will be published before any sale begins, covering the refund window and method.",
+      "If you receive a payment request in Tik Fynum's name from outside our official site, do not pay and contact us via the support button immediately.",
+    ] },
+  },
+  faq: {
+    ar: { title: "الأسئلة الشائعة", body: [
+      "كيف بحط التصميم على بثي؟ من المتراكبات انسخ رابط التصميم وحطّه في OBS أو TikTok LIVE Studio كمصدر متصفح (Browser Source)، وبيظهر شفاف فوق بثك.",
+      "ليش أحداث TikTok ما بتشتغل حقيقياً بعد؟ ربط TikTok الكامل (هدايا، إعجاب، تعليقات) بيحتاج موافقة TikTok الرسمية ولسا عم نجهّزها؛ المعاينات التجريبية مكتوب عليها «بيانات تجريبية».",
+      "شو بيشتغل حقيقياً هلق؟ حالة بث Kick ومشاهدينها ومتابعينها من واجهتها العامة، وحفظ إعداداتك، وروابط الأوفرلاي.",
+      "هل الأدوات مجانية؟ أي، كل شي موجود حالياً مجاني بدون اشتراك.",
+      "كيف بتواصل مع الدعم؟ من زر الدعم العائم تحت، ورسالتك بتوصلنا وبنرد بأقرب وقت.",
+    ] },
+    en: { title: "FAQ", body: [
+      "How do I put a design on my stream? In Overlays, copy a design link and add it in OBS or TikTok LIVE Studio as a Browser Source; it shows transparently over your stream.",
+      "Why don't TikTok events work for real yet? Full TikTok linking (gifts, likes, comments) needs TikTok's official approval and is still being prepared; demo previews are labeled as demo data.",
+      "What works for real today? Kick live status, viewers and followers from its public API, your saved settings, and overlay links.",
+      "Are the tools free? Yes, everything available today is free with no subscription.",
+      "How do I reach support? Use the floating support button; your message reaches us and we reply as soon as we can.",
+    ] },
+  },
+  guides: {
+    ar: { title: "أدلة البدء", body: [
+      "١) سجّل دخولك وحط اسم مستخدم TikTok أو Kick بالشريط العلوي واضغط «اتصال» لتظهر حالتك الحقيقية.",
+      "٢) من المتراكبات اختر تصميمك من الإعدادات، انسخ رابطه، وحطّه مصدر متصفح في OBS أو TikTok LIVE Studio.",
+      "٣) جهّز أهدافك وتنبيهاتك من أقسامها، وجرّب كل تصميم بزر «اختبار» قبل البث.",
+      "٤) رتّب مشهدك من «رتّب بثك» وفعّل إجراءاتك من قسم الإجراءات.",
+      "٥) إذا علقت بأي خطوة، زر الدعم العائم بيوصلك فينا مباشرة.",
+    ] },
+    en: { title: "Getting-started guides", body: [
+      "1) Sign in, enter your TikTok or Kick username in the top bar, and press Connect to see your real status.",
+      "2) In Overlays, pick a design from its settings, copy its link, and add it as a Browser Source in OBS or TikTok LIVE Studio.",
+      "3) Set up your goals and alerts in their sections, and test every design with the Test button before going live.",
+      "4) Arrange your scene in Arrange your stream and enable your actions in the Actions section.",
+      "5) If you get stuck at any step, the floating support button reaches us directly.",
+    ] },
+  },
+  support: {
+    ar: { title: "الدعم", body: [
+      "فريق Tik Fynum بيرد عليك من محادثة الدعم داخل الموقع. اضغط زر «فتح محادثة الدعم» تحت واكتب رسالتك.",
+      "لطلب حذف حسابك أو بياناتك، ابعتلنا من نفس المحادثة من بريد حسابك.",
+      "موقعنا الرسمي الوحيد هو tik-fynum.onrender.com — أي موقع تاني بيطلب دفع باسمنا مو إلنا.",
+    ] },
+    en: { title: "Support", body: [
+      "The Tik Fynum team replies through the in-site support chat. Press the button below and write your message.",
+      "To request deletion of your account or data, message us from the same chat using your account email.",
+      "Our only official site is tik-fynum.onrender.com — any other site asking for payment in our name is not us.",
+    ] },
+  },
+};
+
 export function Dashboard({
   session,
   lang,
   onSwitchLang,
   onLogout,
+  onSupport,
 }: {
   session: Session;
   lang: Lang;
   onSwitchLang: () => void;
   onLogout: () => void;
+  onSupport?: () => void;
 }) {
   const t = STRINGS[lang];
   const dir = lang === "ar" ? "rtl" : "ltr";
@@ -886,7 +980,8 @@ export function Dashboard({
   const [alertPreview, setAlertPreview] = useState(0);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [flipped, setFlipped] = useState(false);
-  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({ kick: false, appearance: false, voice: false, studio: false });
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({ tools: true });
+  const [legalPage, setLegalPage] = useState<LegalKey | null>(null);
   const [ttsText, setTtsText] = useState("");
   const [spinResult, setSpinResult] = useState<string | null>(null);
   const [spinning, setSpinning] = useState(false);
@@ -1024,16 +1119,6 @@ export function Dashboard({
 
   const sections: { id: Section; label: string; badge?: string }[] = [
     { id: "overview", label: t.overview },
-    { id: "actions", label: t.actions },
-    { id: "overlays", label: t.overlays },
-    { id: "goals", label: t.goals },
-    { id: "commentator", label: t.commentator, badge: "NEW" },
-    { id: "tts", label: t.tts },
-    { id: "chat", label: t.chat },
-    { id: "events", label: t.events },
-    { id: "games", label: t.games },
-    { id: "streamlabs", label: t.streamlabs },
-    { id: "bio", label: t.bio },
   ];
   const allLabels: Record<Section, string> = {
     overview: t.overview, actions: t.actions, alerts: t.alerts, overlays: t.overlays,
@@ -1042,25 +1127,14 @@ export function Dashboard({
     ...Object.fromEntries(SUBTOOLS.map((x) => [x.id, lang === "ar" ? x.ar : x.en])),
   } as Record<Section, string>;
   const groups: { id: string; label: string; items: Section[] }[] = [
-    { id: "kick", label: t.kickPlatform, items: ["kickLink", "kickAlerts", "kickOverlays"] },
-    {
-      id: "appearance",
-      label: t.appearanceGroup,
-      items: ["smartAlerts", "supportFrames", "idWords", "waitingScreens", "backgrounds", "animations", "streamEnhance", "giftStore3d", "vipEntry", "giftList"],
-    },
-    {
-      id: "voice",
-      label: t.voiceGroup,
-      items: ["wheel", "livePoll", "gamesArena", "smartShot", "commentator", "soundEffects"],
-    },
-    { id: "tools", label: lang === "ar" ? "أدوات" : "Tools", items: ["creators", "alertEditor", "sceneSetup", "royalAlerts", "linkCollector", "ramadan"] },
-    { id: "audience", label: lang === "ar" ? "جمهورك" : "Your audience", items: ["giftGallery", "supporterRanking", "leaderboards", "latestInteractions", "analytics"] },
-    { id: "interact", label: lang === "ar" ? "تفاعل وصوت" : "Interaction & sound", items: ["streamRoom", "challenges", "musicPlayer", "chatBot", "commentsScreen", "donationAlerts", "pricing"] },
-    {
-      id: "studio",
-      label: t.studioGroup,
-      items: ["liveStudio", "studioEditor", "obsLink", "streamSummary", "streamDoctor", "categories", "viewerLoyalty", "profile"],
-    },
+    { id: "creators", label: lang === "ar" ? "المبدعون" : "Creators", items: ["creators", "profile", "categories", "viewerLoyalty"] },
+    { id: "tools", label: lang === "ar" ? "أدوات" : "Tools", items: ["alertEditor", "actions", "goals", "tts", "chatBot", "musicPlayer", "streamDoctor", "streamSummary"] },
+    { id: "design", label: lang === "ar" ? "تصميم البث" : "Stream design", items: ["sceneSetup", "studioEditor", "liveStudio", "backgrounds", "waitingScreens", "animations", "streamEnhance", "supportFrames", "idWords"] },
+    { id: "screen", label: lang === "ar" ? "شاشة البث" : "Stream screen", items: ["overlays", "chat", "commentsScreen", "linkCollector", "bio", "obsLink", "kickOverlays"] },
+    { id: "audience", label: lang === "ar" ? "جمهورك" : "Your audience", items: ["supporterRanking", "leaderboards", "latestInteractions", "events", "analytics", "giftGallery", "giftList"] },
+    { id: "interact", label: lang === "ar" ? "تفاعل وصوت" : "Interaction & sound", items: ["commentator", "games", "challenges", "wheel", "livePoll", "gamesArena", "smartShot", "soundEffects", "streamRoom"] },
+    { id: "library", label: lang === "ar" ? "مكتبة البث" : "Stream library", items: ["alerts", "smartAlerts", "royalAlerts", "donationAlerts", "giftStore3d", "vipEntry", "ramadan"] },
+    { id: "account", label: lang === "ar" ? "حسابك" : "Your account", items: ["pricing", "streamlabs", "kickLink", "kickAlerts", "settings"] },
   ];
   const subLabel = (id: Section): string => {
     if (id === "commentator") return lang === "ar" ? "المعلق الصوتي" : "Voice commentator";
@@ -1154,11 +1228,7 @@ export function Dashboard({
                 aria-expanded={open}
                 className="flex w-full items-center gap-3 rounded-[14px] px-4 py-[9px] text-[15px] font-medium text-[#d6d6d9] transition hover:bg-white/5"
               >
-                {group.id === "kick" ? (
-                  <span className="flex h-[22px] w-[22px] items-center justify-center rounded-md bg-[#53fc18] text-[14px] font-black text-black" dir="ltr">K</span>
-                ) : (
-                  <span className="text-[#c9c9cd]"><Icon className="h-[22px] w-[22px]">{icons[group.items[0] ?? "settings"]}</Icon></span>
-                )}
+                <span className="text-[#c9c9cd]"><Icon className="h-[22px] w-[22px]">{icons[group.items[0] ?? "settings"]}</Icon></span>
                 <span className="truncate">{group.label}</span>
                 <span className={`ms-auto text-[#9a9aa0] transition-transform ${open ? "-rotate-90" : ""}`} aria-hidden="true">‹</span>
               </button>
@@ -1182,15 +1252,15 @@ export function Dashboard({
                           <Icon className="h-[21px] w-[21px]">{icons[id]}</Icon>
                         </span>
                         <span className="truncate">{subLabel(id)}</span>
-                        {tool?.badge && (
+                        {(tool?.badge ?? (id === "commentator" || id === "alertEditor" ? "NEW" : undefined)) && (
                           <span className="ms-auto rounded-md bg-gradient-to-l from-[#8b5cf6] to-[#c084fc] px-2 py-0.5 text-[10px] font-bold tracking-wide text-white" dir="ltr">
-                            {tool.badge}
+                            {tool?.badge ?? "NEW"}
                           </span>
                         )}
                       </button>
                     );
                   })}
-                  {group.id === "kick" && data && (
+                  {group.id === "account" && data && (
                     <div className="px-4 pb-2 pt-2">
                       <label htmlFor="kick-user-side" className={labelClass}>{t.kickUser}</label>
                       <input id="kick-user-side" aria-label={t.kickUser} dir="ltr" placeholder={t.usernamePlaceholder} value={data.kickUsername} {...FIELDS.checkChannels.kickUsername}
@@ -1243,6 +1313,17 @@ export function Dashboard({
           </span>
           {t.settings}
         </button>
+        <div className="flex items-center justify-center gap-4 px-2 pt-1 text-[13px] font-medium text-[#9a9aa0]">
+          <button type="button" onClick={() => onSupport?.()} className="transition hover:text-white">
+            {lang === "ar" ? "الدعم" : "Support"}
+          </button>
+          <button type="button" onClick={() => setLegalPage("terms")} className="transition hover:text-white">
+            {lang === "ar" ? "الشروط" : "Terms"}
+          </button>
+          <button type="button" onClick={() => setLegalPage("privacy")} className="transition hover:text-white">
+            {lang === "ar" ? "الخصوصية" : "Privacy"}
+          </button>
+        </div>
         <button
           type="button"
           onClick={onLogout}
@@ -1307,10 +1388,14 @@ export function Dashboard({
             <main className="card-in space-y-4 pt-1">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.04] py-1.5 pe-4 ps-1.5 text-[13px] font-semibold">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#bfff3c]/15 font-bold text-[#bfff3c]">
+                  <span className="relative flex h-7 w-7 items-center justify-center rounded-full bg-[#bfff3c]/15 font-bold text-[#bfff3c]">
                     {session.name.slice(0, 1)}
+                    <span className={`absolute -bottom-0.5 -end-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#0a0f0d] ${channelCheck?.kick?.live ? "pulse-dot bg-red-500" : channelCheck?.tiktok?.status === "ok" || channelCheck?.kick?.status === "ok" ? "bg-[#bfff3c]" : "bg-zinc-500"}`} aria-hidden="true" />
                   </span>
                   {session.name}
+                  <span className={`text-[11px] font-bold ${channelCheck?.kick?.live ? "text-red-400" : "text-[#9a9aa0]"}`}>
+                    {channelCheck?.kick?.live ? `● ${t.liveNow}` : channelCheck?.tiktok?.status === "ok" || channelCheck?.kick?.status === "ok" ? t.connected : t.notConnected}
+                  </span>
                 </span>
                 <div className="flex min-w-[240px] flex-1 items-center gap-2 sm:max-w-[420px]">
                   <input
@@ -1365,6 +1450,18 @@ export function Dashboard({
                 >
                   🌐 {lang === "ar" ? "AR عربي" : "EN English"}
                 </button>
+                <span className="flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.04] px-3.5 py-1.5 text-[12px] font-semibold text-[#9a9aa0]">
+                  👁 {t.viewersNow}
+                  <span className="text-[14px] font-black text-white" dir="ltr">
+                    {channelCheck?.kick?.status === "ok" ? (channelCheck.kick.live ? (channelCheck.kick.viewers ?? 0).toLocaleString() : "0") : "—"}
+                  </span>
+                </span>
+                <span className="flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.04] px-3.5 py-1.5 text-[12px] font-semibold text-[#9a9aa0]">
+                  {lang === "ar" ? "إجمالي مشاهدات البث" : "Total stream views"}
+                  <span className="text-[12px] font-bold text-[#d6d6d9]">
+                    {lang === "ar" ? "غير متاحة بعد" : "Not available yet"}
+                  </span>
+                </span>
               </div>
 
               {connectMsg && (
@@ -1421,7 +1518,7 @@ export function Dashboard({
                     <LogoMark className="h-20 w-20 sm:h-24 sm:w-24" />
                   </div>
                 </div>
-                <div className="mt-6 grid grid-cols-3 gap-2.5 sm:gap-3">
+                <div className="mt-6 grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
                   {(() => {
                     const isConnected = channelCheck?.tiktok?.status === "ok" || channelCheck?.kick?.status === "ok";
                     const isLive = !!channelCheck?.kick?.live;
@@ -1465,6 +1562,13 @@ export function Dashboard({
                                   : "—"}
                           </p>
                         </div>
+                        <button type="button" onClick={() => setSection("actions")} aria-label={t.actionsUsed} className={`${tile} cursor-pointer`}>
+                          <span className={`${iconCircle} bg-gradient-to-br from-amber-300/35 to-amber-600/15 text-amber-300 shadow-[0_0_26px_rgba(251,191,36,.5)]`} aria-hidden="true"><SparkIcon className="icon-breathe h-6 w-6" /></span>
+                          <p className="mt-2 text-[11px] font-medium text-[#9a9aa0]">{t.actionsUsed}</p>
+                          <p className="mt-1 bg-gradient-to-l from-white to-amber-300 bg-clip-text text-[15px] font-black text-transparent sm:text-[19px]" dir="ltr">
+                            {Object.values(data.actions).filter(Boolean).length} / {Object.values(data.actions).length}
+                          </p>
+                        </button>
                       </>
                     );
                   })()}
@@ -1538,7 +1642,7 @@ export function Dashboard({
                   </div>
                   <button
                     type="button"
-                    onClick={() => setSection("settings")}
+                    onClick={() => setSection("pricing")}
                     className="btn-lime mt-5 h-12 w-full rounded-2xl text-[15px] font-bold text-black"
                   >
                     {t.viewPlans}
@@ -1569,6 +1673,7 @@ export function Dashboard({
                 </ul>
               </section>
 
+              <div className="grid items-start gap-4 lg:grid-cols-[1.6fr_1fr]">
               <section className="glass-card home-rise" style={{ animationDelay: "200ms" }} aria-label={t.platformActivity}>
                 <div className="flex items-center justify-between gap-3">
                   <h2 className="flex items-center gap-3 text-[17px] font-semibold"><span className="logo-orbit flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/15 backdrop-blur bg-gradient-to-br from-sky-300/30 to-sky-600/10 text-sky-300 shadow-[0_0_22px_rgba(56,189,248,.4)]"><ChartIcon className="icon-breathe h-5.5 w-5.5" /></span>{t.platformActivity} Tik Fynum</h2>
@@ -1592,6 +1697,33 @@ export function Dashboard({
                     <p className="mt-1 text-[11px] text-[#9a9aa0]">{t.supportMsgs}</p>
                   </div>
                 </div>
+                <div className="mt-3 grid grid-cols-3 gap-3 text-center">
+                  <div className="rounded-2xl bg-white/[0.04] p-3.5">
+                    <p className="text-[20px] font-black text-[#bfff3c]" dir="ltr">{statsQuery.data ? statsQuery.data.signupsToday.toLocaleString() : "—"}</p>
+                    <p className="mt-1 text-[11px] text-[#9a9aa0]">{lang === "ar" ? "تسجيلات اليوم" : "Signups today"}</p>
+                  </div>
+                  <div className="rounded-2xl bg-white/[0.04] p-3.5">
+                    <p className="text-[20px] font-black text-[#bfff3c]" dir="ltr">{statsQuery.data ? (statsQuery.data.eventsLastHour / 60).toFixed(2) : "—"}</p>
+                    <p className="mt-1 text-[11px] text-[#9a9aa0]">{lang === "ar" ? "أحداث بالدقيقة (آخر ساعة)" : "Events/min (last hour)"}</p>
+                  </div>
+                  <div className="rounded-2xl bg-white/[0.04] p-3.5">
+                    <p className="text-[15px] font-black leading-7 text-[#d6d6d9]">{lang === "ar" ? "غير متاحة بعد" : "Not yet"}</p>
+                    <p className="mt-1 text-[11px] text-[#9a9aa0]">{lang === "ar" ? "بثوث مباشرة الآن" : "Live streams now"}</p>
+                  </div>
+                </div>
+                {statsQuery.data && statsQuery.data.accounts > 0 && (
+                  <div className="mt-5">
+                    <p className="mb-2 text-[13px] font-medium text-[#9a9aa0]">{lang === "ar" ? "توزيع أنواع الحسابات" : "Account types"}</p>
+                    <div className="flex h-3 overflow-hidden rounded-full bg-white/10" dir="ltr" aria-label={lang === "ar" ? "توزيع أنواع الحسابات" : "Account types"}>
+                      <div className="h-full bg-gradient-to-r from-sky-300 to-sky-500 transition-all duration-700" style={{ width: `${(statsQuery.data.googleAccounts / statsQuery.data.accounts) * 100}%` }} />
+                      <div className="h-full bg-gradient-to-r from-[#bfff3c] to-[#8fe000] transition-all duration-700" style={{ width: `${(statsQuery.data.localAccounts / statsQuery.data.accounts) * 100}%` }} />
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-[12px] text-[#9a9aa0]">
+                      <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-sky-400" />Google · <span dir="ltr" className="font-bold text-white">{statsQuery.data.googleAccounts}</span></span>
+                      <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#bfff3c]" />{lang === "ar" ? "بريد إلكتروني" : "Email"} · <span dir="ltr" className="font-bold text-white">{statsQuery.data.localAccounts}</span></span>
+                    </div>
+                  </div>
+                )}
                 <p className="mb-2 mt-5 text-[13px] font-medium text-[#9a9aa0]">{t.signups7d}</p>
                 <div className="flex h-20 items-end gap-2" dir="ltr" aria-label={t.signups7d}>
                   {(statsQuery.data?.dailySignups ?? []).map((d) => {
@@ -1608,16 +1740,19 @@ export function Dashboard({
                     );
                   })}
                 </div>
-                <h3 className="mb-2 mt-5 text-[14px] font-semibold">{t.recentSignups}</h3>
-                {(statsQuery.data?.recent ?? []).length === 0 ? (
-                  <p className="text-[13px] text-[#9a9aa0]">{t.noRecent}</p>
+                <h3 className="mb-2 mt-5 text-[14px] font-semibold">{lang === "ar" ? "آخر أحداث المنصة" : "Latest platform events"}</h3>
+                {(statsQuery.data?.recentEvents ?? []).length === 0 ? (
+                  <p className="text-[13px] text-[#9a9aa0]">{lang === "ar" ? "لسا ما في أحداث حديثة على المنصة." : "No recent platform events yet."}</p>
                 ) : (
                   <ul className="divide-y divide-white/5">
-                    {(statsQuery.data?.recent ?? []).map((r, i) => (
+                    {(statsQuery.data?.recentEvents ?? []).map((r, i) => (
                       <li key={i} className="flex items-center justify-between gap-3 py-2.5 text-[13.5px]">
                         <span className="flex items-center gap-2.5">
                           <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-[#d8ff7a]/30 to-[#8fe000]/10 text-[#d8ff7a]"><PeopleIcon className="h-4.5 w-4.5" /></span>
                           <span dir="ltr" className="font-semibold">{r.name}</span>
+                          <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[11px] font-bold text-[#9a9aa0]">
+                            {r.kind === "signup" ? (lang === "ar" ? "تسجيل جديد" : "New signup") : (lang === "ar" ? "رسالة دعم" : "Support message")}
+                          </span>
                         </span>
                         <span className="text-[#9a9aa0]">
                           {new Date(r.at).toLocaleDateString(lang === "ar" ? "ar" : "en")}
@@ -1627,6 +1762,46 @@ export function Dashboard({
                   </ul>
                 )}
               </section>
+
+              <section className="glass-card home-rise" style={{ animationDelay: "230ms" }} aria-label={lang === "ar" ? "تطبيق سطح المكتب" : "Desktop app"}>
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="flex items-center gap-3 text-[17px] font-semibold">
+                    <span className="logo-orbit flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/15 bg-gradient-to-br from-violet-300/30 to-violet-600/10 text-violet-300 shadow-[0_0_22px_rgba(167,139,250,.4)] backdrop-blur">
+                      <Icon className="h-5.5 w-5.5"><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></Icon>
+                    </span>
+                    {lang === "ar" ? "تطبيق سطح المكتب" : "Desktop app"}
+                  </h2>
+                  <span className="rounded-full bg-violet-400/15 px-3 py-1 text-[12px] font-bold text-violet-300">{lang === "ar" ? "قريباً" : "Coming soon"}</span>
+                </div>
+                <div className="mt-5 flex justify-center" aria-hidden="true">
+                  <div className="w-full max-w-[260px] rounded-2xl border border-white/12 bg-black/50 p-3 shadow-[0_20px_44px_-18px_rgba(0,0,0,.85)]">
+                    <div className="flex items-center gap-1.5 pb-2.5">
+                      <span className="h-2.5 w-2.5 rounded-full bg-red-400/80" /><span className="h-2.5 w-2.5 rounded-full bg-amber-300/80" /><span className="h-2.5 w-2.5 rounded-full bg-[#bfff3c]/80" />
+                      <span className="ms-2 text-[11px] font-bold text-[#9a9aa0]" dir="ltr">Tik Fynum</span>
+                    </div>
+                    <div className="flex items-center justify-center rounded-xl bg-[radial-gradient(80%_100%_at_50%_0%,rgba(191,255,60,.22),transparent)] py-5">
+                      <LogoMark className="h-16 w-16" />
+                    </div>
+                    <div className="mt-3 space-y-1.5">
+                      <div className="h-2 w-3/4 rounded-full bg-white/15" />
+                      <div className="h-2 w-1/2 rounded-full bg-white/10" />
+                    </div>
+                  </div>
+                </div>
+                <p className="mt-4 text-[14px] leading-relaxed text-[#c9c9cd]">
+                  {lang === "ar"
+                    ? "عم نشتغل على تطبيق سطح مكتب لويندوز وماك. لحد ما يجهز، كل أدواتك بتشتغل كاملة من المتصفح هون."
+                    : "We're working on a desktop app for Windows and Mac. Until it's ready, all your tools work fully in the browser here."}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => onSupport?.()}
+                  className="mt-4 h-11 w-full rounded-xl border border-violet-300/40 bg-violet-400/10 text-[14px] font-bold text-violet-200 transition hover:bg-violet-400/20"
+                >
+                  {lang === "ar" ? "أخبرني عند الإطلاق" : "Notify me at launch"}
+                </button>
+              </section>
+              </div>
 
 
               <div className="grid gap-4 lg:grid-cols-2">
@@ -1730,28 +1905,168 @@ export function Dashboard({
 
               </div>
 
-              <section aria-label={t.toolsTitle}>
-                <h2 className="mb-3 flex items-center gap-3 text-[17px] font-semibold"><span className="logo-orbit flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/15 backdrop-blur bg-gradient-to-br from-violet-300/30 to-violet-600/10 text-violet-300 shadow-[0_0_22px_rgba(167,139,250,.4)]"><GemIcon className="icon-breathe h-5.5 w-5.5" /></span>{t.toolsTitle}</h2>
-                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              <section aria-label={lang === "ar" ? "أدوات الاستوديو" : "Studio tools"}>
+                <h2 className="mb-3 flex items-center gap-3 text-[17px] font-semibold"><span className="logo-orbit flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/15 backdrop-blur bg-gradient-to-br from-violet-300/30 to-violet-600/10 text-violet-300 shadow-[0_0_22px_rgba(167,139,250,.4)]"><GemIcon className="icon-breathe h-5.5 w-5.5" /></span>{lang === "ar" ? "أدوات الاستوديو" : "Studio tools"}</h2>
+                <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4">
                   {([
-                    ["alerts", t.gallerySub],
-                    ["actions", t.actionsSub],
-                    ["overlays", t.overlaysDesc],
-                    ["goals", t.goalsDesc],
-                    ["commentator", t.commentatorDesc],
-                    ["bio", t.bioDesc],
-                  ] as [Section, string][]).map(([id, desc]) => (
-                    <button key={id} type="button" onClick={() => setSection(id)} aria-label={`${allLabels[id]} — ${t.open}`}
+                    ["alerts", lang === "ar" ? "معرض الأليرتات" : "Alerts gallery", t.gallerySub],
+                    ["goals", t.goals, t.goalsDesc],
+                    ["overlays", lang === "ar" ? "التركيبات" : "Overlays", t.overlaysDesc],
+                    ["actions", t.actions, t.actionsSub],
+                    ["tts", t.tts, t.ttsSub],
+                    ["supporterRanking", subLabel("supporterRanking"), lang === "ar" ? "رتّب داعميك حسب نقاطهم." : "Rank your supporters by points."],
+                    ["linkCollector", subLabel("linkCollector"), lang === "ar" ? "كل روابطك بشاشة وحدة للبث." : "All your links on one stream screen."],
+                    ["commentsScreen", subLabel("commentsScreen"), lang === "ar" ? "تعليقات مشاهديك فوق البث." : "Your viewers' comments over the stream."],
+                    ["streamlabs", "Streamlabs", t.streamlabsSub],
+                    ["chatBot", subLabel("chatBot"), lang === "ar" ? "أوامر وردود تلقائية بالشات." : "Automatic chat commands and replies."],
+                    ["musicPlayer", subLabel("musicPlayer"), lang === "ar" ? "موسيقى وطلبات أغاني لبثك." : "Music and song requests for your stream."],
+                    ["challenges", subLabel("challenges"), lang === "ar" ? "تحديات تفاعلية مع جمهورك." : "Interactive challenges with your audience."],
+                  ] as [Section, string, string][]).map(([id, label, desc]) => (
+                    <button key={id} type="button" onClick={() => setSection(id)} aria-label={`${label} — ${t.open}`}
                       className="glass-card home-rise text-start">
                       <span className="logo-orbit flex h-12 w-12 items-center justify-center rounded-full border border-white/15 bg-gradient-to-br from-[#d8ff7a]/30 to-[#8fe000]/10 text-[#d8ff7a] shadow-[0_0_22px_rgba(191,255,60,.4)] backdrop-blur">
                         <Icon className="h-6 w-6">{icons[id]}</Icon>
                       </span>
-                      <span className="mt-3 block text-[16px] font-semibold">{allLabels[id]}</span>
+                      <span className="mt-3 block text-[16px] font-semibold">{label}</span>
                       <span className="mt-1 block text-sm leading-relaxed text-[#b8b8bc]">{desc}</span>
                     </button>
                   ))}
                 </div>
               </section>
+
+              <section className="glass-card home-rise" aria-label={lang === "ar" ? "التكاملات" : "Integrations"}>
+                <h2 className="flex items-center gap-3 text-[17px] font-semibold">
+                  <span className="logo-orbit flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/15 bg-gradient-to-br from-teal-300/30 to-teal-600/10 text-teal-300 shadow-[0_0_22px_rgba(45,212,191,.4)] backdrop-blur"><BroadcastIcon className="icon-breathe h-5.5 w-5.5" /></span>
+                  {lang === "ar" ? "التكاملات" : "Integrations"}
+                </h2>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                  {([
+                    {
+                      name: "TikTok", glyph: "♪", color: "#25f4ee",
+                      status: channelCheck?.tiktok?.status === "ok" ? t.connected : data.tiktokUsername.trim() ? (lang === "ar" ? "محفوظ، بانتظار التحقق" : "Saved, awaiting check") : t.notConnected,
+                      ok: channelCheck?.tiktok?.status === "ok",
+                      note: lang === "ar" ? "التحقق من الحساب شغال؛ أحداث البث بانتظار موافقة TikTok الرسمية." : "Account check works; stream events await TikTok's official approval.",
+                      go: "overview" as Section,
+                    },
+                    {
+                      name: "Streamlabs", glyph: "S", color: "#80f5d2",
+                      status: data.streamlabsUsername.trim() ? (lang === "ar" ? "اسم محفوظ" : "Username saved") : t.notConnected,
+                      ok: Boolean(data.streamlabsUsername.trim()),
+                      note: lang === "ar" ? "احفظ اسم حسابك؛ الربط المباشر خطوة جاية." : "Save your username; direct linking is a next step.",
+                      go: "streamlabs" as Section,
+                    },
+                    {
+                      name: "OBS Studio", glyph: "◉", color: "#ffffff",
+                      status: overlayToken ? (lang === "ar" ? "رابط الأوفرلاي جاهز" : "Overlay link ready") : (lang === "ar" ? "عم يتجهز" : "Preparing"),
+                      ok: Boolean(overlayToken),
+                      note: lang === "ar" ? "حط روابط المتراكبات كمصدر متصفح وبتشتغل فوراً." : "Add overlay links as a Browser Source and they work instantly.",
+                      go: "obsLink" as Section,
+                    },
+                    {
+                      name: "TikTok LIVE Studio", glyph: "▶", color: "#fe2c55",
+                      status: lang === "ar" ? "يدوي برابط المتراكبات" : "Manual via overlay link",
+                      ok: Boolean(overlayToken),
+                      note: lang === "ar" ? "الصق رابط أي تصميم كمصدر متصفح داخل LIVE Studio." : "Paste any design link as a Browser Source in LIVE Studio.",
+                      go: "overlays" as Section,
+                    },
+                  ]).map((it) => (
+                    <div key={it.name} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="flex items-center gap-2.5 font-bold">
+                          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-black/50 text-[17px] font-black" style={{ color: it.color }} aria-hidden="true">{it.glyph}</span>
+                          <span dir="ltr">{it.name}</span>
+                        </span>
+                        <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${it.ok ? "bg-[#bfff3c]/12 text-[#bfff3c]" : "bg-white/[0.06] text-[#9a9aa0]"}`}>{it.status}</span>
+                      </div>
+                      <p className="mt-3 min-h-[42px] text-[13px] leading-relaxed text-[#9a9aa0]">{it.note}</p>
+                      <button type="button" onClick={() => setSection(it.go)} aria-label={`${it.name} — ${t.open}`}
+                        className="mt-2 h-10 w-full rounded-xl border border-white/15 text-[13.5px] font-bold transition hover:bg-white/8">
+                        {t.open}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </section>
+
+              <section className="glass-card home-rise" aria-label={lang === "ar" ? "تواصل مع المطور" : "Contact the developer"}>
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div className="min-w-[240px] flex-1">
+                    <h2 className="flex items-center gap-3 text-[17px] font-semibold">
+                      <span className="logo-orbit flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/15 bg-gradient-to-br from-pink-300/30 to-pink-600/10 text-pink-300 shadow-[0_0_22px_rgba(244,114,182,.4)] backdrop-blur">
+                        <Icon className="h-5.5 w-5.5"><path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5Z" /></Icon>
+                      </span>
+                      {lang === "ar" ? "تواصل مع المطور والدعم" : "Contact the developer & support"}
+                    </h2>
+                    <p className="mt-2 text-[14px] leading-relaxed text-[#c9c9cd]">
+                      {lang === "ar"
+                        ? "عندك فكرة، مشكلة، أو طلب تصميم؟ ابعتلنا من محادثة الدعم وبنرد عليك بأقرب وقت."
+                        : "Have an idea, a problem, or a design request? Message us in the support chat and we'll reply as soon as we can."}
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-[13.5px] font-semibold">
+                      <a href="https://tik-fynum.onrender.com" target="_blank" rel="noreferrer" className="text-[#bfff3c] transition hover:brightness-125" dir="ltr">tik-fynum.onrender.com</a>
+                      <a href="https://github.com/hnaass224-oss/Tik-Fynum" target="_blank" rel="noreferrer" className="text-[#d6d6d9] transition hover:text-white" dir="ltr">github.com/hnaass224-oss/Tik-Fynum</a>
+                    </div>
+                  </div>
+                  <button type="button" onClick={() => onSupport?.()} className="btn-lime h-12 shrink-0 rounded-2xl px-7 text-[15px] font-bold text-black">
+                    {lang === "ar" ? "فتح محادثة الدعم" : "Open support chat"}
+                  </button>
+                </div>
+              </section>
+
+              <footer className="home-rise rounded-[24px] border border-white/10 bg-[#0a0f0d] px-5 py-6 sm:px-7" aria-label="Tik Fynum">
+                <div className="grid gap-6 sm:grid-cols-3">
+                  <div>
+                    <div className="flex items-center gap-2.5">
+                      <LogoMark className="h-10 w-10" />
+                      <p className="text-[16px] font-black" dir="ltr">Tik Fynum</p>
+                    </div>
+                    <p className="mt-2.5 max-w-[280px] text-[13px] leading-relaxed text-[#9a9aa0]">
+                      {lang === "ar"
+                        ? "منصة أدوات بث مباشر عربية لصنّاع المحتوى: أليرتات، متراكبات، أهداف وتفاعل — وكلها مجانية."
+                        : "An Arabic-first live-streaming tools platform for creators: alerts, overlays, goals and interaction — all free."}
+                    </p>
+                  </div>
+                  <nav aria-label={lang === "ar" ? "أدوات" : "Tools"}>
+                    <p className="text-[13px] font-black tracking-wide text-white">{lang === "ar" ? "أدوات" : "Tools"}</p>
+                    <ul className="mt-2.5 space-y-1.5 text-[13.5px] text-[#9a9aa0]">
+                      {([
+                        ["alerts", lang === "ar" ? "معرض الأليرتات" : "Alerts gallery"],
+                        ["overlays", t.overlays],
+                        ["goals", t.goals],
+                        ["alertEditor", subLabel("alertEditor")],
+                        ["pricing", subLabel("pricing")],
+                      ] as [Section, string][]).map(([id, label]) => (
+                        <li key={id}>
+                          <button type="button" onClick={() => setSection(id)} className="transition hover:text-white">{label}</button>
+                        </li>
+                      ))}
+                    </ul>
+                  </nav>
+                  <nav aria-label={lang === "ar" ? "قانوني ودعم" : "Legal & support"}>
+                    <p className="text-[13px] font-black tracking-wide text-white">{lang === "ar" ? "قانوني ودعم" : "Legal & support"}</p>
+                    <ul className="mt-2.5 space-y-1.5 text-[13.5px] text-[#9a9aa0]">
+                      {([
+                        ["terms", lang === "ar" ? "شروط الاستخدام" : "Terms"],
+                        ["privacy", lang === "ar" ? "سياسة الخصوصية" : "Privacy"],
+                        ["refund", lang === "ar" ? "سياسة الاسترداد" : "Refunds"],
+                        ["faq", lang === "ar" ? "الأسئلة الشائعة" : "FAQ"],
+                        ["guides", lang === "ar" ? "أدلة البدء" : "Guides"],
+                      ] as [LegalKey, string][]).map(([key, label]) => (
+                        <li key={key}>
+                          <button type="button" onClick={() => setLegalPage(key)} className="transition hover:text-white">{label}</button>
+                        </li>
+                      ))}
+                      <li>
+                        <button type="button" onClick={() => onSupport?.()} className="transition hover:text-white">{lang === "ar" ? "الدعم" : "Support"}</button>
+                      </li>
+                    </ul>
+                  </nav>
+                </div>
+                <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-white/8 pt-4 text-[12px] text-[#8a8a90]">
+                  <p dir="ltr">© 2027 Tik Fynum</p>
+                  <p>{lang === "ar" ? "كل الأدوات الحالية مجانية" : "All current tools are free"}</p>
+                </div>
+              </footer>
             </main>
           ) : section === "alerts" ? (
             <main className="card-in space-y-4 pt-1">
@@ -3014,6 +3329,63 @@ export function Dashboard({
           )}
         </div>
       </div>
+
+      {/* floating quick actions (support chat floats on the other side) */}
+      <div className="fixed bottom-safe-offset-5 left-4 z-30 flex flex-col gap-2.5 sm:left-6">
+        <button
+          type="button"
+          onClick={() => go("overlays")}
+          aria-label={t.overlays}
+          title={t.overlays}
+          className="flex h-12 w-12 items-center justify-center rounded-full border border-[#bfff3c]/40 bg-[#0a0f0d]/90 text-[18px] text-[#bfff3c] shadow-[0_12px_30px_rgba(0,0,0,.6),0_0_20px_rgba(191,255,60,.25)] backdrop-blur transition hover:bg-[#bfff3c]/15"
+        >
+          <span aria-hidden="true">♥</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+          aria-label={lang === "ar" ? "للأعلى" : "Back to top"}
+          title={lang === "ar" ? "للأعلى" : "Back to top"}
+          className="flex h-12 w-12 items-center justify-center rounded-full border border-white/20 bg-[#0a0f0d]/90 text-[18px] font-black text-white shadow-[0_12px_30px_rgba(0,0,0,.6)] backdrop-blur transition hover:bg-white/10"
+        >
+          <span aria-hidden="true">↑</span>
+        </button>
+      </div>
+
+      {legalPage && createPortal(
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={LEGAL_PAGES[legalPage][lang].title}>
+          <div className="max-h-[92dvh] w-full max-w-[620px] overflow-y-auto rounded-t-[24px] border border-white/12 bg-[#0d120e] p-6 shadow-2xl sm:rounded-[24px]" dir={dir}>
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="flex items-center gap-2.5 text-[20px] font-black text-white">
+                <LogoMark className="h-9 w-9" />
+                {LEGAL_PAGES[legalPage][lang].title}
+              </h2>
+              <button type="button" onClick={() => setLegalPage(null)} aria-label={lang === "ar" ? "إغلاق" : "Close"}
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/20 text-[16px] text-white transition hover:bg-white/10">
+                ✕
+              </button>
+            </div>
+            <div className="mt-4 space-y-3.5 text-[14.5px] leading-relaxed text-[#d6d6d9]">
+              {LEGAL_PAGES[legalPage][lang].body.map((p, i) => <p key={i}>{p}</p>)}
+            </div>
+            {legalPage === "support" && (
+              <button type="button" onClick={() => { setLegalPage(null); onSupport?.(); }}
+                className="btn-lime mt-5 h-12 w-full rounded-2xl text-[15px] font-bold text-black">
+                {lang === "ar" ? "فتح محادثة الدعم" : "Open support chat"}
+              </button>
+            )}
+            <div className="mt-6 flex flex-wrap gap-2 border-t border-white/8 pt-4">
+              {(Object.keys(LEGAL_PAGES) as LegalKey[]).map((key) => (
+                <button key={key} type="button" onClick={() => setLegalPage(key)} aria-pressed={legalPage === key}
+                  className={`rounded-full px-3.5 py-1.5 text-[12.5px] font-bold transition ${legalPage === key ? "bg-[#bfff3c] text-black" : "border border-white/15 text-[#d6d6d9] hover:bg-white/8"}`}>
+                  {LEGAL_PAGES[key][lang].title}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>,
+        document.body,
+      )}
     </div>
   );
 }
