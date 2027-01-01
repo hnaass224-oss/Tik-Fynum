@@ -886,6 +886,335 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
     );
   };
 
+  // ===== Leaderboards section (rebuilt) =====
+  const LB_CARDS = [
+    { id: "likes", ar: "تصنيف الإعجابات", en: "Likes ranking", color: "#FB7185", icon: "♥", wide: false },
+    { id: "gifts", ar: "تصنيف الهدايا", en: "Gifts ranking", color: "#F59E0B", icon: "◆", wide: false },
+    { id: "shares", ar: "تصنيف المشاركات", en: "Shares ranking", color: "#38BDF8", icon: "➤", wide: false },
+    { id: "likes-gifts", ar: "اللايكات والهدايا", en: "Likes & gifts", color: "#A78BFA", icon: "✦", wide: false },
+    { id: "top10", ar: "أفضل 10 داعمين", en: "Top 10 supporters", color: "#34D399", icon: "♛", wide: true },
+  ];
+  const LB_FONTS = ["IBM Plex Sans Arabic", "Cairo", "Tajawal", "Almarai", "Rubik", "Changa", "El Messiri", "Amiri", "Lemonada", "Readex Pro"];
+  const LB_CLASSIC: [string, string][] = [
+    [L("ذهبي", "Gold"), "#F59E0B"], [L("فضي", "Silver"), "#CBD5E1"], [L("برونزي", "Bronze"), "#D97706"],
+    [L("أزرق", "Blue"), "#38BDF8"], [L("أخضر", "Green"), "#34D399"], [L("بنفسجي", "Purple"), "#A78BFA"], [L("وردي", "Pink"), "#F472B6"],
+  ];
+  type LbDesign = { frame: number; layout: string; showRank: boolean; anim: string; font: string; places: number; dir: string; color: string; speed: number; glow: number };
+  const lbDesignOf = (card: typeof LB_CARDS[number]): LbDesign => {
+    const base: LbDesign = { frame: 0, layout: "podium", showRank: true, anim: "fade", font: LB_FONTS[0]!, places: card.id === "top10" ? 10 : 3, dir: "rtl", color: card.color, speed: 50, glow: 50 };
+    try { return { ...base, ...JSON.parse(listOf(`lb-${card.id}`)[0] ?? "{}") }; } catch { return base; }
+  };
+  const setLbDesign = (id: string, d: LbDesign) => setList(`lb-${id}`, [JSON.stringify(d)]);
+  const [lbVibe, setLbVibe] = useState("all");
+  const [lbModal, setLbModal] = useState<string | null>(null);
+  const [lbDraft, setLbDraft] = useState<LbDesign | null>(null);
+  const [lbSwap, setLbSwap] = useState(false);
+  const [supCriterion, setSupCriterion] = useState("giftValue");
+  const [supPeriod, setSupPeriod] = useState("all");
+  const [supColor, setSupColor] = useState("#F59E0B");
+  const [supName, setSupName] = useState("");
+  const [supValue, setSupValue] = useState("");
+  const [supLayout, setSupLayout] = useState("podium");
+  const [supLoaded, setSupLoaded] = useState(false);
+  useEffect(() => {
+    if (supLoaded || !data.toolTexts) return;
+    try { const v = JSON.parse(listOf("lb-sup-settings")[0] ?? "{}");
+      if (v.criterion) setSupCriterion(v.criterion);
+      if (v.period) setSupPeriod(v.period);
+      if (v.color) setSupColor(v.color);
+      if (v.layout) setSupLayout(v.layout);
+    } catch { /* defaults */ }
+    setSupLoaded(true);
+  }, [data.toolTexts, supLoaded]);
+  useEffect(() => {
+    const t = window.setInterval(() => setLbSwap((v) => !v), 7000);
+    return () => window.clearInterval(t);
+  }, []);
+  const lbPodium = (card: typeof LB_CARDS[number], d: LbDesign, demo = true) => {
+    const names = demo ? ["Test User", "Test User", "Test User"] : ["—", "—", "—"];
+    const scores = [6250, 5000, 3750];
+    const order = d.layout === "podium" ? [1, 0, 2] : [0, 1, 2];
+    const frameStyles = Array.from({ length: 24 }, (_, i) => ({
+      borderRadius: [999, 18, 6, 999, 24, 999, 30, 12, 999, 20, 8, 999][i % 12],
+      border: `${3 + (i % 3)}px ${i % 4 === 2 ? "double" : i % 4 === 3 ? "dashed" : "solid"} ${d.color}`,
+      transform: i % 6 === 4 ? "rotate(45deg)" : undefined,
+      outline: i % 3 === 2 ? `2px solid ${d.color}55` : undefined, outlineOffset: 3,
+    }));
+    const animCls = d.anim === "slide" ? "lb-slide" : d.anim === "zoom" ? "lb-zoom" : d.anim === "bounce" ? "lb-bounce" : d.anim === "fade" ? "lb-fade" : "";
+    const person = (rank: number) => {
+      const big = rank === 0;
+      const size = big ? 84 : 62;
+      return (
+        <div key={rank} className={`flex ${d.layout === "side" ? "flex-row items-center gap-3" : "flex-col items-center"} ${animCls}`} style={{ animationDelay: `${rank * (0.35 - d.speed / 400)}s`, fontFamily: d.font }}>
+          {big && <span className="text-[22px]" style={{ color: d.color }} aria-hidden="true">♛</span>}
+          <span className="relative flex items-center justify-center bg-white/12 font-black text-white"
+            style={{ width: size, height: size, fontSize: big ? 26 : 20, boxShadow: `0 0 ${d.glow / 1.6}px ${d.color}88`, ...frameStyles[d.frame % frameStyles.length] }}>
+            <span style={d.frame % 24 === 4 || d.frame % 24 === 10 || d.frame % 24 === 16 || d.frame % 24 === 22 ? { transform: "rotate(-45deg)" } : undefined}>T</span>
+            {d.showRank && <span className="absolute -bottom-2 flex h-6 w-6 items-center justify-center rounded-full text-[12px] font-black text-black"
+              style={{ background: rank === 0 ? "#F59E0B" : rank === 1 ? "#CBD5E1" : "#D97706" }}>{rank + 1}</span>}
+          </span>
+          <span className="mt-3 max-w-[110px] truncate rounded-full px-3 py-1 text-[12px] font-black text-white"
+            style={{ background: `linear-gradient(90deg, ${d.color}55, rgba(0,0,0,.45))`, border: `1px solid ${d.color}88` }}>{names[rank]}</span>
+          <span className="mt-1 text-[13px] font-black" dir="ltr" style={{ color: d.color }}>{card.icon} {scores[rank]}</span>
+          {d.layout === "podium" && <span className="mt-2 w-[86px] rounded-t-xl" aria-hidden="true"
+            style={{ height: big ? 54 : rank === 1 ? 36 : 24, background: `linear-gradient(180deg, ${d.color}66, rgba(0,0,0,.35))`, border: `1px solid ${d.color}55`, borderBottom: "none" }} />}
+        </div>
+      );
+    };
+    return (
+      <div dir={d.dir === "rtl" ? "rtl" : "ltr"}>
+        <div className={`flex items-end justify-center gap-3 ${d.layout !== "podium" ? "flex-col items-center gap-4" : ""}`}>
+          {order.map(person)}
+        </div>
+        {d.places > 3 && (
+          <div className="mt-4 space-y-1.5">
+            {Array.from({ length: d.places - 3 }, (_, i) => i + 4).map((rank) => (
+              <div key={rank} className="flex items-center gap-2.5 rounded-xl bg-white/[0.05] px-3 py-1.5 text-[12.5px]" style={{ fontFamily: d.font }}>
+                {d.showRank && <span className="font-black" style={{ color: d.color }}>{rank}</span>}
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/12 text-[11px] font-black">T</span>
+                <span className="font-bold text-white">Test User</span>
+                <span className="ms-auto font-black" dir="ltr" style={{ color: d.color }}>{card.icon} {Math.max(0, 3750 - (rank - 3) * 450)}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  };
+  const leaderboardsPage = () => {
+    const supporters = listOf("lb-supporters").map((x) => { try { return JSON.parse(x) as { name: string; value: number }; } catch { return null; } })
+      .filter((x): x is { name: string; value: number } => !!x).sort((a, b) => b.value - a.value);
+    const modalCard = LB_CARDS.find((c) => c.id === lbModal);
+    return (
+      <main className="card-in space-y-4 pt-1">
+        <section className="rounded-[28px] border border-white/10 p-6" aria-label={L("لوحات الصدارة", "Leaderboards")}>
+          <div className="flex flex-wrap items-center gap-4">
+            <PageIcon id="leaderboards" size={56} />
+            <div className="min-w-[220px] flex-1">
+              <h1 className="text-[28px] font-black italic tracking-tight sm:text-[34px]">{L("لوحات الصدارة", "Leaderboards")}</h1>
+              <p className="mt-1 text-[14px] text-zinc-400">{L("منصات تتويج حية لأوائل بثك — كل التصاميم مفتوحة مجاناً.", "Live podiums for your stream's top — every design free.")}</p>
+            </div>
+            <span className="rounded-full bg-amber-400/20 px-3 py-1.5 text-[11.5px] font-black text-amber-300">{L("مجاني", "Free")}</span>
+          </div>
+          <div className="mt-5 flex flex-wrap items-center gap-2" role="group" aria-label={L("طابع التصميم", "Design vibe")}>
+            <span className="text-[13px] font-black text-zinc-300">{L("طابع التصميم", "Design vibe")}:</span>
+            {([["all", L("الكل", "All")], ["youth", L("شبابي", "Youthful")], ["feminine", L("أنثوي", "Feminine")]] as [string, string][]).map(([k, label]) => (
+              <button key={k} type="button" onClick={() => setLbVibe(k)} aria-pressed={lbVibe === k}
+                className={`rounded-full px-4 py-2 text-[12.5px] font-black ${lbVibe === k ? "bg-sky-400 text-black" : "bg-white/10 text-white"}`}>{label}</button>
+            ))}
+          </div>
+        </section>
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          {LB_CARDS.map((card) => {
+            const d = lbDesignOf(card);
+            const shownCard = card.id === "likes-gifts" && lbSwap ? { ...card, ar: "تصنيف الهدايا", en: "Gifts ranking", icon: "◆" } : card;
+            return (
+              <section key={card.id} className={`rounded-[26px] border border-white/10 p-5 ${card.wide ? "lg:col-span-2" : ""}`} aria-label={L(card.ar, card.en)}>
+                <h2 className="text-center text-[19px] font-black italic">{L(shownCard.ar, shownCard.en)}</h2>
+                {card.id === "likes-gifts" && <p className="mt-1 text-center text-[12px] text-zinc-400">{L("تتناوب اللايكات والهدايا كل 7 ثوانٍ", "Likes and gifts alternate every 7 seconds")}</p>}
+                <div className="relative mt-4 rounded-2xl px-3 py-5"
+                  style={{ background: "repeating-conic-gradient(#1a1a1e 0% 25%,#121215 0% 50%)", backgroundSize: "24px 24px" }}>
+                  {lbPodium(shownCard, d)}
+                  <button type="button" aria-label={L("التصميم السابق", "Previous design")}
+                    onClick={() => setLbDesign(card.id, { ...d, frame: (d.frame + 23) % 24 })}
+                    className="absolute start-2 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-black/50 text-[18px] font-black">‹</button>
+                  <button type="button" aria-label={L("التصميم التالي", "Next design")}
+                    onClick={() => setLbDesign(card.id, { ...d, frame: (d.frame + 1) % 24 })}
+                    className="absolute end-2 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-black/50 text-[18px] font-black">›</button>
+                </div>
+                {linkRow(`leaderboards-${card.id}`)}
+                <div className="mt-3 flex gap-2">
+                  <button type="button" onClick={() => setLbDesign(card.id, { frame: 0, layout: "podium", showRank: true, anim: "fade", font: LB_FONTS[0]!, places: card.id === "top10" ? 10 : 3, dir: "rtl", color: card.color, speed: 50, glow: 50 })}
+                    className="h-10 flex-1 rounded-xl border border-white/15 text-[12.5px] font-black">{L("إعادة تعيين", "Reset")}</button>
+                  <button type="button" onClick={() => { setLbModal(card.id); setLbDraft(d); }}
+                    className="h-10 flex-[1.4] rounded-xl bg-sky-400 text-[12.5px] font-black text-black">⚙ {L("الإعدادات", "Settings")}</button>
+                </div>
+              </section>
+            );
+          })}
+        </div>
+
+        <section className="rounded-[26px] border border-white/10 p-5" aria-label={L("تصنيف الداعمين", "Supporters ranking")}>
+          <h2 className="text-[20px] font-black italic">{L("تصنيف الداعمين", "Supporters ranking")}</h2>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <label className="block"><span className="mb-1 block text-[13px] font-bold text-zinc-300">{L("المعيار", "Criterion")}</span>
+              <select value={supCriterion} aria-label={L("المعيار", "Criterion")} onChange={(e) => setSupCriterion(e.target.value)}
+                className="w-full rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white">
+                <option value="giftValue">{L("قيمة الهدايا", "Gift value")}</option>
+                <option value="giftCount">{L("عدد الهدايا", "Gift count")}</option>
+                <option value="likes">{L("الإعجابات", "Likes")}</option>
+                <option value="shares">{L("المشاركات", "Shares")}</option>
+                <option value="comments">{L("التعليقات", "Comments")}</option>
+              </select></label>
+            <label className="block"><span className="mb-1 block text-[13px] font-bold text-zinc-300">{L("الفترة", "Period")}</span>
+              <select value={supPeriod} aria-label={L("الفترة", "Period")} onChange={(e) => setSupPeriod(e.target.value)}
+                className="w-full rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white">
+                <option value="all">{L("منذ البداية", "All time")}</option>
+                <option value="week">{L("أسبوع", "Week")}</option>
+                <option value="month">{L("شهر", "Month")}</option>
+              </select></label>
+          </div>
+          <label className="mt-3 block"><span className="mb-1 block text-[13px] font-bold text-zinc-300">{L("وضع العرض", "Display mode")}</span>
+            <select value={supLayout} aria-label={L("وضع عرض الداعمين", "Supporters display mode")} onChange={(e) => setSupLayout(e.target.value)}
+              className="w-full rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white">
+              <option value="podium">{L("أفقي — منصة تتويج", "Horizontal — podium")}</option>
+              <option value="side">{L("عمودي — الاسم بجانب الصورة", "Vertical — name beside photo")}</option>
+              <option value="below">{L("عمودي — الاسم تحت الصورة", "Vertical — name below photo")}</option>
+            </select></label>
+          <p className="mt-4 text-[13px] font-bold text-zinc-300">{L("تصاميم كلاسيكية", "Classic designs")}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {LB_CLASSIC.map(([label, c]) => (
+              <button key={c} type="button" onClick={() => setSupColor(c)} aria-pressed={supColor === c}
+                className={`rounded-full px-4 py-2 text-[12.5px] font-black ${supColor === c ? "text-black" : "text-white"}`}
+                style={{ background: supColor === c ? c : `${c}33`, border: `1px solid ${c}` }}>{label}</button>
+            ))}
+          </div>
+          <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_140px_auto]">
+            <input value={supName} onChange={(e) => setSupName(e.target.value)} aria-label={L("اسم الداعم", "Supporter name")}
+              placeholder={L("اسم الداعم", "Supporter name")} className="rounded-xl border border-white/15 bg-black/40 px-3 py-2.5 text-white" />
+            <input value={supValue} onChange={(e) => setSupValue(e.target.value)} type="number" min={0} aria-label={L("القيمة", "Value")}
+              placeholder={L("القيمة", "Value")} className="rounded-xl border border-white/15 bg-black/40 px-3 py-2.5 text-white" />
+            <button type="button" onClick={() => {
+              if (!supName.trim()) return;
+              setList("lb-supporters", [...listOf("lb-supporters"), JSON.stringify({ name: supName.trim(), value: Math.max(0, Number(supValue) || 0) })]);
+              setSupName(""); setSupValue("");
+            }} className="h-11 rounded-xl bg-sky-400 px-5 text-[13px] font-black text-black">{L("إضافة داعم", "Add supporter")}</button>
+          </div>
+          <div className={`mt-4 ${supLayout === "podium" ? "grid gap-2 sm:grid-cols-3" : "space-y-1.5"}`}>
+            {supporters.length === 0 && <p className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-4 text-center text-[13.5px] text-zinc-400">{L("لسا ما في داعمين — أضف أول داعم يدوياً أو اربط قناتك.", "No supporters yet — add one manually or connect your channel.")}</p>}
+            {supporters.map((s, i) => (
+              <div key={`${s.name}-${i}`} className="flex items-center gap-2.5 rounded-xl bg-white/[0.05] px-3 py-2 text-[13.5px]">
+                <span className="font-black" style={{ color: supColor }}>{i + 1}</span>
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/12 text-[12px] font-black">{s.name.slice(0, 1)}</span>
+                <span className="font-bold text-white">{s.name}</span>
+                <span className="ms-auto font-black" dir="ltr" style={{ color: supColor }}>{s.value}</span>
+                <button type="button" aria-label={`${L("حذف", "Delete")} ${s.name}`}
+                  onClick={() => setList("lb-supporters", listOf("lb-supporters").filter((_, j) => j !== listOf("lb-supporters").findIndex((x) => { try { const v = JSON.parse(x); return v.name === s.name && v.value === s.value; } catch { return false; } })))}
+                  className="rounded-lg bg-red-500/15 px-2.5 py-1 text-[11.5px] font-black text-red-300">{L("حذف", "Delete")}</button>
+              </div>
+            ))}
+          </div>
+          <div className="mt-4 flex gap-2">
+            <button type="button" onClick={() => setList("lb-sup-settings", [JSON.stringify({ criterion: supCriterion, period: supPeriod, color: supColor, layout: supLayout })])}
+              className="h-11 flex-1 rounded-xl bg-sky-400 text-[13px] font-black text-black">{L("حفظ التغييرات", "Save changes")}</button>
+            <button type="button" onClick={() => { try { const v = JSON.parse(listOf("lb-sup-settings")[0] ?? "{}"); setSupCriterion(v.criterion ?? "giftValue"); setSupPeriod(v.period ?? "all"); setSupColor(v.color ?? "#F59E0B"); setSupLayout(v.layout ?? "podium"); } catch { /* keep */ } }}
+              className="h-11 flex-1 rounded-xl border border-white/20 text-[13px] font-black">{L("إلغاء", "Cancel")}</button>
+          </div>
+          {linkRow("leaderboards-supporters")}
+        </section>
+
+        {modalCard && lbDraft && (
+          <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label={L("إعدادات لوحة الصدارة", "Leaderboard settings")}>
+            <div className="card-in max-h-[92dvh] w-full max-w-[880px] overflow-y-auto rounded-[28px] border border-sky-400/30 bg-[#0a1122] p-5 shadow-2xl">
+              <div className="flex items-center gap-3">
+                <h2 className="flex-1 text-[20px] font-black italic">⚙ {L(modalCard.ar, modalCard.en)}</h2>
+                <button type="button" aria-label={L("إغلاق", "Close")} onClick={() => { setLbModal(null); setLbDraft(null); }}
+                  className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 font-black">✕</button>
+              </div>
+              <div className="mt-4 grid gap-5 lg:grid-cols-2">
+                <div>
+                  <div className="rounded-2xl px-3 py-5" style={{ background: "repeating-conic-gradient(#1a1a1e 0% 25%,#121215 0% 50%)", backgroundSize: "24px 24px" }}>
+                    {lbPodium(modalCard, lbDraft)}
+                  </div>
+                  <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label={L("طابع التصميم", "Design vibe")}>
+                    {([["all", L("الكل", "All")], ["youth", L("شبابي", "Youthful")], ["feminine", L("أنثوي", "Feminine")]] as [string, string][]).map(([k, label]) => (
+                      <button key={k} type="button" onClick={() => setLbVibe(k)} aria-pressed={lbVibe === k}
+                        className={`rounded-full px-4 py-2 text-[12.5px] font-black ${lbVibe === k ? "bg-sky-400 text-black" : "bg-white/10 text-white"}`}>{label}</button>
+                    ))}
+                  </div>
+                  <h3 className="mt-4 text-[14px] font-black text-zinc-300">{L("مكتبة الإطارات", "Frame library")} (24)</h3>
+                  {([[L("إطارات دائرية", "Round frames"), 0], [L("إطارات مربعة", "Square frames"), 8], [L("إطارات ماسية وملكية", "Diamond & royal frames"), 16]] as [string, number][]).map(([glabel, base]) => (
+                    <div key={glabel}>
+                      <p className="mb-1.5 mt-3 text-[12.5px] font-black text-sky-300">{glabel}</p>
+                      <div className="grid grid-cols-4 gap-2">
+                        {Array.from({ length: 8 }, (_, i) => base + i).filter((f) => lbVibe === "all" || (lbVibe === "feminine" ? f % 2 === 0 : f % 2 === 1)).map((f) => (
+                          <button key={f} type="button" aria-label={`${L("إطار", "Frame")} ${f + 1}`} aria-pressed={lbDraft.frame === f}
+                            onClick={() => setLbDraft({ ...lbDraft, frame: f })}
+                            className={`flex items-center justify-center rounded-2xl border py-3 ${lbDraft.frame === f ? "border-sky-400 bg-sky-400/15" : "border-white/10 bg-white/[0.03]"}`}>
+                            <span className="flex h-12 w-12 items-center justify-center bg-white/12 font-black"
+                              style={{ borderRadius: [999, 18, 6, 999, 24, 999, 30, 12, 999, 20, 8, 999][f % 12], border: `${3 + (f % 3)}px ${f % 4 === 2 ? "double" : f % 4 === 3 ? "dashed" : "solid"} ${lbDraft.color}`, transform: f % 6 === 4 ? "rotate(45deg)" : undefined, boxShadow: `0 0 ${lbDraft.glow / 2}px ${lbDraft.color}88` }}>
+                              <span style={f % 6 === 4 ? { transform: "rotate(-45deg)" } : undefined}>T</span>
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="space-y-3">
+                  <label className="block"><span className="mb-1 block text-[13px] font-bold text-zinc-300">{L("وضع العرض", "Display mode")}</span>
+                    <select value={lbDraft.layout} aria-label={L("وضع العرض", "Display mode")} onChange={(e) => setLbDraft({ ...lbDraft, layout: e.target.value })}
+                      className="w-full rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white">
+                      <option value="podium">{L("أفقي — منصة تتويج", "Horizontal — podium")}</option>
+                      <option value="side">{L("عمودي — الاسم بجانب الصورة", "Vertical — name beside photo")}</option>
+                      <option value="below">{L("عمودي — الاسم تحت الصورة", "Vertical — name below photo")}</option>
+                    </select></label>
+                  <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5">
+                    <span className="text-[13.5px] font-bold">{L("لوحة الرقم", "Rank badge")}</span>
+                    <Toggle label={L("لوحة الرقم", "Rank badge")} on={lbDraft.showRank} onChange={(v) => setLbDraft({ ...lbDraft, showRank: v })} />
+                  </div>
+                  <label className="block"><span className="mb-1 block text-[13px] font-bold text-zinc-300">{L("حركة الدخول", "Entry animation")}</span>
+                    <select value={lbDraft.anim} aria-label={L("حركة الدخول", "Entry animation")} onChange={(e) => setLbDraft({ ...lbDraft, anim: e.target.value })}
+                      className="w-full rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white">
+                      <option value="fade">{L("تدريجي", "Fade")}</option>
+                      <option value="slide">{L("انزلاق", "Slide")}</option>
+                      <option value="zoom">{L("تكبير", "Zoom")}</option>
+                      <option value="bounce">{L("ارتداد", "Bounce")}</option>
+                      <option value="none">{L("بدون", "None")}</option>
+                    </select></label>
+                  <label className="block"><span className="mb-1 block text-[13px] font-bold text-zinc-300">{L("الخط", "Font")}</span>
+                    <select value={lbDraft.font} aria-label={L("الخط", "Font")} onChange={(e) => setLbDraft({ ...lbDraft, font: e.target.value })}
+                      className="w-full rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white">
+                      {LB_FONTS.map((f) => <option key={f} value={f}>{f}</option>)}
+                    </select></label>
+                  <label className="block"><span className="mb-1 block text-[13px] font-bold text-zinc-300">{L("عدد المراكز", "Places")}: {lbDraft.places}</span>
+                    <input type="range" min={3} max={10} value={lbDraft.places} aria-label={L("عدد المراكز", "Places")}
+                      onChange={(e) => setLbDraft({ ...lbDraft, places: Number(e.target.value) })} className="w-full accent-sky-400" /></label>
+                  <label className="block"><span className="mb-1 block text-[13px] font-bold text-zinc-300">{L("الاتجاه", "Direction")}</span>
+                    <select value={lbDraft.dir} aria-label={L("الاتجاه", "Direction")} onChange={(e) => setLbDraft({ ...lbDraft, dir: e.target.value })}
+                      className="w-full rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white">
+                      <option value="rtl">{L("يمين ← يسار", "Right to left")}</option>
+                      <option value="ltr">{L("يسار → يمين", "Left to right")}</option>
+                    </select></label>
+                  <details className="rounded-2xl border border-white/10 bg-white/[0.03] p-3">
+                    <summary className="cursor-pointer text-[13.5px] font-black">{L("متقدم", "Advanced")}</summary>
+                    <div className="mt-3 space-y-3">
+                      <div>
+                        <p className="mb-2 text-[13px] font-bold text-zinc-300">{L("اللون", "Color")}</p>
+                        <div className="flex flex-wrap gap-2">
+                          {COLORS.map((c) => (
+                            <button key={c} type="button" aria-label={`${L("لون", "Color")} ${c}`} aria-pressed={lbDraft.color === c}
+                              onClick={() => setLbDraft({ ...lbDraft, color: c })}
+                              className={`h-9 w-9 rounded-full border-2 ${lbDraft.color === c ? "border-white" : "border-transparent"}`} style={{ background: c }} />
+                          ))}
+                          <button type="button" onClick={() => setLbDraft({ ...lbDraft, color: modalCard.color })}
+                            className="h-9 rounded-full border border-white/20 px-3.5 text-[12px] font-black">{L("استعادة الألوان", "Restore colors")}</button>
+                        </div>
+                      </div>
+                      <label className="block"><span className="mb-1 block text-[13px] font-bold text-zinc-300">{L("سرعة الحركة", "Animation speed")}: {lbDraft.speed}%</span>
+                        <input type="range" min={0} max={100} value={lbDraft.speed} aria-label={L("سرعة الحركة", "Animation speed")}
+                          onChange={(e) => setLbDraft({ ...lbDraft, speed: Number(e.target.value) })} className="w-full accent-sky-400" /></label>
+                      <label className="block"><span className="mb-1 block text-[13px] font-bold text-zinc-300">{L("توهج الإطار", "Frame glow")}: {lbDraft.glow}%</span>
+                        <input type="range" min={0} max={100} value={lbDraft.glow} aria-label={L("توهج الإطار", "Frame glow")}
+                          onChange={(e) => setLbDraft({ ...lbDraft, glow: Number(e.target.value) })} className="w-full accent-sky-400" /></label>
+                    </div>
+                  </details>
+                  <div className="flex gap-2 pt-1">
+                    <button type="button" onClick={() => { setLbDesign(modalCard.id, lbDraft); setLbModal(null); setLbDraft(null); }}
+                      className="h-12 flex-[1.6] rounded-2xl bg-sky-400 text-[14px] font-black text-black">{L("حفظ", "Save")}</button>
+                    <button type="button" onClick={() => { setLbModal(null); setLbDraft(null); }}
+                      className="h-12 flex-1 rounded-2xl border border-white/20 text-[14px] font-black">{L("إلغاء", "Cancel")}</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+    );
+  };
+
   const homePage = () => {
     const enabledTools = Object.keys(data.toolTexts ?? {}).filter((k) => k.startsWith("sec:ov-")).length;
     const stats: [string, string][] = [
@@ -1027,7 +1356,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
               </ul>
             </section>
           )}
-          {page === "home" ? homePage() : page === "goals" ? goalsPage() : page === "games" || page === "games-store" ? gamesPage(current) : toolPage(current)}
+          {page === "home" ? homePage() : page === "goals" ? goalsPage() : page === "leaderboards" ? leaderboardsPage() : page === "games" || page === "games-store" ? gamesPage(current) : toolPage(current)}
           <div className="fixed bottom-safe-offset-5 end-4 z-30 flex flex-col gap-2.5">
             <button type="button" onClick={() => onSupport?.()} aria-label={L("المساعد", "Assistant")}
               className="flex h-12 w-12 items-center justify-center rounded-full bg-sky-400 text-[20px] shadow-[0_12px_30px_rgba(56,189,248,.45)]">💬</button>
@@ -1061,7 +1390,45 @@ export function OverlayPage({ token, tool }: { token: string; tool: string }) {
           background: cfg.design % 4 === 1 ? `linear-gradient(135deg, ${cfg.color}44, rgba(10,10,14,${cfg.opacity / 100}))` : `rgba(10,10,14,${cfg.opacity / 100})`,
           fontSize: cfg.font, boxShadow: cfg.design % 2 ? `0 0 34px ${cfg.color}66` : undefined }}>
         <p className="font-black" style={{ color: cfg.color }}>{cfg.title || p?.ar || "Tik Fynum"}</p>
-        {(tool === "leaderboards" || tool === "recent-events") ? (
+        {tool.startsWith("leaderboards-") ? (() => {
+          const cid = tool.slice("leaderboards-".length);
+          const parseList = (k: string): string[] => { try { const v = JSON.parse(q.data?.state?.sectionSettings?.[k] ?? "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
+          if (cid === "supporters") {
+            const sups = parseList("sec:ov-lb-supporters-list").map((x) => { try { return JSON.parse(x); } catch { return null; } }).filter(Boolean)
+              .sort((a: any, b: any) => b.value - a.value);
+            let supColor = "#F59E0B";
+            let supLayout = "podium";
+            try { const v = JSON.parse(parseList("sec:ov-lb-sup-settings-list")[0] ?? "{}"); supColor = v.color ?? supColor; supLayout = v.layout ?? supLayout; } catch { /* default */ }
+            return (
+              <div className="mt-3 space-y-1.5 text-start">
+                {sups.length === 0 && <p className="text-center font-bold text-white">Tik Fynum</p>}
+                {sups.map((x: any, i: number) => (
+                  <div key={i} className={`flex items-center gap-2.5 rounded-xl bg-white/[0.06] px-3 text-white ${supLayout === "podium" && i === 0 ? "py-3.5" : "py-2"}`}>
+                    <span className="font-black" style={{ color: supColor }}>{i + 1}</span>
+                    <span className="font-bold">{x.name}</span>
+                    <span className="ms-auto font-black" dir="ltr" style={{ color: supColor }}>{x.value}</span>
+                  </div>
+                ))}
+              </div>
+            );
+          }
+          let d: any = { places: cid === "top10" ? 10 : 3, color: cfg.color, glow: 50, showRank: true, layout: "podium", dir: "rtl", frame: 0 };
+          try { d = { ...d, ...JSON.parse(parseList(`sec:ov-lb-${cid}-list`)[0] ?? "{}") }; } catch { /* defaults */ }
+          return (
+            <div className="mt-3 space-y-1.5 text-start" dir={d.dir === "ltr" ? "ltr" : "rtl"}>
+              {Array.from({ length: Math.min(10, Math.max(3, d.places || 3)) }, (_, i) => i + 1).map((n) => (
+                <div key={n} className={`flex items-center gap-2.5 rounded-xl bg-white/[0.06] px-3 ${n === 1 ? "py-3" : "py-2"} text-white`}
+                  style={{ boxShadow: n === 1 ? `0 0 ${(d.glow || 50) / 1.6}px ${d.color}88` : undefined }}>
+                  {d.showRank && <span className="font-black" style={{ color: n === 1 ? "#F59E0B" : d.color }}>{n}</span>}
+                  <span className={`flex items-center justify-center bg-white/15 font-black ${n === 1 ? "h-11 w-11 text-[16px]" : "h-8 w-8 text-[13px]"}`}
+                    style={{ borderRadius: [999, 18, 6, 999, 24, 999, 30, 12, 999, 20, 8, 999][(d.frame || 0) % 12], border: `2px solid ${d.color}` }}>T</span>
+                  <span className="font-bold">Test User</span>
+                  <span className="ms-auto font-black" dir="ltr" style={{ color: d.color }}>{Math.max(0, 6250 - (n - 1) * 1250)}</span>
+                </div>
+              ))}
+            </div>
+          );
+        })() : (tool === "leaderboards" || tool === "recent-events") ? (
           <div className="mt-3 space-y-1.5 text-start">
             {Array.from({ length: cfg.rows }, (_, i) => i + 1).map((n) => (
               <div key={n} className="flex items-center gap-2.5 rounded-xl bg-white/[0.06] px-3 py-2 text-white">
