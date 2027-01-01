@@ -637,12 +637,12 @@ function Icon({ children, className = "h-5 w-5" }: { children: ReactNode; classN
   );
 }
 const icons: Record<Section, ReactNode> = {
-  overview: (<><path d="M4 14a8 8 0 1 1 16 0" /><path d="M12 14l4-4" /><circle cx="12" cy="14" r="1.4" fill="currentColor" /><path d="M3 18h18" /></>),
-  alerts: (<><rect x="3" y="8" width="18" height="4" /><path d="M5 12v9h14v-9M12 8v13M12 8s-4 0-4-2.5S12 3 12 8ZM12 8s4 0 4-2.5S12 3 12 8Z" /></>),
+  overview: (<><path d="m3.5 10.5 8.5-7 8.5 7" /><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5" /><path d="M9.5 21v-5.5h5V21" /></>),
+  alerts: (<><path d="M8.5 3.5h10a2 2 0 0 1 2 2v10" /><rect x="3.5" y="8.5" width="13" height="12" rx="2" /><circle cx="8" cy="12.5" r="1.4" /><path d="m4.5 19 3.8-3.8 2.6 2.6 2.3-2.3 2.3 2.3" /></>),
   overlays: (<><path d="m12 3 9 5-9 5-9-5 9-5Z" /><path d="m3 13 9 5 9-5" /></>),
   goals: (<><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" fill="currentColor" /></>),
   commentator: (<><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></>),
-  bio: (<><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.7 1.7" /><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1.7-1.7" /></>),
+  bio: (<><circle cx="6" cy="12" r="2.7" /><circle cx="17.5" cy="5.5" r="2.7" /><circle cx="17.5" cy="18.5" r="2.7" /><path d="m8.4 10.7 6.7-3.9M8.4 13.3l6.7 3.9" /></>),
   actions: (<path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z" />),
   tts: (<><path d="M4 10v4h3l5 4V6l-5 4H4Z" /><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" /></>),
   chat: (<path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 4V5Z" />),
@@ -675,25 +675,25 @@ const icons: Record<Section, ReactNode> = {
   categories: (<><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></>),
   viewerLoyalty: (<path d="M12 21s-7-4.5-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.5-9 9-9 9Z" />),
   profile: (<><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6" /></>),
-  settings: (<><circle cx="12" cy="12" r="3" /><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z" /></>),
-  creators: (<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></>),
-  alertEditor: (<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></>),
-  sceneSetup: (<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></>),
-  royalAlerts: (<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></>),
-  linkCollector: (<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></>),
-  ramadan: (<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></>),
-  giftGallery: (<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></>),
-  supporterRanking: (<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></>),
-  leaderboards: (<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></>),
-  latestInteractions: (<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></>),
-  analytics: (<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></>),
-  streamRoom: (<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></>),
-  challenges: (<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></>),
-  musicPlayer: (<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></>),
-  chatBot: (<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></>),
-  commentsScreen: (<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></>),
-  donationAlerts: (<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></>),
-  pricing: (<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></>),
+  settings: (<><path d="M4 7h8M18 7h2M4 12h2M12 12h8M4 17h10M20 17h0" /><circle cx="15" cy="7" r="2.2" /><circle cx="9" cy="12" r="2.2" /><circle cx="17" cy="17" r="2.2" /></>),
+  creators: (<><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5" /><circle cx="17.2" cy="9.2" r="2.7" /><path d="M16.2 15.2c2.5.3 4.4 1.9 5.1 4.8" /></>),
+  alertEditor: (<><path d="M18.6 2.6l.85 2.55 2.55.85-2.55.85-.85 2.55-.85-2.55L15.2 6l2.55-.85.85-2.55Z" fill="currentColor" stroke="none" /><path d="m13.8 10.2-8.6 8.6a1.9 1.9 0 0 1-2.7-2.7l8.6-8.6 2.7 2.7Z" /><path d="m11.1 7.5 2.7 2.7" /></>),
+  sceneSetup: (<><path d="M10.5 3.5l1.65 4.85L17 10l-4.85 1.65L10.5 16.5l-1.65-4.85L4 10l4.85-1.65L10.5 3.5Z" /><path d="M18.5 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2Z" fill="currentColor" stroke="none" /></>),
+  royalAlerts: (<><path d="m4 17.5-1.4-8.7L8 12.6l4-6.6 4 6.6 5.4-3.8L20 17.5H4Z" /><path d="M4 20.8h16" /><circle cx="12" cy="14.6" r="1.15" fill="currentColor" stroke="none" /></>),
+  linkCollector: (<><path d="M2.8 9.8h18.4v8.7a2 2 0 0 1-2 2H4.8a2 2 0 0 1-2-2V9.8Z" /><path d="m3.2 9.8 1.5-4.4a2 2 0 0 1 2.4-1.3l13.7 3.3-.6 2.4" /><path d="m7.4 4.6 2.2 4.4M12.2 5.8l2.2 4.2" /></>),
+  ramadan: (<><path d="M20.2 14.8A8.6 8.6 0 1 1 9.2 3.8a7.1 7.1 0 0 0 11 11Z" /><path d="M18.6 3.4l.55 1.65 1.65.55-1.65.55-.55 1.65-.55-1.65L16.4 5.6l1.65-.55.55-1.65Z" fill="currentColor" stroke="none" /></>),
+  giftGallery: (<><rect x="3.5" y="8" width="17" height="4" rx="1" /><path d="M5.5 12v8h13v-8M12 8v12" /><path d="M12 8c-4.5 0-5.6-4.6-2.8-4.6C11.4 3.4 12 8 12 8Zm0 0c4.5 0 5.6-4.6 2.8-4.6C12.6 3.4 12 8 12 8Z" /></>),
+  supporterRanking: (<><path d="M7.5 4h9v4.8a4.5 4.5 0 0 1-9 0V4Z" /><path d="M7.5 5.2H4.8a2.9 2.9 0 0 0 3 4.7M16.5 5.2h2.7a2.9 2.9 0 0 1-3 4.7" /><path d="M12 13.3v3.2M8.2 20.8h7.6M10.1 16.5h3.8l.55 4.3H9.55l.55-4.3Z" /></>),
+  leaderboards: (<><path d="m4 17.5-1.4-8.7L8 12.6l4-6.6 4 6.6 5.4-3.8L20 17.5H4Z" /><path d="M4 20.8h16" /></>),
+  latestInteractions: (<><path d="M3.2 12a8.8 8.8 0 1 0 2.7-6.3L3.2 8.4" /><path d="M3 3.4v5h5" /><path d="M12 7.5V12l3.4 2" /></>),
+  analytics: (<><path d="M4 20V11M9.3 20V5.5M14.6 20v-8M20 20V8.5" /><path d="m3.5 14.5 5.3-4.6 4.4 2.9 6-6.3" opacity="0.75" /></>),
+  streamRoom: (<><rect x="3" y="4.5" width="18" height="12" rx="2" /><path d="M9.5 20.5h5M12 16.5v4" /><path d="m10.3 8.2 4.6 2.3-4.6 2.3V8.2Z" fill="currentColor" stroke="none" /></>),
+  challenges: (<><path d="M5.5 21.5v-17" /><path d="M5.5 5c3.2-1.9 6.4 1.9 10.5 0v7c-4.1 1.9-7.3-1.9-10.5 0" /></>),
+  musicPlayer: (<><path d="M9.5 18.2V6.3L19.5 4v11.7" /><circle cx="6.8" cy="18.2" r="2.7" /><circle cx="16.8" cy="15.7" r="2.7" /></>),
+  chatBot: (<><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none" /><path d="M8.6 15.4a4.8 4.8 0 0 1 0-6.8M15.4 8.6a4.8 4.8 0 0 1 0 6.8" /><path d="M6.1 17.9a8.4 8.4 0 0 1 0-11.8M17.9 6.1a8.4 8.4 0 0 1 0 11.8" opacity="0.65" /></>),
+  commentsScreen: (<><path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 4V5Z" /><path d="M8 8.5h8M8 12h5" /></>),
+  donationAlerts: (<><path d="M5.5 7.5V6a2 2 0 0 1 2-2h11v3.5" /><rect x="3" y="7.5" width="18" height="12" rx="2.5" /><circle cx="16.6" cy="13.5" r="1.25" fill="currentColor" stroke="none" /></>),
+  pricing: (<><path d="M3.5 12.5v-8a1 1 0 0 1 1-1h8l8 8-7.5 7.5-9.5-6.5Z" /><circle cx="8.2" cy="8.2" r="1.6" /></>),
 };
 
 
@@ -980,7 +980,6 @@ export function Dashboard({
   const [alertPreview, setAlertPreview] = useState(0);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [flipped, setFlipped] = useState(false);
-  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({ tools: true });
   const [legalPage, setLegalPage] = useState<LegalKey | null>(null);
   const [ttsText, setTtsText] = useState("");
   const [spinResult, setSpinResult] = useState<string | null>(null);
@@ -1117,25 +1116,12 @@ export function Dashboard({
 
   const patch = (partial: Partial<DashboardData>) => data && update({ ...data, ...partial });
 
-  const sections: { id: Section; label: string; badge?: string }[] = [
-    { id: "overview", label: t.overview },
-  ];
   const allLabels: Record<Section, string> = {
     overview: t.overview, actions: t.actions, alerts: t.alerts, overlays: t.overlays,
     goals: t.goals, commentator: t.commentator, tts: t.tts, chat: t.chat,
     events: t.events, games: t.games, streamlabs: t.streamlabs, bio: t.bio, settings: t.settings,
     ...Object.fromEntries(SUBTOOLS.map((x) => [x.id, lang === "ar" ? x.ar : x.en])),
   } as Record<Section, string>;
-  const groups: { id: string; label: string; items: Section[] }[] = [
-    { id: "creators", label: lang === "ar" ? "المبدعون" : "Creators", items: ["creators", "profile", "categories", "viewerLoyalty"] },
-    { id: "tools", label: lang === "ar" ? "أدوات" : "Tools", items: ["alertEditor", "actions", "goals", "tts", "chatBot", "musicPlayer", "streamDoctor", "streamSummary"] },
-    { id: "design", label: lang === "ar" ? "تصميم البث" : "Stream design", items: ["sceneSetup", "studioEditor", "liveStudio", "backgrounds", "waitingScreens", "animations", "streamEnhance", "supportFrames", "idWords"] },
-    { id: "screen", label: lang === "ar" ? "شاشة البث" : "Stream screen", items: ["overlays", "chat", "commentsScreen", "linkCollector", "bio", "obsLink", "kickOverlays"] },
-    { id: "audience", label: lang === "ar" ? "جمهورك" : "Your audience", items: ["supporterRanking", "leaderboards", "latestInteractions", "events", "analytics", "giftGallery", "giftList"] },
-    { id: "interact", label: lang === "ar" ? "تفاعل وصوت" : "Interaction & sound", items: ["commentator", "games", "challenges", "wheel", "livePoll", "gamesArena", "smartShot", "soundEffects", "streamRoom"] },
-    { id: "library", label: lang === "ar" ? "مكتبة البث" : "Stream library", items: ["alerts", "smartAlerts", "royalAlerts", "donationAlerts", "giftStore3d", "vipEntry", "ramadan"] },
-    { id: "account", label: lang === "ar" ? "حسابك" : "Your account", items: ["pricing", "streamlabs", "kickLink", "kickAlerts", "settings"] },
-  ];
   const subLabel = (id: Section): string => {
     if (id === "commentator") return lang === "ar" ? "المعلق الصوتي" : "Voice commentator";
     const tool = SUBTOOLS.find((x) => x.id === id);
@@ -1171,158 +1157,178 @@ export function Dashboard({
   }
 
 
+  // Sidebar rebuilt 2027-01-01 to the owner's reference layout: grouped
+  // navy menu, featured royal-alerts card, two-column stream-screen grid,
+  // cyan «جديد» badges, social circles and legal buttons at the bottom —
+  // in Tik Fynum's own branding and drawn SVG icons. Every item opens its
+  // existing section; no section code was removed.
+  type SideItem = { id: Section; ar: string; en: string; isNew?: boolean };
+  const lbl = (ar: string, en: string) => (lang === "ar" ? ar : en);
+  const newBadge = (
+    <span className="shrink-0 rounded-md border border-cyan-300/45 bg-cyan-400/[0.14] px-2 py-[1px] text-[11px] font-bold leading-5 text-cyan-200">
+      {lbl("جديد", "New")}
+    </span>
+  );
+  const sideGroup = (ar: string, en: string) => (
+    <p className="px-4 pb-1.5 pt-5 text-[12.5px] font-semibold tracking-wide text-slate-400/90">{lbl(ar, en)}</p>
+  );
+  const sideRow = (item: SideItem) => {
+    const active = section === item.id;
+    return (
+      <button
+        key={item.id}
+        type="button"
+        onClick={() => go(item.id)}
+        aria-current={active ? "page" : undefined}
+        className={`flex w-full items-center gap-3 rounded-xl border px-4 py-[9px] text-[15px] transition ${
+          active
+            ? "border-cyan-300/40 bg-cyan-400/[0.13] font-bold text-white shadow-[0_0_22px_rgba(34,211,238,0.18)]"
+            : "border-transparent font-medium text-slate-200 hover:bg-white/[0.05]"
+        }`}
+      >
+        <span className={active ? "text-cyan-300" : "text-slate-300"}>
+          <Icon className="h-[21px] w-[21px]">{icons[item.id]}</Icon>
+        </span>
+        <span className="truncate">{lbl(item.ar, item.en)}</span>
+        {item.isNew && <span className="ms-auto">{newBadge}</span>}
+      </button>
+    );
+  };
+  const sideGridCard = (item: SideItem, highlighted = false) => {
+    const active = section === item.id;
+    const lit = active || highlighted;
+    return (
+      <button
+        key={item.id}
+        type="button"
+        onClick={() => go(item.id)}
+        aria-current={active ? "page" : undefined}
+        className={`flex min-h-[72px] w-full items-start gap-2.5 rounded-2xl border px-3.5 py-3 text-start transition ${
+          lit
+            ? "border-cyan-300/55 bg-cyan-400/[0.13] shadow-[0_0_24px_rgba(34,211,238,0.20)]"
+            : "border-white/[0.09] bg-[#0c1a2e]/90 hover:border-white/20 hover:bg-[#10233c]"
+        }`}
+      >
+        <span className={`mt-[1px] shrink-0 ${lit ? "text-cyan-300" : "text-slate-300"}`}>
+          <Icon className="h-5 w-5">{icons[item.id]}</Icon>
+        </span>
+        <span className="flex min-w-0 flex-col items-start gap-1">
+          <span className={`max-w-full text-[14.5px] leading-snug ${lit ? "font-bold text-white" : "font-semibold text-slate-100"}`}>
+            {lbl(item.ar, item.en)}
+          </span>
+          {item.isNew && newBadge}
+        </span>
+      </button>
+    );
+  };
+
   const sidebarContent = (
-    <div className="flex h-full flex-col overflow-y-auto px-3 pb-5 pt-6">
-      <div className="relative rounded-3xl bg-[radial-gradient(70%_90%_at_50%_0%,rgba(191,255,60,0.14),transparent)] px-2 pb-3 pt-1 text-center">
+    <div className="flex h-full flex-col overflow-y-auto px-3 pb-5 pt-5">
+      {/* brand */}
+      <div className="relative flex items-center gap-3 px-2 pb-2 pt-1">
+        <span className="pointer-events-none absolute -start-2 top-0 h-16 w-40 rounded-full bg-cyan-400/[0.10] blur-2xl" aria-hidden="true" />
+        <LogoMark className="relative h-11 w-11 shrink-0" />
+        <p className="relative text-[19px] font-black tracking-tight text-white" dir="ltr">{t.brand}</p>
         <button
           type="button"
           onClick={() => setFlipped((v) => !v)}
           aria-label={t.flipSidebar}
-          className="absolute end-1 top-1 flex h-9 w-9 items-center justify-center rounded-full text-[#d8f34e] transition hover:bg-white/5"
+          className="relative ms-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-cyan-300 transition hover:bg-white/5"
         >
           <Icon className="h-5 w-5"><path d="M7 4 3 8l4 4M3 8h13M17 12l4 4-4 4M21 16H8" /></Icon>
         </button>
-        <div className="flex justify-center"><LogoMark className="h-11 w-11" /></div>
-        <p className="mt-1.5 text-[15px] font-bold" dir="ltr">{t.brand}</p>
-        <p className="mt-0.5 text-[13px] font-semibold text-white/85" dir="ltr">2027 ❄ ❄ ❄</p>
       </div>
 
-      <nav className="mt-6 space-y-0.5" aria-label={t.dashboard}>
-        {sections.map((item) => {
-          const active = section === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => go(item.id)}
-              aria-current={active ? "page" : undefined}
-              className={`relative flex w-full items-center gap-3 rounded-[14px] px-4 py-[9px] text-[15px] transition ${
-                active
-                  ? "bg-gradient-to-l from-white/[0.14] to-white/[0.05] font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_8px_24px_rgba(0,0,0,0.35)]"
-                  : "font-medium text-[#d6d6d9] hover:bg-white/5"
-              }`}
-            >
-              {active && <span className="absolute end-0 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-full bg-[#bfff3c] shadow-[0_0_12px_rgba(191,255,60,0.9)]" aria-hidden="true" />}
-              <span className={active ? "text-[#d8f34e]" : item.id === "commentator" ? "text-[#4ade80]" : "text-[#c9c9cd]"}>
-                <Icon className="h-[22px] w-[22px]">{icons[item.id]}</Icon>
-              </span>
-              <span className="truncate">{item.label}</span>
-              {item.badge && (
-                <span className="ms-auto rounded-md bg-[#8b5cf6] px-2 py-0.5 text-[10px] font-bold tracking-wide text-white" dir="ltr">
-                  {item.badge}
-                </span>
-              )}
-            </button>
-          );
-        })}
+      <nav aria-label={t.dashboard} className="mt-3">
+        {sideRow({ id: "overview", ar: "الرئيسية", en: "Home" })}
+        <div className="mt-1">{sideRow({ id: "creators", ar: "المبدعون", en: "Creators", isNew: true })}</div>
+
+        {sideGroup("أدوات", "Tools")}
+        {sideRow({ id: "alertEditor", ar: "محرر الأليرتات", en: "Alert editor" })}
+
+        {sideGroup("تصميم البث", "Stream design")}
+        {sideRow({ id: "sceneSetup", ar: "رتّب بثك", en: "Arrange your stream" })}
+
+        {sideGroup("شاشة البث", "Stream screen")}
+        <button
+          type="button"
+          onClick={() => go("royalAlerts")}
+          aria-current={section === "royalAlerts" ? "page" : undefined}
+          className={`flex w-full items-center gap-3 rounded-2xl border px-4 py-3.5 text-start transition ${
+            section === "royalAlerts"
+              ? "border-red-400/70 bg-[linear-gradient(120deg,#3d0d16,#1c060c_60%,#2a0a12)] shadow-[0_0_28px_rgba(220,38,38,0.35)]"
+              : "border-red-500/35 bg-[linear-gradient(120deg,#2a0a10,#150509_60%,#1f0a12)] hover:border-red-400/60"
+          }`}
+        >
+          <span className="shrink-0 text-red-400 drop-shadow-[0_0_8px_rgba(248,113,113,0.8)]">
+            <Icon className="h-6 w-6">{icons.royalAlerts}</Icon>
+          </span>
+          <span className="text-[16px] font-black text-white">{lbl("أليرتات ملكية", "Royal alerts")}</span>
+          <span className="ms-auto shrink-0 rounded-md border border-red-400/45 bg-[#8f1d2c] px-2 py-[1px] text-[11px] font-bold leading-5 text-red-50">
+            {lbl("جديد", "New")}
+          </span>
+        </button>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          {sideGridCard({ id: "linkCollector", ar: "شاشة جمع الروابط", en: "Link collector" })}
+          {sideGridCard({ id: "actions", ar: "الإجراءات", en: "Actions" })}
+          {sideGridCard({ id: "alerts", ar: "معرض الأليرتات", en: "Alerts gallery" })}
+          {sideGridCard({ id: "overlays", ar: "إضافات", en: "Add-ons", isNew: true }, true)}
+        </div>
+        <button
+          type="button"
+          onClick={() => go("ramadan")}
+          aria-current={section === "ramadan" ? "page" : undefined}
+          className={`mt-2 flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-start transition ${
+            section === "ramadan"
+              ? "border-cyan-300/55 bg-cyan-400/[0.13] shadow-[0_0_24px_rgba(34,211,238,0.20)]"
+              : "border-white/[0.09] bg-[#0c1a2e]/90 hover:border-white/20 hover:bg-[#10233c]"
+          }`}
+        >
+          <span className="shrink-0 text-amber-300">
+            <Icon className="h-[22px] w-[22px]">{icons.ramadan}</Icon>
+          </span>
+          <span className="flex flex-col items-start gap-1">
+            <span className="text-[15px] font-bold text-white">{lbl("رمضان والأذكار", "Ramadan & adhkar")}</span>
+            {newBadge}
+          </span>
+        </button>
+
+        {sideGroup("جمهورك", "Your audience")}
+        {sideRow({ id: "giftGallery", ar: "معرض الهدايا", en: "Gift gallery" })}
+        {sideRow({ id: "supporterRanking", ar: "تصنيف الداعمين", en: "Supporter ranking" })}
+        {sideRow({ id: "leaderboards", ar: "لوحات الصدارة", en: "Leaderboards", isNew: true })}
+        {sideRow({ id: "latestInteractions", ar: "آخر التفاعلات", en: "Latest interactions", isNew: true })}
+        {sideRow({ id: "analytics", ar: "تحليلات البث", en: "Stream analytics" })}
+
+        {sideGroup("تفاعل وصوت", "Interaction & sound")}
+        {sideRow({ id: "streamRoom", ar: "غرفة إدارة البث", en: "Stream room" })}
+        {sideRow({ id: "challenges", ar: "تحديات البث", en: "Stream challenges", isNew: true })}
+        {sideRow({ id: "games", ar: "ألعاب Tik Fynum", en: "Tik Fynum Games", isNew: true })}
+        {sideRow({ id: "musicPlayer", ar: "مشغل الموسيقى", en: "Music player" })}
+        {sideRow({ id: "tts", ar: "القارئ الصوتي", en: "Voice reader" })}
+        {sideRow({ id: "chatBot", ar: "بوت شات", en: "Chat bot" })}
+        {sideRow({ id: "commentsScreen", ar: "التعليقات", en: "Comments", isNew: true })}
+
+        {sideGroup("مكتبة البث", "Stream library")}
+        {sideRow({ id: "goals", ar: "أهداف البث", en: "Stream goals", isNew: true })}
+        {sideRow({ id: "bio", ar: "السوشل ميديا", en: "Social media" })}
+        {sideRow({ id: "donationAlerts", ar: "تنبيهات التبرعات", en: "Donation alerts" })}
+
+        {sideGroup("حسابك", "Your account")}
+        {sideRow({ id: "profile", ar: "التسجيل", en: "Registration" })}
+        {sideRow({ id: "settings", ar: "الإعدادات", en: "Settings" })}
       </nav>
 
-      <div className="mt-4 space-y-0.5 border-t border-white/10 pt-3">
-        {groups.map((group) => {
-          const open = Boolean(openGroups[group.id]);
-          return (
-            <div key={group.id} className="border-b border-white/5 pb-1 last:border-0">
-              <button
-                type="button"
-                onClick={() => setOpenGroups((g) => ({ ...g, [group.id]: !g[group.id] }))}
-                aria-expanded={open}
-                className="flex w-full items-center gap-3 rounded-[14px] px-4 py-[9px] text-[15px] font-medium text-[#d6d6d9] transition hover:bg-white/5"
-              >
-                <span className="text-[#c9c9cd]"><Icon className="h-[22px] w-[22px]">{icons[group.items[0] ?? "settings"]}</Icon></span>
-                <span className="truncate">{group.label}</span>
-                <span className={`ms-auto text-[#9a9aa0] transition-transform ${open ? "-rotate-90" : ""}`} aria-hidden="true">‹</span>
-              </button>
-              {open && (
-                <div className="space-y-0.5 pb-2">
-                  {group.items.map((id) => {
-                    const tool = SUBTOOLS.find((x) => x.id === id);
-                    const active = section === id || (id === "smartAlerts" && section === "alerts");
-                    return (
-                      <button
-                        key={id}
-                        type="button"
-                        onClick={() => go(id === "smartAlerts" ? "alerts" : id)}
-                        aria-current={active ? "page" : undefined}
-                        className={`relative flex w-full items-center gap-3 rounded-[14px] px-4 py-[8px] text-[14.5px] transition ${
-                          active ? "bg-white/[0.09] font-bold text-white" : "font-medium text-[#d6d6d9] hover:bg-white/5"
-                        }`}
-                      >
-                        {active && <span className="absolute end-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-[#bfff3c]" aria-hidden="true" />}
-                        <span className={active ? "text-[#d8f34e]" : id.startsWith("kick") ? "text-[#53fc18]" : "text-[#c9c9cd]"}>
-                          <Icon className="h-[21px] w-[21px]">{icons[id]}</Icon>
-                        </span>
-                        <span className="truncate">{subLabel(id)}</span>
-                        {(tool?.badge ?? (id === "commentator" || id === "alertEditor" ? "NEW" : undefined)) && (
-                          <span className="ms-auto rounded-md bg-gradient-to-l from-[#8b5cf6] to-[#c084fc] px-2 py-0.5 text-[10px] font-bold tracking-wide text-white" dir="ltr">
-                            {tool?.badge ?? "NEW"}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                  {group.id === "account" && data && (
-                    <div className="px-4 pb-2 pt-2">
-                      <label htmlFor="kick-user-side" className={labelClass}>{t.kickUser}</label>
-                      <input id="kick-user-side" aria-label={t.kickUser} dir="ltr" placeholder={t.usernamePlaceholder} value={data.kickUsername} {...FIELDS.checkChannels.kickUsername}
-                        onChange={(e) => patch({ kickUsername: e.target.value.replace(/^@/, "") })} className={inputClass} />
-                      <p className="mt-1.5 text-[13px] text-[#9a9aa0]">{data.kickUsername.trim() ? t.savedChannel : t.notSavedChannel}</p>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="mt-auto space-y-2 pt-6">
-        <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.06] px-4 py-3">
+      {/* user + logout */}
+      <div className="mt-6 space-y-2">
+        <div className="flex items-center gap-3 rounded-2xl border border-white/[0.09] bg-white/[0.04] px-4 py-3">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#bfff3c] to-[#22d3ee] text-[17px] font-black text-black">
             {session.name.slice(0, 1)}
           </span>
           <div className="min-w-0">
-            <p className="truncate text-[15px] font-bold" dir="ltr">{session.name}</p>
-            <p className="text-[11px] font-semibold tracking-wider text-[#9a9aa0]" dir="ltr">{t.freePlan}</p>
+            <p className="truncate text-[15px] font-bold text-white" dir="ltr">{session.name}</p>
+            <p className="text-[11px] font-semibold tracking-wider text-slate-400" dir="ltr">{t.freePlan}</p>
           </div>
-        </div>
-        <button
-          type="button"
-          onClick={onSwitchLang}
-          aria-label={t.switchLang}
-          className="flex w-full items-center gap-3 rounded-[14px] px-4 py-[9px] text-[15px] font-medium text-[#d6d6d9] transition hover:bg-white/5"
-        >
-          <span className="text-[#d8f34e]">
-            <Icon className="h-[22px] w-[22px]"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18" /></Icon>
-          </span>
-          <span>{t.switchLang}</span>
-          <span className="ms-auto rounded-md border border-white/20 px-2 py-0.5 text-[11px] font-bold text-[#c9c9cd]" dir="ltr">
-            {lang === "ar" ? "EN" : "AR"}
-          </span>
-        </button>
-        <button
-          type="button"
-          onClick={() => go("settings")}
-          aria-current={section === "settings" ? "page" : undefined}
-          className={`relative flex w-full items-center gap-3 rounded-[14px] px-4 py-[9px] text-[15px] transition ${
-            section === "settings" ? "bg-white/[0.09] font-bold text-white" : "font-medium text-[#d6d6d9] hover:bg-white/5"
-          }`}
-        >
-          {section === "settings" && <span className="absolute end-0 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-full bg-[#bfff3c]" aria-hidden="true" />}
-          <span className={section === "settings" ? "text-[#d8f34e]" : "text-[#c9c9cd]"}>
-            <Icon className="h-[22px] w-[22px]">{icons.settings}</Icon>
-          </span>
-          {t.settings}
-        </button>
-        <div className="flex items-center justify-center gap-4 px-2 pt-1 text-[13px] font-medium text-[#9a9aa0]">
-          <button type="button" onClick={() => onSupport?.()} className="transition hover:text-white">
-            {lang === "ar" ? "الدعم" : "Support"}
-          </button>
-          <button type="button" onClick={() => setLegalPage("terms")} className="transition hover:text-white">
-            {lang === "ar" ? "الشروط" : "Terms"}
-          </button>
-          <button type="button" onClick={() => setLegalPage("privacy")} className="transition hover:text-white">
-            {lang === "ar" ? "الخصوصية" : "Privacy"}
-          </button>
         </div>
         <button
           type="button"
@@ -1331,6 +1337,61 @@ export function Dashboard({
         >
           {t.exit}
         </button>
+      </div>
+
+      {/* social circles + support / legal */}
+      <div className="mt-auto border-t border-white/[0.08] pt-5">
+        <div className="flex items-center justify-center gap-3 pt-1">
+          <button
+            type="button"
+            onClick={() => setLegalPage("support")}
+            aria-label={lbl("ديسكورد — قريباً، افتح الدعم", "Discord — coming soon, open support")}
+            title={lbl("ديسكورد — قريباً", "Discord — coming soon")}
+            className="flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-[#8b9cf9] transition hover:border-[#8b9cf9]/60 hover:bg-[#5865f2]/15"
+          >
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden="true">
+              <path d="M18.6 5.3A16.4 16.4 0 0 0 14.6 4l-.2.4a13.6 13.6 0 0 1 3.4 1.7 12.7 12.7 0 0 0-11.6 0A13.6 13.6 0 0 1 9.6 4.4L9.4 4a16.4 16.4 0 0 0-4 1.3C2.9 9.1 2.2 12.8 2.5 16.4a16.6 16.6 0 0 0 5 2.5l.8-1.3a10.7 10.7 0 0 1-1.7-.8l.4-.3a11.9 11.9 0 0 0 10 0l.4.3c-.55.32-1.12.6-1.7.8l.8 1.3a16.6 16.6 0 0 0 5-2.5c.4-4.2-.7-7.9-2.9-11.1ZM8.7 14.6c-.7 0-1.3-.65-1.3-1.45S8 11.7 8.7 11.7s1.32.65 1.3 1.45c0 .8-.58 1.45-1.3 1.45Zm6.6 0c-.7 0-1.3-.65-1.3-1.45s.58-1.45 1.3-1.45 1.32.65 1.3 1.45c0 .8-.58 1.45-1.3 1.45Z" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            onClick={() => setLegalPage("support")}
+            aria-label={lbl("تلغرام — قريباً، افتح الدعم", "Telegram — coming soon, open support")}
+            title={lbl("تلغرام — قريباً", "Telegram — coming soon")}
+            className="flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-sky-400 transition hover:border-sky-400/60 hover:bg-sky-400/15"
+          >
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M21.2 3.4 10.6 14M21.2 3.4l-6.6 17.1-3.8-7.6-7.9-2.7L21.2 3.4Z" />
+            </svg>
+          </button>
+        </div>
+        <div className="mt-4 space-y-2">
+          <button
+            type="button"
+            onClick={() => onSupport?.()}
+            className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-cyan-300/55 bg-cyan-400/[0.10] px-4 py-3 text-[15px] font-bold text-cyan-50 transition hover:bg-cyan-400/[0.16]"
+          >
+            <Icon className="h-5 w-5"><path d="M4.5 13.5a7.5 7.5 0 0 1 15 0" /><rect x="3" y="13" width="4" height="6.5" rx="2" /><rect x="17" y="13" width="4" height="6.5" rx="2" /><path d="M19 19.5a3.5 3.5 0 0 1-3.5 2.5H13" /></Icon>
+            {lbl("الدعم الفني", "Technical support")}
+          </button>
+          <button
+            type="button"
+            onClick={() => setLegalPage("terms")}
+            className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-slate-500/35 bg-white/[0.03] px-4 py-3 text-[15px] font-semibold text-slate-100 transition hover:border-slate-400/50 hover:bg-white/[0.06]"
+          >
+            <Icon className="h-5 w-5"><path d="M6 3h8l4 4v14H6V3Z" /><path d="M14 3v4h4M9 12h6M9 16h6" /></Icon>
+            {lbl("شروط الاستخدام", "Terms of use")}
+          </button>
+          <button
+            type="button"
+            onClick={() => setLegalPage("privacy")}
+            className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-slate-500/35 bg-white/[0.03] px-4 py-3 text-[15px] font-semibold text-slate-100 transition hover:border-slate-400/50 hover:bg-white/[0.06]"
+          >
+            <Icon className="h-5 w-5"><path d="M12 3l7 2.6v5.2c0 4.6-3 8.1-7 10.2-4-2.1-7-5.6-7-10.2V5.6L12 3Z" /><path d="m9 11.6 2.1 2.1 4.3-4.3" /></Icon>
+            {lbl("سياسة الخصوصية", "Privacy policy")}
+          </button>
+        </div>
+        <p className="mt-4 text-center text-[12px] font-medium text-slate-500" dir="ltr">Tik Fynum Studio ©</p>
       </div>
     </div>
   );
@@ -1342,7 +1403,7 @@ export function Dashboard({
         {/* sidebar — desktop, reference layout */}
         <aside
           style={{ order: flipped ? 2 : 1 }}
-          className="sticky top-0 hidden h-dvh w-[272px] shrink-0 border-e border-white/10 bg-[#0a0f0d] lg:block"
+          className="sticky top-0 hidden h-dvh w-[284px] shrink-0 border-e border-cyan-100/10 bg-[linear-gradient(180deg,#081426_0%,#050d1a_55%,#04070f_100%)] lg:block"
         >
           {sidebarContent}
         </aside>
@@ -1351,7 +1412,7 @@ export function Dashboard({
         {drawerOpen && (
           <div className="fixed inset-0 z-40 lg:hidden">
             <button type="button" aria-label={t.menu} onClick={() => setDrawerOpen(false)} className="absolute inset-0 bg-black/70" />
-            <aside className={`card-in absolute inset-y-0 w-[300px] max-w-[85vw] bg-[#0a0f0d] shadow-2xl ${flipped ? "end-0" : "start-0"}`}>
+            <aside className={`card-in absolute inset-y-0 w-[308px] max-w-[86vw] bg-[linear-gradient(180deg,#081426_0%,#050d1a_55%,#04070f_100%)] shadow-2xl ${flipped ? "end-0" : "start-0"}`}>
               {sidebarContent}
             </aside>
           </div>
