@@ -934,36 +934,68 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
     const names = demo ? ["Test User", "Test User", "Test User"] : ["—", "—", "—"];
     const scores = [6250, 5000, 3750];
     const order = d.layout === "podium" ? [1, 0, 2] : [0, 1, 2];
-    const frameStyles = Array.from({ length: 24 }, (_, i) => ({
+    const frameStyles = Array.from({ length: 36 }, (_, i) => ({
       borderRadius: [999, 18, 6, 999, 24, 999, 30, 12, 999, 20, 8, 999][i % 12],
       border: `${3 + (i % 3)}px ${i % 4 === 2 ? "double" : i % 4 === 3 ? "dashed" : "solid"} ${d.color}`,
       transform: i % 6 === 4 ? "rotate(45deg)" : undefined,
       outline: i % 3 === 2 ? `2px solid ${d.color}55` : undefined, outlineOffset: 3,
     }));
     const animCls = d.anim === "slide" ? "lb-slide" : d.anim === "zoom" ? "lb-zoom" : d.anim === "bounce" ? "lb-bounce" : d.anim === "fade" ? "lb-fade" : "";
+    const ornament = (big: boolean) => {
+      const kind = d.frame % 6;
+      const c = d.color;
+      const wing = (flip: boolean) => (
+        <svg aria-hidden="true" viewBox="0 0 40 24" className="absolute top-1/2 -translate-y-1/2" width={big ? 44 : 32} height={big ? 27 : 20}
+          style={{ [flip ? "right" : "left"]: big ? -34 : -24, transform: `translateY(-50%) scaleX(${flip ? -1 : 1})`, filter: `drop-shadow(0 0 6px ${c})` } as React.CSSProperties}>
+          <path d="M38 12 C26 2 12 0 2 4 C10 7 14 10 16 13 C10 12 5 13 1 16 C12 20 28 20 38 15 Z" fill={c} opacity="0.9" />
+          <path d="M36 13 C27 7 17 5 9 7 C16 9 20 11 22 13 C17 12 12 13 8 15 C18 17 29 17 36 15 Z" fill="#fff" opacity="0.55" />
+        </svg>
+      );
+      const glyph = (path: string, style: React.CSSProperties, size = 18) => (
+        <svg aria-hidden="true" viewBox="0 0 24 24" width={size} height={size} className="absolute" style={{ ...style, filter: `drop-shadow(0 0 5px ${c})` }}>
+          <path d={path} fill={c} />
+        </svg>
+      );
+      const star = "M12 1l2.7 6.9L22 9l-5.4 4.8L18.2 21 12 17.3 5.8 21l1.6-7.2L2 9l7.3-1.1Z";
+      const heart = "M12 21C6 16.5 2.5 13 2.5 8.8 2.5 5.6 5 3.5 7.7 3.5c1.7 0 3.3.9 4.3 2.3 1-1.4 2.6-2.3 4.3-2.3 2.7 0 5.2 2.1 5.2 5.3C21.5 13 18 16.5 12 21Z";
+      const flame = "M12 1c1 4-3 6-3 10a5 5 0 0 0 10 0c0-2-1-3.5-2-5-.3 1.2-1 2-2 2.5C15.5 5.5 14 2.5 12 1Zm0 20a3.5 3.5 0 0 1-3.5-3.5C8.5 14 11 12.5 12 10c1 2.5 3.5 4 3.5 7.5A3.5 3.5 0 0 1 12 21Z";
+      const gem = "M6 3h12l4 6-10 12L2 9Z";
+      const crown = "M3 18h18l-1.5-9L14 13l-2-7-2 7-5.5-4Z";
+      return (
+        <>
+          {(kind === 0 || kind === 5) && <>{wing(false)}{wing(true)}</>}
+          {(kind === 0 || big) && glyph(crown, { top: big ? -26 : -20, left: "50%", transform: "translateX(-50%)" }, big ? 34 : 26)}
+          {kind === 1 && <>{glyph(star, { top: -8, left: -10 })}{glyph(star, { top: -8, right: -10 })}{glyph(star, { bottom: -6, left: "50%", transform: "translateX(-50%)" }, 14)}</>}
+          {kind === 2 && <>{glyph(heart, { top: -8, left: -10 })}{glyph(heart, { top: -8, right: -10 })}{glyph(heart, { bottom: -6, left: "50%", transform: "translateX(-50%)" }, 14)}</>}
+          {kind === 3 && <>{glyph(flame, { top: -10, left: -8 }, 20)}{glyph(flame, { top: -10, right: -8 }, 20)}</>}
+          {kind === 4 && <>{glyph(gem, { top: -9, left: -9 })}{glyph(gem, { top: -9, right: -9 })}{glyph(gem, { bottom: -7, left: "50%", transform: "translateX(-50%)" }, 15)}</>}
+          {kind === 5 && <>{glyph(star, { top: -10, left: "50%", transform: "translateX(-50%)" }, 20)}</>}
+        </>
+      );
+    };
     const person = (rank: number) => {
       const big = rank === 0;
-      const size = big ? 84 : 62;
+      const size = big ? "min(88px, 24vw)" : "min(64px, 18vw)";
       return (
-        <div key={rank} className={`flex ${d.layout === "side" ? "flex-row items-center gap-3" : "flex-col items-center"} ${animCls}`} style={{ animationDelay: `${rank * (0.35 - d.speed / 400)}s`, fontFamily: d.font }}>
-          {big && <span className="text-[22px]" style={{ color: d.color }} aria-hidden="true">♛</span>}
-          <span className="relative flex items-center justify-center bg-white/12 font-black text-white"
-            style={{ width: size, height: size, fontSize: big ? 26 : 20, boxShadow: `0 0 ${d.glow / 1.6}px ${d.color}88`, ...frameStyles[d.frame % frameStyles.length] }}>
-            <span style={d.frame % 24 === 4 || d.frame % 24 === 10 || d.frame % 24 === 16 || d.frame % 24 === 22 ? { transform: "rotate(-45deg)" } : undefined}>T</span>
-            {d.showRank && <span className="absolute -bottom-2 flex h-6 w-6 items-center justify-center rounded-full text-[12px] font-black text-black"
-              style={{ background: rank === 0 ? "#F59E0B" : rank === 1 ? "#CBD5E1" : "#D97706" }}>{rank + 1}</span>}
+        <div key={rank} className={`flex min-w-0 ${d.layout === "podium" ? "flex-1" : ""} ${d.layout === "side" ? "flex-row items-center gap-3" : "flex-col items-center"} ${animCls}`} style={{ animationDelay: `${rank * (0.35 - d.speed / 400)}s`, fontFamily: d.font }}>
+          <span className="relative mt-6 flex items-center justify-center bg-white/12 font-black text-white"
+            style={{ width: size, height: size, fontSize: big ? 26 : 20, boxShadow: `0 0 ${d.glow / 1.4}px ${d.color}99, inset 0 0 18px ${d.color}44`, ...frameStyles[d.frame % frameStyles.length] }}>
+            {ornament(big)}
+            <span style={d.frame % 6 === 4 ? { transform: "rotate(-45deg)" } : undefined}>T</span>
+            {d.showRank && <span className="absolute -bottom-2.5 z-10 flex h-6 w-6 items-center justify-center rounded-full text-[12px] font-black text-black ring-2 ring-black/40"
+              style={{ background: rank === 0 ? "linear-gradient(145deg,#FDE68A,#F59E0B)" : rank === 1 ? "linear-gradient(145deg,#F1F5F9,#94A3B8)" : "linear-gradient(145deg,#FDBA74,#B45309)" }}>{rank + 1}</span>}
           </span>
-          <span className="mt-3 max-w-[110px] truncate rounded-full px-3 py-1 text-[12px] font-black text-white"
+          <span className="mt-3.5 max-w-full truncate rounded-full px-3 py-1 text-[12px] font-black text-white"
             style={{ background: `linear-gradient(90deg, ${d.color}55, rgba(0,0,0,.45))`, border: `1px solid ${d.color}88` }}>{names[rank]}</span>
           <span className="mt-1 text-[13px] font-black" dir="ltr" style={{ color: d.color }}>{card.icon} {scores[rank]}</span>
-          {d.layout === "podium" && <span className="mt-2 w-[86px] rounded-t-xl" aria-hidden="true"
+          {d.layout === "podium" && <span className="mt-2 w-full max-w-[96px] rounded-t-xl" aria-hidden="true"
             style={{ height: big ? 54 : rank === 1 ? 36 : 24, background: `linear-gradient(180deg, ${d.color}66, rgba(0,0,0,.35))`, border: `1px solid ${d.color}55`, borderBottom: "none" }} />}
         </div>
       );
     };
     return (
       <div dir={d.dir === "rtl" ? "rtl" : "ltr"}>
-        <div className={`flex items-end justify-center gap-3 ${d.layout !== "podium" ? "flex-col items-center gap-4" : ""}`}>
+        <div dir={d.layout === "podium" ? "ltr" : undefined} className={`flex items-end justify-center ${d.layout !== "podium" ? "flex-col items-center gap-4" : "gap-1 px-9 sm:gap-3 sm:px-12"}`}>
           {order.map(person)}
         </div>
         {d.places > 3 && (
@@ -1017,10 +1049,10 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
                   style={{ background: "repeating-conic-gradient(#1a1a1e 0% 25%,#121215 0% 50%)", backgroundSize: "24px 24px" }}>
                   {lbPodium(shownCard, d)}
                   <button type="button" aria-label={L("التصميم السابق", "Previous design")}
-                    onClick={() => setLbDesign(card.id, { ...d, frame: (d.frame + 23) % 24 })}
+                    onClick={() => setLbDesign(card.id, { ...d, frame: (d.frame + 35) % 36 })}
                     className="absolute start-2 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-black/50 text-[18px] font-black">‹</button>
                   <button type="button" aria-label={L("التصميم التالي", "Next design")}
-                    onClick={() => setLbDesign(card.id, { ...d, frame: (d.frame + 1) % 24 })}
+                    onClick={() => setLbDesign(card.id, { ...d, frame: (d.frame + 1) % 36 })}
                     className="absolute end-2 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-black/50 text-[18px] font-black">›</button>
                 </div>
                 {linkRow(`leaderboards-${card.id}`)}
@@ -1123,12 +1155,12 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
                         className={`rounded-full px-4 py-2 text-[12.5px] font-black ${lbVibe === k ? "bg-sky-400 text-black" : "bg-white/10 text-white"}`}>{label}</button>
                     ))}
                   </div>
-                  <h3 className="mt-4 text-[14px] font-black text-zinc-300">{L("مكتبة الإطارات", "Frame library")} (24)</h3>
-                  {([[L("إطارات دائرية", "Round frames"), 0], [L("إطارات مربعة", "Square frames"), 8], [L("إطارات ماسية وملكية", "Diamond & royal frames"), 16]] as [string, number][]).map(([glabel, base]) => (
+                  <h3 className="mt-4 text-[14px] font-black text-zinc-300">{L("مكتبة الإطارات", "Frame library")} (36)</h3>
+                  {([[L("إطارات دائرية", "Round frames"), 0], [L("إطارات مربعة", "Square frames"), 12], [L("إطارات ماسية وملكية", "Diamond & royal frames"), 24]] as [string, number][]).map(([glabel, base]) => (
                     <div key={glabel}>
                       <p className="mb-1.5 mt-3 text-[12.5px] font-black text-sky-300">{glabel}</p>
                       <div className="grid grid-cols-4 gap-2">
-                        {Array.from({ length: 8 }, (_, i) => base + i).filter((f) => lbVibe === "all" || (lbVibe === "feminine" ? f % 2 === 0 : f % 2 === 1)).map((f) => (
+                        {Array.from({ length: 12 }, (_, i) => base + i).filter((f) => lbVibe === "all" || (lbVibe === "feminine" ? f % 2 === 0 : f % 2 === 1)).map((f) => (
                           <button key={f} type="button" aria-label={`${L("إطار", "Frame")} ${f + 1}`} aria-pressed={lbDraft.frame === f}
                             onClick={() => setLbDraft({ ...lbDraft, frame: f })}
                             className={`flex items-center justify-center rounded-2xl border py-3 ${lbDraft.frame === f ? "border-sky-400 bg-sky-400/15" : "border-white/10 bg-white/[0.03]"}`}>
