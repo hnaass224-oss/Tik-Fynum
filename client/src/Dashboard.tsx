@@ -109,7 +109,7 @@ const ICON_PATHS: Record<string, string> = {
   donations: "M12 20.5S4 15.5 4 9.8A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8 2.8c0 5.7-8 10.7-8 10.7z",
   bio: "M10 14a4 4 0 0 0 6 0l3-3a4 4 0 1 0-6-6l-1.5 1.5M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 1 0 6 6L12.5 17.5",
   rewards: "M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6L12 16.7 6.6 19.6l1.1-6L3.2 9.4l6.1-.8z",
-  desktop: "M4 5h16v11H4zM9 20h6M12 16v4",
+  desktop: "M3 5a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM7 12l3-3 2.5 2.5L16 8M9 20h6M12 16v4",
 };
 const ICON_HUES = [199, 43, 265, 340, 160, 24, 190, 300];
 function PageIcon({ id, size = 34 }: { id: string; size?: number }) {
@@ -214,8 +214,9 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
                 {pages.map((p) => (
                   <button key={p.id} type="button" onClick={() => go(p.id)} aria-current={page === p.id ? "page" : undefined}
                     className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start text-[14.5px] transition ${page === p.id ? "bg-sky-400/15 font-black text-white" : "font-medium text-zinc-300 hover:bg-white/[0.05]"}`}>
-                    <PageIcon id={p.id} size={34} />
+                    <PageIcon id={p.id} size={p.id === "desktop" ? 40 : 34} />
                     <span className="truncate">{L(p.ar, p.en)}</span>
+                    {p.id === "desktop" && <span className="ms-auto rounded-full bg-violet-400/25 px-2.5 py-1 text-[10.5px] font-black text-violet-200 shadow-[0_0_18px_rgba(167,139,250,.55)]">{L("قريباً", "Soon")}</span>}
                   </button>
                 ))}
               </div>
@@ -223,18 +224,19 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
           );
         })}
       </nav>
-      <div className="mt-auto space-y-2 pt-6">
-        <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-3.5 py-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-sky-400/20 text-[16px] font-black text-sky-300">{session.name.slice(0, 1)}</span>
-          <div className="min-w-0">
-            <p className="truncate text-[14px] font-bold">{session.name}</p>
+      <div className="mt-auto space-y-2.5 pt-6">
+        <div className="tf-usercard flex items-center gap-3 rounded-[22px] px-4 py-3.5">
+          <span className="tf-avatar">{session.name.slice(0, 1)}</span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[15px] font-black">{session.name}</p>
             <p className="truncate text-[11.5px] text-zinc-400" dir="ltr">{session.email}</p>
           </div>
+          <span className="rounded-full bg-amber-400/20 px-2.5 py-1 text-[10.5px] font-black text-amber-300">{L("مجاني", "Free")}</span>
         </div>
         <div className="flex gap-2">
-          <button type="button" onClick={onSwitchLang} className="h-11 flex-1 rounded-xl border border-white/15 text-[13px] font-bold">{ar ? "English" : "العربية"}</button>
-          <button type="button" onClick={() => onSupport?.()} className="h-11 flex-1 rounded-xl border border-white/15 text-[13px] font-bold">{L("الدعم", "Support")}</button>
-          <button type="button" onClick={onLogout} className="h-11 flex-1 rounded-xl bg-[#b91c3c] text-[13px] font-bold text-white">{L("خروج", "Log out")}</button>
+          <button type="button" onClick={onSwitchLang} className="tf-footbtn h-12 flex-1 rounded-2xl text-[13.5px] font-black">{ar ? "English" : "العربية"}</button>
+          <button type="button" onClick={() => onSupport?.()} className="tf-footbtn h-12 flex-1 rounded-2xl text-[13.5px] font-black">{L("الدعم", "Support")}</button>
+          <button type="button" onClick={onLogout} className="tf-logout h-12 flex-1 rounded-2xl text-[13.5px] font-black text-white">{L("خروج", "Log out")}</button>
         </div>
       </div>
     </div>

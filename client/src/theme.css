@@ -143,3 +143,27 @@ body {
 .tf-icon svg { filter: drop-shadow(0 2px 6px hsl(var(--h) 100% 60% / .8)); }
 @keyframes tf-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .tf-icon::before { animation: none; } }
+
+/* Legendary sidebar footer */
+.tf-usercard {
+  background: linear-gradient(140deg, rgba(56,189,248,.16), rgba(167,139,250,.10) 55%, rgba(245,158,11,.10));
+  border: 1px solid rgba(125,211,252,.30);
+  box-shadow: 0 18px 44px rgba(0,0,0,.5), 0 0 34px rgba(56,189,248,.16), inset 0 1px 0 rgba(255,255,255,.14);
+  backdrop-filter: blur(14px);
+}
+.tf-avatar {
+  position: relative; display: flex; align-items: center; justify-content: center;
+  width: 48px; height: 48px; border-radius: 999px; flex-shrink: 0;
+  font-size: 19px; font-weight: 900; color: #e0f2fe;
+  background: radial-gradient(circle at 32% 28%, #7dd3fc, #0284c7 55%, #1e3a8a);
+  box-shadow: 0 0 0 2px rgba(125,211,252,.65), 0 0 26px rgba(56,189,248,.65), inset 0 2px 6px rgba(255,255,255,.5);
+}
+.tf-footbtn {
+  border: 1px solid rgba(125,211,252,.28); color: #e2e8f0;
+  background: linear-gradient(160deg, rgba(255,255,255,.07), rgba(56,189,248,.06));
+  box-shadow: 0 12px 30px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.12);
+}
+.tf-logout {
+  background: linear-gradient(140deg, #fb7185, #e11d48 55%, #9f1239);
+  box-shadow: 0 14px 36px rgba(225,29,72,.5), inset 0 1px 0 rgba(255,255,255,.35);
+}
