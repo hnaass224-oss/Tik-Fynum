@@ -129,6 +129,8 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
   const [light, setLight] = useState(false);
   const [previewHidden, setPreviewHidden] = useState(false);
   const [tab, setTab] = useState<"design" | "settings">("design");
+  const [giftPeriod, setGiftPeriod] = useState(0);
+  const [showNews, setShowNews] = useState(false);
   const token = tokenQ.data?.token ?? "";
   const linkFor = (id: string) =>
     `${window.location.origin}${window.location.pathname}#overlay=${token}&tool=${id}`;
@@ -276,7 +278,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
           {p.id === "alerts" && (
             <div className="mt-3 flex flex-wrap gap-2">
               {ALERT_TYPES.map((t) => (
-                <button key={t} type="button" onClick={() => setCfg(p.id, { title: t })}
+                <button key={t} type="button" onClick={() => setList(`${p.id}-cat`, [t])}
                   className={`rounded-full px-4 py-2 text-[13px] font-black ${cfg.title === t ? "bg-sky-400 text-black" : "bg-white/10 text-white"}`}>{t}</button>
               ))}
             </div>
@@ -284,7 +286,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
           {p.id === "widgets" && (
             <div className="mt-3 flex flex-wrap gap-2">
               {WIDGETS.map((t) => (
-                <button key={t} type="button" onClick={() => setCfg(p.id, { title: t })}
+                <button key={t} type="button" onClick={() => setList(`${p.id}-cat`, [t])}
                   className={`rounded-full px-4 py-2 text-[13px] font-black ${cfg.title === t ? "bg-sky-400 text-black" : "bg-white/10 text-white"}`}>{t}</button>
               ))}
             </div>
@@ -318,8 +320,8 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
               </div>
               <div className="flex flex-wrap gap-2">
                 {[L("خلفيات","Backgrounds"),L("ملاحظات بث","Stream notes"),L("قلوب صاعدة","Rising hearts"),L("قلوب أعلام","Flag hearts"),L("تأثيرات شاشة","Screen effects"),L("شاشات انتظار","Waiting screens")].map((t) => (
-                  <button key={t} type="button" onClick={() => setCfg(p.id, { title: t })}
-                    className={`rounded-full px-4 py-2 text-[13px] font-bold ${cfg.title === t ? "bg-sky-400 text-black" : "border border-white/20 text-white"}`}>{t}</button>
+                  <button key={t} type="button" onClick={() => setList(`${p.id}-cat`, [t])}
+                    className={`rounded-full px-4 py-2 text-[13px] font-bold ${listOf(`${p.id}-cat`)[0] === t ? "bg-sky-400 text-black" : "border border-white/20 text-white"}`}>{t}</button>
                 ))}
               </div>
               <div className="grid gap-3 sm:grid-cols-3">
@@ -458,6 +460,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
               </div>
             </div>
           )}
+          {tab === "design" && (<>
           <p className="mt-4 text-[13px] font-bold text-zinc-300">{L("اختر التصميم", "Choose design")} · {designs}</p>
           <div className="mt-2 grid grid-cols-4 gap-2 sm:grid-cols-8">
             {Array.from({ length: designs }, (_, i) => (
@@ -469,6 +472,8 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
               </button>
             ))}
           </div>
+          </>)}
+          {tab === "settings" && (<>
           <div className="mt-4 grid gap-4 sm:grid-cols-3">
             <label className="block">
               <span className="mb-1.5 block text-[13px] font-bold text-zinc-300">{L("حجم الخط", "Font size")}: {cfg.font}</span>
@@ -486,6 +491,8 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
                 onChange={(e) => setCfg(p.id, { duration: Number(e.target.value) })} className="w-full accent-sky-400" />
             </label>
           </div>
+          </>)}
+          {tab === "design" && (<>
           <p className="mt-4 text-[13px] font-bold text-zinc-300">{L("اللون", "Color")}</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {COLORS.map((c) => (
@@ -495,6 +502,8 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
                 style={{ background: c }} />
             ))}
           </div>
+          </>)}
+          {tab === "settings" && (
           <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
             {([
               [L("إظهار الصورة", "Show avatar"), cfg.showAvatar, (v: boolean) => setCfg(p.id, { showAvatar: v })],
@@ -507,7 +516,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
                 <Toggle label={label} on={on} onChange={fn} />
               </div>
             ))}
-          </div>
+          </div>)}
           <div className="mt-4 flex flex-wrap gap-2">
             <button type="button" onClick={() => setTestKey((n) => n + 1)}
               className="h-11 rounded-xl bg-sky-400 px-6 text-[14px] font-black text-black">{L("▶ تجربة", "▶ Test")}</button>
@@ -563,7 +572,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
     return (
       <main className="card-in space-y-4 pt-1">
         <section className="relative overflow-hidden rounded-[28px] border border-sky-400/30 p-6 sm:p-8"
-          style={{ background: "radial-gradient(120% 160% at 85% 0%, #1d3a08 0%, #0b0f06 55%, #07070c 100%)" }}>
+          style={{ background: "radial-gradient(120% 160% at 85% 0%, #0e3a5c 0%, #081426 55%, #05070f 100%)" }}>
           <p className="text-[12px] font-bold tracking-wide text-sky-300">Tik Fynum · {L("استوديو صانع المحتوى", "Creator studio")}</p>
           <h1 className="mt-2 text-[34px] font-black italic leading-tight tracking-tight sm:text-[46px]">{L(`أهلاً ${session.name}`, `Welcome ${session.name}`)}</h1>
           <p className="mt-2 max-w-[520px] text-[15px] leading-relaxed text-[#c9c9cd]">
@@ -580,8 +589,21 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
           {linkRow("leaderboards")}
         </section>
 
+        <section className="flex flex-wrap items-center gap-4 rounded-[24px] border border-amber-400/40 p-5"
+          style={{ background: "linear-gradient(120deg, rgba(251,191,36,.16), rgba(56,189,248,.10) 60%, transparent)" }}
+          aria-label={L("الترقية المجانية", "Free upgrade")}>
+          <span className="rounded-full bg-amber-400 px-3 py-1 text-[11px] font-black text-black">PRO</span>
+          <div className="min-w-[220px] flex-1">
+            <h2 className="text-[17px] font-black italic">{L("كل مزايا PRO مفتوحة مجاناً", "Every PRO feature is free")}</h2>
+            <p className="mt-1 text-[13.5px] text-zinc-300">{L("بدون اشتراك وبدون بطاقة: كل التركيبات والألعاب والروابط مفتوحة لحسابك.", "No subscription, no card: every overlay, game and link is open on your account.")}</p>
+          </div>
+          <button type="button" onClick={() => go("leaderboards")} className="h-11 rounded-full bg-amber-400 px-6 text-[14px] font-black text-black">
+            {L("استخدمها هلق", "Use it now")}
+          </button>
+        </section>
+
         <section className="rounded-[24px] border border-white/10 bg-white/[0.03] p-5" aria-label={L("ابدأ هنا", "Start here")}>
-          <h2 className="text-[17px] font-black">{L("ابدأ هنا", "Start here")}</h2>
+          <h2 className="text-[18px] font-black italic tracking-tight">{L("ابدأ هنا", "Start here")}</h2>
           <ol className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
             {([
               [L("اربط قناتك", "Connect your channel"), "kick"],
@@ -600,7 +622,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
         </section>
 
         <section className="rounded-[24px] border border-white/10 bg-white/[0.03] p-5" aria-label={L("إجراءات سريعة", "Quick actions")}>
-          <h2 className="text-[17px] font-black">{L("إجراءات سريعة", "Quick actions")}</h2>
+          <h2 className="text-[18px] font-black italic tracking-tight">{L("إجراءات سريعة", "Quick actions")}</h2>
           <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
             {["leaderboards","goals","alerts","widgets","games","tts","chatbot","song-requests"].map((id) => {
               const p = ALL_PAGES.find((x) => x.id === id)!;
@@ -617,16 +639,17 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
 
         <div className="grid gap-4 lg:grid-cols-2">
           <section className="rounded-[24px] border border-white/10 bg-white/[0.03] p-5" aria-label={L("أداء البث", "Stream performance")}>
-            <h2 className="text-[17px] font-black">{L("أداء البث", "Stream performance")}</h2>
+            <h2 className="text-[18px] font-black italic tracking-tight">{L("أداء البث", "Stream performance")}</h2>
             <p className="mt-2 text-[13.5px] leading-relaxed text-zinc-400">
               {L("جلسات البث وأرقامها بتظهر هون بعد ربط القناة وبدء البث. أحداث TikTok الحية ناطرة الموافقة الرسمية.", "Stream sessions and numbers appear here after connecting your channel and going live. Live TikTok events await official approval.")}
             </p>
           </section>
           <section className="rounded-[24px] border border-white/10 bg-white/[0.03] p-5" aria-label={L("أفضل المهدين", "Top gifters")}>
-            <h2 className="text-[17px] font-black">{L("أفضل المهدين", "Top gifters")}</h2>
+            <h2 className="text-[18px] font-black italic tracking-tight">{L("أفضل المهدين", "Top gifters")}</h2>
             <div className="mt-3 flex gap-2">
               {[L("اليوم", "Today"), L("7 أيام", "7 days"), L("30 يوم", "30 days")].map((t, i) => (
-                <span key={t} className={`rounded-full px-4 py-2 text-[12.5px] font-black ${i === 0 ? "bg-sky-400 text-black" : "bg-white/10 text-zinc-300"}`}>{t}</span>
+                <button key={t} type="button" onClick={() => setGiftPeriod(i)} aria-pressed={giftPeriod === i}
+                  className={`rounded-full px-4 py-2 text-[12.5px] font-black ${giftPeriod === i ? "bg-sky-400 text-black" : "bg-white/10 text-zinc-300"}`}>{t}</button>
               ))}
             </div>
             <p className="mt-3 text-[13.5px] text-zinc-400">{L("لسا ما في بيانات هدايا — بتظهر بعد أول بث مربوط.", "No gift data yet — it appears after your first connected stream.")}</p>
@@ -659,7 +682,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
               className="hidden h-10 w-10 items-center justify-center rounded-full border border-white/15 text-[15px] lg:flex">{collapsed ? "»" : "«"}</button>
             <span className="rounded-full bg-amber-400 px-3.5 py-1.5 text-[11.5px] font-black tracking-wide text-black">● {L("بانتظار البث", "WAITING FOR LIVE")}</span>
             <button type="button" onClick={() => go("kick")} className="h-10 rounded-full bg-sky-400 px-4 text-[13px] font-black text-black">{L("اتصال", "Connect")}</button>
-            <button type="button" onClick={() => go("home")} className="h-10 rounded-full border border-white/15 px-4 text-[13px] font-bold">{L("ما الجديد", "What's new")}</button>
+            <button type="button" onClick={() => setShowNews((v) => !v)} aria-expanded={showNews} className="h-10 rounded-full border border-white/15 px-4 text-[13px] font-bold">{L("ما الجديد", "What's new")}</button>
             <div className="ms-auto flex items-center gap-2">
               <button type="button" onClick={() => setLight((v) => !v)} aria-label={L("تبديل السمة", "Toggle theme")}
                 className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 text-[15px]">{light ? "🌙" : "☀"}</button>
@@ -667,6 +690,18 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
               <span className="flex h-10 w-10 items-center justify-center rounded-full bg-sky-400/20 text-[15px] font-black text-sky-300" title={session.email}>{session.name.slice(0, 1)}</span>
             </div>
           </div>
+          {showNews && (
+            <section className="card-in mb-4 rounded-[24px] border border-sky-400/30 bg-white/[0.03] p-5" aria-label={L("ما الجديد", "What's new")}>
+              <h2 className="text-[17px] font-black italic">{L("ما الجديد في Tik Fynum", "What's new in Tik Fynum")}</h2>
+              <ul className="mt-3 space-y-2 text-[14px] text-zinc-300">
+                {[L("تصميم كحلي جديد بشريط علوي وحالة انتظار البث", "New navy design with topbar and waiting-for-live status"),
+                  L("تلاوة قرآن وبراندنغ بسبع تصاميم وقلوب صاعدة وأعلام", "Quran recitation, 7 branding designs, rising and flag hearts"),
+                  L("كل مزايا PRO مفتوحة مجاناً بدون اشتراك", "Every PRO feature free, no subscription")].map((t) => (
+                  <li key={t} className="flex gap-2"><span className="text-sky-300" aria-hidden="true">✦</span>{t}</li>
+                ))}
+              </ul>
+            </section>
+          )}
           {page === "home" ? homePage() : page === "games" || page === "games-store" ? gamesPage(current) : toolPage(current)}
           <div className="fixed bottom-safe-offset-5 end-4 z-30 flex flex-col gap-2.5">
             <button type="button" onClick={() => onSupport?.()} aria-label={L("المساعد", "Assistant")}
