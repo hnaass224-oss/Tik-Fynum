@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { ChromaEditor } from "./chroma";
 
 // Extra dashboard sections (Tik Fynum originals). Settings persist per account
 // through the dashboard toolTexts JSON store passed in via props.
@@ -125,6 +126,7 @@ export function ExtraSection(props: ExtraProps) {
   const [collector, setCollector] = useJson(props, "linkCollector", { hearts: true, podium: true, goal: true, chat: false, social: true });
   const [ramadan, setRamadan] = useJson(props, "ramadan", { tab: "adhkar", counts: {} as Record<string, number>, lantern: true, crescent: true, countdown: true });
   const [giftQ, setGiftQ] = useState("");
+  const [editorTab, setEditorTab] = useState("chroma");
   const [ranking, setRanking] = useJson(props, "supporterRanking", { period: "week", design: "podium" });
   const [analytics, setAnalytics] = useJson(props, "analytics", { range: "7" });
   const [room, setRoom] = useJson(props, "streamRoom", { title: "", slowMode: false, followersOnly: false, welcome: true });
@@ -173,7 +175,14 @@ export function ExtraSection(props: ExtraProps) {
     case "alertEditor":
       return (
         <main className="card-in space-y-4 pt-1">
-          <H title={L("محرر الأليرتات", "Alert editor")} sub={L("صمّم تنبيهك بصرياً: نص وصورة وشكل وأفاتار واسم ورسالة، مع طبقات وحركة ومدة.", "Design your alert visually: text, image, shape, avatar, name and message, with layers, motion and duration.")} />
+          <H title={L("محرر الأليرتات", "Alert editor")} sub={L("إزالة خلفية الفيديو وتصدير شفاف مجاناً، أو صمّم تنبيهك النصي.", "Remove video backgrounds and export transparent for free, or design your text alert.")} />
+          <div className="flex gap-2" role="tablist" aria-label={L("تبويبات المحرر", "Editor tabs")}>
+            {[{ key: "chroma", label: L("🎬 إزالة خلفية الفيديو", "🎬 Video background removal") }, { key: "design", label: L("✨ تصميم التنبيه", "✨ Alert design") }].map((t) => (
+              <button key={t.key} type="button" role="tab" aria-selected={editorTab === t.key} onClick={() => setEditorTab(t.key)}
+                className={`rounded-full px-5 py-2.5 text-[14px] font-black transition ${editorTab === t.key ? "bg-[#bfff3c] text-black" : "bg-white/10 text-white hover:bg-white/20"}`}>{t.label}</button>
+            ))}
+          </div>
+          {editorTab === "chroma" ? <ChromaEditor lang={props.lang} /> : (
           <div className="grid gap-4 xl:grid-cols-2">
             <section className={card}>
               <TextIn label={L("النص الرئيسي", "Main text")} value={editor.text} onChange={(v) => setEditor({ text: v })} />
@@ -215,6 +224,7 @@ export function ExtraSection(props: ExtraProps) {
               <LinkRow props={props} ar={ar} />
             </section>
           </div>
+          )}
         </main>
       );
     case "sceneSetup": {
