@@ -189,7 +189,6 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
   const [connecting, setConnecting] = useState("");
   const [connError, setConnError] = useState("");
   const connChecked = useRef(false);
-  const [showNews, setShowNews] = useState(false);
   const token = tokenQ.data?.token ?? "";
   const linkFor = (id: string) =>
     `${window.location.origin}${window.location.pathname}#overlay=${token}&tool=${id}`;
@@ -1565,9 +1564,6 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <button type="button" onClick={() => setCollapsed((v) => !v)} aria-label={L("طي القائمة", "Collapse menu")}
               className="hidden h-10 w-10 items-center justify-center rounded-full border border-white/15 text-[15px] lg:flex">{collapsed ? "»" : "«"}</button>
-            <span className="rounded-full bg-amber-400 px-3.5 py-1.5 text-[11.5px] font-black tracking-wide text-black">● {L("بانتظار البث", "WAITING FOR LIVE")}</span>
-            <button type="button" onClick={() => go("kick")} className="h-10 rounded-full bg-sky-400 px-4 text-[13px] font-black text-black">{L("اتصال", "Connect")}</button>
-            <button type="button" onClick={() => setShowNews((v) => !v)} aria-expanded={showNews} className="h-10 rounded-full border border-white/15 px-4 text-[13px] font-bold">{L("ما الجديد", "What's new")}</button>
             <div className="ms-auto flex items-center gap-2">
               <button type="button" onClick={() => setLight((v) => !v)} aria-label={L("تبديل السمة", "Toggle theme")}
                 className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 text-[15px]">{light ? "🌙" : "☀"}</button>
@@ -1575,18 +1571,6 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
               <span className="flex h-10 w-10 items-center justify-center rounded-full bg-sky-400/20 text-[15px] font-black text-sky-300" title={session.email}>{session.name.slice(0, 1)}</span>
             </div>
           </div>
-          {showNews && (
-            <section className="card-in mb-4 rounded-[24px] border border-sky-400/30 bg-white/[0.03] p-5" aria-label={L("ما الجديد", "What's new")}>
-              <h2 className="text-[17px] font-black italic">{L("ما الجديد في Tik Fynum", "What's new in Tik Fynum")}</h2>
-              <ul className="mt-3 space-y-2 text-[14px] text-zinc-300">
-                {[L("تصميم كحلي جديد بشريط علوي وحالة انتظار البث", "New navy design with topbar and waiting-for-live status"),
-                  L("تلاوة قرآن وبراندنغ بسبع تصاميم وقلوب صاعدة وأعلام", "Quran recitation, 7 branding designs, rising and flag hearts"),
-                  L("كل مزايا PRO مفتوحة مجاناً بدون اشتراك", "Every PRO feature free, no subscription")].map((t) => (
-                  <li key={t} className="flex gap-2"><span className="text-sky-300" aria-hidden="true">✦</span>{t}</li>
-                ))}
-              </ul>
-            </section>
-          )}
           {page === "home" ? homePage() : page === "goals" ? goalsPage() : page === "leaderboards" ? leaderboardsPage() : page === "games" || page === "games-store" ? gamesPage(current) : toolPage(current)}
           
         </div>
