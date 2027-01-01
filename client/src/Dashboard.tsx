@@ -678,7 +678,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
 
   const current = ALL_PAGES.find((p) => p.id === page) ?? ALL_PAGES[0]!;
   return (
-    <div dir={ar ? "rtl" : "ltr"} className={`min-h-dvh text-[#f5f5f4] ${light ? "bg-[#e8eef7] !text-[#0b1220]" : ""}`} style={light ? undefined : { background: "radial-gradient(90% 60% at 50% 0%, #0b2a44 0%, #05070f 55%)" }}>
+    <div dir={ar ? "rtl" : "ltr"} className={`tf-legend min-h-dvh text-[#f5f5f4] ${light ? "bg-[#e8eef7] !text-[#0b1220]" : ""}`} style={light ? undefined : { background: "radial-gradient(90% 60% at 50% 0%, #0b2a44 0%, #05070f 55%)" }}>
       <div className="mx-auto flex w-full max-w-[1440px]">
         <aside className={`sticky top-0 hidden h-dvh shrink-0 border-e border-white/10 bg-[#070d1a]/90 transition-all lg:block ${collapsed ? "w-[76px]" : "w-[272px]"}`}>{sidebar}</aside>
         {drawer && (
