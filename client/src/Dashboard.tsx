@@ -9,7 +9,7 @@ import {
   PODIUM_DESIGNS, SupporterTreeBanner, TOPGIFTWEEK_DESIGNS, TOPGIFT_DESIGNS, WIDGET_NAMES, WidgetPreview,
   parseCardSettings, playWidgetChime, supportersFromEvents, type CardDesign, type WidgetKey,
 } from "./widgets";
-import { EXTRA_SECTIONS, ExtraSection } from "./sections";
+import { EXTRA_SECTIONS, ExtraSection, Podium3 } from "./sections";
 
 const FIELDS: any = new Proxy({}, { get: () => new Proxy({}, { get: () => ({}) })});
 
@@ -45,7 +45,7 @@ type DashboardData = {
   tts: { rate: number; pitch: number };
   chat: { fontSize: number; showNames: boolean };
   streamlabsUsername: string;
-  events: { id: string; label: string; at: number }[];
+  events: { id: string; label: string; at: number; avatarUrl?: string }[];
   tools: Record<string, boolean>;
   toolTexts: Record<string, string>;
   bio: { username: string; displayName: string; bio: string; links: { title: string; url: string }[] };
@@ -4487,6 +4487,32 @@ export function OverlayPage({ token, badge, widget, style, elements }: { token: 
     );
   }
   if (widget) {
+    // Leaderboard board links (&style=board-<key>) render the chosen frame
+    // design — including إطار التاج الملكي — transparently for OBS.
+    if (widget === "podium" && style?.startsWith("board-") && state) {
+      const boardKey = style.slice("board-".length);
+      const BOARD_FRAMES: Record<string, string> = { likers: "skull", gifters: "gold", sharers: "neon", mixed: "violet", coins: "ice" };
+      const BOARD_ICONS: Record<string, string> = { likers: "♥", gifters: "🎁", sharers: "↗", mixed: "👑", coins: "🪙" };
+      const BOARD_COLORS: Record<string, string> = { likers: "#f43f5e", gifters: "#fbbf24", sharers: "#fb923c", mixed: "#fde68a", coins: "#38bdf8" };
+      const FRAMES = ["royalcrown", "skull", "gold", "neon", "violet", "rose", "ice", "lime", "cloud"];
+      let design = 0;
+      try {
+        const raw = state.sectionSettings?.["sec:boards"];
+        const parsed = raw ? JSON.parse(raw) as { cfg?: Record<string, { design?: number }> } : null;
+        design = parsed?.cfg?.[boardKey]?.design ?? 0;
+      } catch { design = 0; }
+      const base = BOARD_FRAMES[boardKey] ?? "gold";
+      const frame = FRAMES[(FRAMES.indexOf(base) + design + FRAMES.length) % FRAMES.length] ?? base;
+      const supporters = supportersFromEvents(state.events);
+      const names = [0, 1, 2].map((i) => ({ name: supporters[i]?.name ?? "—", points: supporters[i]?.points ?? 0, avatarUrl: supporters[i]?.avatarUrl }));
+      return (
+        <div dir="rtl" className="flex min-h-dvh items-center justify-center bg-transparent p-6 font-sans text-white">
+          <div className="w-full max-w-[560px]">
+            <Podium3 names={names} color={BOARD_COLORS[boardKey] ?? "#fbbf24"} frame={frame} icon={BOARD_ICONS[boardKey] ?? "👑"} ar />
+          </div>
+        </div>
+      );
+    }
     return (
       <div dir="rtl" className="flex min-h-dvh items-center justify-center bg-transparent p-6 font-sans text-white">
         {state ? (

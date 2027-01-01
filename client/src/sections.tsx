@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { ChromaEditor } from "./chroma";
+import royalCrownFrame from "./assets/royal-crown-frame";
 
 // Extra dashboard sections (Tik Fynum originals). Layouts follow the
 // reference structure the owner asked for, in Tik Fynum's own identity,
@@ -13,7 +14,7 @@ export type ExtraProps = {
   lang: "ar" | "en";
   get: (key: string) => string;
   set: (key: string, value: string) => void;
-  supporters: { name: string; points: number }[];
+  supporters: { name: string; points: number; avatarUrl?: string }[];
   events: { label: string; at: number }[];
   displayName: string;
   tiktokUsername: string;
@@ -274,21 +275,38 @@ const FRAME_RINGS: Record<string, { ring: string; glow: string }> = {
   ice: { ring: "conic-gradient(from 0deg,#082f49,#38bdf8,#e0f2fe,#0284c7,#082f49)", glow: "rgba(56,189,248,.55)" },
   lime: { ring: "conic-gradient(from 0deg,#1a2e05,#bfff3c,#ecfccb,#65a30d,#1a2e05)", glow: "rgba(191,255,60,.5)" },
 };
-function FramedAvatar({ name, frame, size = 128 }: { name: string; frame: string; size?: number }) {
+function FramedAvatar({ name, frame, size = 128, avatarUrl }: { name: string; frame: string; size?: number; avatarUrl?: string }) {
+  if (frame === "royalcrown") {
+    // Owner-supplied royal crown frame (transparent): avatar inside the ring.
+    return (
+      <span className="relative inline-flex shrink-0 items-center justify-center" style={{ width: size, height: size }}>
+        <span className="flex items-center justify-center overflow-hidden rounded-full bg-[radial-gradient(70%_70%_at_50%_30%,#3f3f46,#09090b)]"
+          style={{ width: size * 0.62, height: size * 0.62 }}>
+          {avatarUrl
+            ? <img src={avatarUrl} alt={name} className="h-full w-full rounded-full object-cover" />
+            : <Avatar name={name} size={Math.round(size * 0.62)} />}
+        </span>
+        <img src={royalCrownFrame} alt="" aria-hidden="true" draggable={false}
+          className="pointer-events-none absolute inset-0 h-full w-full object-contain drop-shadow-[0_0_18px_rgba(251,191,36,0.45)]" />
+      </span>
+    );
+  }
   const f = FRAME_RINGS[frame] ?? FRAME_RINGS.lime!;
   return (
     <span className="relative inline-flex shrink-0 items-center justify-center rounded-full p-[7px]"
       style={{ width: size, height: size, background: f.ring, boxShadow: `0 0 42px ${f.glow}, inset 0 0 18px rgba(0,0,0,.5)` }}>
       <span className="flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-[radial-gradient(70%_70%_at_50%_30%,#3f3f46,#09090b)]">
-        <Avatar name={name} size={size - 22} />
+        {avatarUrl
+          ? <img src={avatarUrl} alt={name} className="h-full w-full rounded-full object-cover" />
+          : <Avatar name={name} size={size - 22} />}
       </span>
       <span aria-hidden="true" className="absolute -top-1 start-1/2 -translate-x-1/2 text-[16px] drop-shadow">✦</span>
     </span>
   );
 }
 // Three-place podium with glowing frames and banners (leaderboards/ranking).
-function Podium3({ names, color, frame, icon, ar }: {
-  names: { name: string; points: number }[]; color: string; frame: string; icon: string; ar: boolean;
+export function Podium3({ names, color, frame, icon, ar }: {
+  names: { name: string; points: number; avatarUrl?: string }[]; color: string; frame: string; icon: string; ar: boolean;
 }) {
   const order = [1, 0, 2];
   return (
@@ -298,7 +316,7 @@ function Podium3({ names, color, frame, icon, ar }: {
         const big = idx === 0;
         return (
           <div key={idx} className="flex w-[31%] max-w-[170px] flex-col items-center text-center">
-            <FramedAvatar name={s?.name ?? "—"} frame={frame} size={big ? 118 : 92} />
+            <FramedAvatar name={s?.name ?? "—"} avatarUrl={s?.avatarUrl} frame={frame} size={big ? (frame === "royalcrown" ? 140 : 118) : 92} />
             <span className="z-10 -mt-4 flex h-8 w-8 items-center justify-center rounded-full border-2 text-[14px] font-black text-black shadow-lg"
               style={{ background: idx === 0 ? "#fbbf24" : idx === 1 ? "#e5e7eb" : "#d97706", borderColor: "rgba(0,0,0,.35)" }}>
               {idx + 1}
@@ -1946,7 +1964,8 @@ export function ExtraSection(props: ExtraProps) {
         { key: "mixed", ar: "تصنيف اللايكات والهدايا", en: "Likes & gifts ranking", icon: "👑", color: "#fde68a", frame: "violet" },
         { key: "coins", ar: "تصنيف العملات", en: "Coins ranking", icon: "🪙", color: "#38bdf8", frame: "ice" },
       ];
-      const FRAMES = ["skull", "gold", "neon", "violet", "rose", "ice", "lime", "cloud"];
+      const FRAMES = ["royalcrown", "skull", "gold", "neon", "violet", "rose", "ice", "lime", "cloud"];
+      const FRAME_NAMES: Record<string, { ar: string; en: string }> = { royalcrown: { ar: "إطار التاج الملكي", en: "Royal crown frame" }, skull: { ar: "جماجم", en: "Skulls" }, gold: { ar: "ذهب ملكي", en: "Royal gold" }, neon: { ar: "مدار النيون", en: "Neon orbit" }, violet: { ar: "بنفسجي", en: "Violet" }, rose: { ar: "وردي", en: "Rose" }, ice: { ar: "جليدي", en: "Icy" }, lime: { ar: "ليموني", en: "Lime" }, cloud: { ar: "سحاب", en: "Cloud" } };
       const defCfg = { enabled: true, period: "week", count: 5, color: "#fbbf24", size: 100, fontSize: 15, bgOpacity: 55, anim: "pop", sound: true, design: 0 };
       const cfgOf = (key: string) => ({ ...defCfg, ...(boards.cfg[key] ?? {}) });
       const setCfgOf = (key: string, patch: Partial<typeof defCfg>) =>
@@ -1988,6 +2007,7 @@ export function ExtraSection(props: ExtraProps) {
                       onClick={() => setCfgOf(b.key, { design: cfg.design + 1 })}
                       className="absolute end-2 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-xl border border-white/15 bg-black/50 text-[18px] font-black text-white transition hover:bg-black/75">›</button>
                     <Podium3 names={podiumNames} color={cfg.color === "#fbbf24" ? b.color : cfg.color} frame={frame} icon={b.icon} ar={ar} />
+                    <p className="pb-1 text-center text-[12.5px] font-black text-amber-200">{ar ? FRAME_NAMES[frame]?.ar : FRAME_NAMES[frame]?.en}</p>
                   </div>
                   <div className="px-4 pb-4">
                     <LinkBar link={widgetLink("podium", `board-${b.key}`)} ar={ar}
@@ -2010,6 +2030,23 @@ export function ExtraSection(props: ExtraProps) {
             </h2>
             <Toggle label={L("اللوحة مفعّلة", "Board enabled")} on={activeCfg.enabled}
               onChange={(v) => setCfgOf(activeDef.key, { enabled: v })} />
+            <p className="mt-4 text-[13.5px] font-black text-white">{L("اختر التصميم · المعاينات توضيحية", "Choose design · previews illustrative")}</p>
+            <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5" role="radiogroup" aria-label={L("اختر التصميم", "Choose design")}>
+              {FRAMES.map((fr) => {
+                const cur = FRAMES[(FRAMES.indexOf(activeDef.frame) + activeCfg.design + FRAMES.length) % FRAMES.length];
+                const active = cur === fr;
+                return (
+                  <button key={fr} type="button" role="radio" aria-checked={active}
+                    aria-label={ar ? FRAME_NAMES[fr]?.ar : FRAME_NAMES[fr]?.en}
+                    onClick={() => setCfgOf(activeDef.key, { design: FRAMES.indexOf(fr) - FRAMES.indexOf(activeDef.frame) })}
+                    className={`flex flex-col items-center gap-1.5 rounded-2xl border px-2 py-3 transition ${active ? "border-amber-300/70 bg-amber-400/10" : "border-white/10 bg-white/[0.03] hover:border-white/25"}`}>
+                    <FramedAvatar name="—" frame={fr} size={54} />
+                    <span className="text-center text-[11.5px] font-black leading-tight text-white">{ar ? FRAME_NAMES[fr]?.ar : FRAME_NAMES[fr]?.en}</span>
+                    {fr === "royalcrown" && <span className="rounded-md bg-cyan-400 px-1.5 py-px text-[10px] font-black text-black">{L("جديد", "New")}</span>}
+                  </button>
+                );
+              })}
+            </div>
             <Chips label={L("الفترة", "Period")} value={activeCfg.period} onChange={(v) => setCfgOf(activeDef.key, { period: v })}
               options={[{ key: "day", label: L("اليوم", "Today") }, { key: "week", label: L("الأسبوع", "Week") }, { key: "month", label: L("الشهر", "Month") }, { key: "all", label: L("الكل", "All") }]} />
             <Slider label={L("عدد الأسماء", "Names count")} value={activeCfg.count} min={3} max={15}

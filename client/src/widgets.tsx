@@ -72,17 +72,21 @@ export const WIDGET_NAMES: Record<WidgetKey, { ar: string; en: string }> = {
   coinjar: { ar: "جرة العملات", en: "Coin jar" },
 };
 
-export type Supporter = { name: string; points: number };
+export type Supporter = { name: string; points: number; avatarUrl?: string };
 
 /** Real supporters from the account's saved stream events (label = viewer/event, count = points). */
-export function supportersFromEvents(events: { label: string }[]): Supporter[] {
-  const counts = new Map<string, number>();
+export function supportersFromEvents(events: { label: string; avatarUrl?: string }[]): Supporter[] {
+  const counts = new Map<string, { points: number; avatarUrl?: string }>();
   for (const e of events) {
     const name = e.label.trim();
-    if (name) counts.set(name, (counts.get(name) ?? 0) + 1);
+    if (!name) continue;
+    const cur = counts.get(name) ?? { points: 0 };
+    cur.points += 1;
+    if (e.avatarUrl) cur.avatarUrl = e.avatarUrl;
+    counts.set(name, cur);
   }
   return [...counts.entries()]
-    .map(([name, points]) => ({ name, points }))
+    .map(([name, v]) => ({ name, points: v.points, avatarUrl: v.avatarUrl }))
     .sort((a, b) => b.points - a.points)
     .slice(0, 4);
 }
