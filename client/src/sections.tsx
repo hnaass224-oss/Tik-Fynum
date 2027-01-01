@@ -335,10 +335,42 @@ function FramedAvatar({ name, frame, size = 128, avatarUrl, effectOn = true, eff
   );
 }
 // Three-place podium with glowing frames and banners (leaderboards/ranking).
-export function Podium3({ names, color, frame, icon, ar, effectOn = true, effectSpeed = 1, effectPower = 1, showAvatars = true, showNumbers = true, fontSize = 15 }: {
+export function Podium3({ names, color, frame, icon, ar, effectOn = true, effectSpeed = 1, effectPower = 1, showAvatars = true, showNumbers = true, fontSize = 15, orientation = "horizontal" }: {
   names: { name: string; points: number; avatarUrl?: string }[]; color: string; frame: string; icon: string; ar: boolean;
   effectOn?: boolean; effectSpeed?: number; effectPower?: number; showAvatars?: boolean; showNumbers?: boolean; fontSize?: number;
+  orientation?: "horizontal" | "vertical";
 }) {
+  if (orientation === "vertical") {
+    // Vertical 9:16 layout: places stacked, first on top and biggest.
+    return (
+      <ol className="mx-auto flex w-full max-w-[340px] flex-col items-stretch gap-2 px-2 pt-3" aria-label={ar ? "لوحة صدارة عمودية" : "Vertical leaderboard"}>
+        {names.map((s, idx) => {
+          const big = idx === 0;
+          return (
+            <li key={idx} className={`flex items-center gap-3 rounded-2xl border px-3 ${big ? "py-2.5" : "py-1.5"}`}
+              style={{ borderColor: `${color}${big ? "aa" : "55"}`, background: `linear-gradient(165deg, ${color}${big ? "38" : "1f"}, rgba(0,0,0,.72))`, boxShadow: big ? `0 14px 34px -12px ${color}` : undefined }}>
+              {showAvatars && (
+                <FramedAvatar name={s?.name ?? "—"} avatarUrl={s?.avatarUrl} frame={frame}
+                  effectOn={effectOn} effectSpeed={effectSpeed} effectPower={effectPower}
+                  size={big ? (frame === "royalcrown" ? 118 : 96) : 62} />
+              )}
+              {showNumbers && (
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 text-[14px] font-black text-black shadow-lg"
+                  style={{ background: idx === 0 ? "#fbbf24" : idx === 1 ? "#e5e7eb" : idx === 2 ? "#d97706" : "#94a3b8", borderColor: "rgba(0,0,0,.35)" }}>
+                  {idx + 1}
+                </span>
+              )}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-black text-white" style={{ fontSize: big ? fontSize + 3 : fontSize }} dir="auto">{s?.name ?? "—"}</span>
+                <span className="block font-black" style={{ color, fontSize }}>{icon} {(s?.points ?? 0).toLocaleString()}</span>
+              </span>
+              <span className="sr-only">{ar ? `المركز ${idx + 1}` : `Rank ${idx + 1}`}</span>
+            </li>
+          );
+        })}
+      </ol>
+    );
+  }
   const order = [1, 0, 2];
   return (
     <div className="flex items-end justify-center gap-2 px-1 pt-4 sm:gap-5" dir="ltr">
@@ -1998,7 +2030,7 @@ export function ExtraSection(props: ExtraProps) {
       ];
       const FRAMES = ["royalcrown", "skull", "gold", "neon", "violet", "rose", "ice", "lime", "cloud"];
       const FRAME_NAMES: Record<string, { ar: string; en: string }> = { royalcrown: { ar: "إطار التاج الملكي", en: "Royal crown frame" }, skull: { ar: "جماجم", en: "Skulls" }, gold: { ar: "ذهب ملكي", en: "Royal gold" }, neon: { ar: "مدار النيون", en: "Neon orbit" }, violet: { ar: "بنفسجي", en: "Violet" }, rose: { ar: "وردي", en: "Rose" }, ice: { ar: "جليدي", en: "Icy" }, lime: { ar: "ليموني", en: "Lime" }, cloud: { ar: "سحاب", en: "Cloud" } };
-      const defCfg = { enabled: true, period: "week", count: 5, color: "#fbbf24", size: 100, fontSize: 15, bgOpacity: 55, anim: "pop", sound: true, design: 0, title: "", showAvatars: true, showNumbers: true, position: "center", effectOn: true, effectSpeed: 1, effectPower: 1 };
+      const defCfg = { enabled: true, period: "week", count: 5, color: "#fbbf24", size: 100, fontSize: 15, bgOpacity: 55, anim: "pop", sound: true, design: 0, title: "", showAvatars: true, showNumbers: true, position: "center", effectOn: true, effectSpeed: 1, effectPower: 1, orientation: "horizontal" as "horizontal" | "vertical" };
       const cfgOf = (key: string) => ({ ...defCfg, ...(boards.cfg[key] ?? {}) });
       const setCfgOf = (key: string, patch: Partial<typeof defCfg>) =>
         setBoards({ cfg: { ...boards.cfg, [key]: { ...cfgOf(key), ...patch } } });
@@ -2007,6 +2039,8 @@ export function ExtraSection(props: ExtraProps) {
       const podiumNames = top3.length ? top3 : [
         { name: "—", points: 0 }, { name: "—", points: 0 }, { name: "—", points: 0 },
       ];
+      const boardNames = (count: number) =>
+        Array.from({ length: Math.max(3, Math.min(15, count)) }, (_, i) => sortedSupporters[i] ?? { name: "—", points: 0 });
       return (
         <main className="card-in space-y-4 pt-1">
           <H title={L("لوحات الصدارة", "Leaderboards")}
@@ -2025,9 +2059,19 @@ export function ExtraSection(props: ExtraProps) {
                     </h2>
                     <span className="rounded-md bg-emerald-400/15 px-2 py-0.5 text-[11px] font-black text-emerald-300">{L("مجاني", "Free")}</span>
                     {!cfg.enabled && <span className="rounded-md bg-white/10 px-2 py-0.5 text-[11px] font-black text-white/60">{L("موقوفة", "Disabled")}</span>}
+                    <span className="ms-auto flex items-center gap-1.5" role="radiogroup" aria-label={`${L("اتجاه العرض", "Orientation")} ${ar ? b.ar : b.en}`}>
+                      {([["horizontal", L("أفقي", "Horizontal")], ["vertical", L("عمودي", "Vertical")]] as const).map(([k, label]) => (
+                        <button key={k} type="button" role="radio" aria-checked={cfg.orientation === k}
+                          aria-label={`${label} ${ar ? b.ar : b.en}`}
+                          onClick={() => setCfgOf(b.key, { orientation: k })}
+                          className={`rounded-lg border px-3 py-1.5 text-[12px] font-black transition ${cfg.orientation === k ? "border-amber-300/70 bg-amber-400/15 text-amber-100" : "border-white/15 text-white/70 hover:bg-white/10"}`}>
+                          {k === "horizontal" ? "▬" : "▮"} {label}
+                        </button>
+                      ))}
+                    </span>
                     <button type="button" aria-label={`⚙ ${L("الإعدادات", "Settings")} ${ar ? b.ar : b.en}`}
                       onClick={() => { setBoards({ active: b.key }); setBoardModal({ key: b.key, draft: { ...cfg } }); }}
-                      className="ms-auto rounded-lg border border-cyan-300/40 bg-cyan-400/10 px-3 py-1.5 text-[12px] font-black text-cyan-100 transition hover:bg-cyan-400/20">
+                      className="rounded-lg border border-cyan-300/40 bg-cyan-400/10 px-3 py-1.5 text-[12px] font-black text-cyan-100 transition hover:bg-cyan-400/20">
                       ⚙ {L("الإعدادات", "Settings")}
                     </button>
                   </div>
@@ -2039,7 +2083,7 @@ export function ExtraSection(props: ExtraProps) {
                     <button type="button" aria-label={`${L("التصميم التالي", "Next design")} ${ar ? b.ar : b.en}`}
                       onClick={() => setCfgOf(b.key, { design: cfg.design + 1 })}
                       className="absolute end-2 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-xl border border-white/15 bg-black/50 text-[18px] font-black text-white transition hover:bg-black/75">›</button>
-                    <Podium3 names={podiumNames} color={cfg.color === "#fbbf24" ? b.color : cfg.color} frame={frame} icon={b.icon} ar={ar} effectOn={cfg.effectOn} effectSpeed={cfg.effectSpeed} effectPower={cfg.effectPower} showAvatars={cfg.showAvatars} showNumbers={cfg.showNumbers} fontSize={cfg.fontSize} />
+                    <Podium3 names={cfg.orientation === "vertical" ? boardNames(cfg.count) : podiumNames} color={cfg.color === "#fbbf24" ? b.color : cfg.color} frame={frame} icon={b.icon} ar={ar} effectOn={cfg.effectOn} effectSpeed={cfg.effectSpeed} effectPower={cfg.effectPower} showAvatars={cfg.showAvatars} showNumbers={cfg.showNumbers} fontSize={cfg.fontSize} orientation={cfg.orientation} />
                     <p className="pb-1 text-center text-[12.5px] font-black text-amber-200">{ar ? FRAME_NAMES[frame]?.ar : FRAME_NAMES[frame]?.en}</p>
                   </div>
                   <div className="px-4 pb-4">
@@ -2070,10 +2114,10 @@ export function ExtraSection(props: ExtraProps) {
                   aria-label={L("معاينة حية", "Live preview")}>
                   <div style={{ transform: `scale(${d.size / 100})`, transformOrigin: d.position === "top" ? "top center" : d.position === "bottom" ? "bottom center" : "center" }}>
                     {d.title?.trim() && <h3 className="pt-3 text-center text-[20px] font-black text-white">{d.title}</h3>}
-                    <Podium3 names={podiumNames} color={d.color === "#fbbf24" ? def.color : d.color} frame={dFrame} icon={def.icon} ar={ar}
+                    <Podium3 names={d.orientation === "vertical" ? boardNames(d.count) : podiumNames} color={d.color === "#fbbf24" ? def.color : d.color} frame={dFrame} icon={def.icon} ar={ar}
                       effectOn={d.effectOn} effectSpeed={d.effectSpeed} effectPower={d.effectPower}
-                      showAvatars={d.showAvatars} showNumbers={d.showNumbers} fontSize={d.fontSize} />
-                    {d.count > 3 && (
+                      showAvatars={d.showAvatars} showNumbers={d.showNumbers} fontSize={d.fontSize} orientation={d.orientation} />
+                    {d.orientation !== "vertical" && d.count > 3 && (
                       <ol className="mx-auto mt-2 max-w-[420px] space-y-1.5 px-2" aria-label={L("باقي المراكز", "Remaining places")}>
                         {Array.from({ length: Math.min(15, d.count) - 3 }, (_, i) => i + 3).map((idx) => (
                           <li key={idx} className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-black/45 px-3.5 py-2">
@@ -2110,6 +2154,8 @@ export function ExtraSection(props: ExtraProps) {
                 <Slider label={L("حجم اللوحة", "Board size")} value={d.size} min={60} max={160} unit="%" onChange={(v) => setD({ size: v })} />
                 <Chips label={L("الموضع في البث", "Position on stream")} value={d.position} onChange={(v) => setD({ position: v })}
                   options={[{ key: "top", label: L("أعلى", "Top") }, { key: "center", label: L("الوسط", "Center") }, { key: "bottom", label: L("أسفل", "Bottom") }]} />
+                <Chips label={L("اتجاه العرض", "Orientation")} value={d.orientation} onChange={(v) => setD({ orientation: v as "horizontal" | "vertical" })}
+                  options={[{ key: "horizontal", label: `▬ ${L("أفقي", "Horizontal")}` }, { key: "vertical", label: `▮ ${L("عمودي 9:16", "Vertical 9:16")}` }]} />
                 <Toggle label={L("إظهار الصور", "Show avatars")} on={d.showAvatars} onChange={(v) => setD({ showAvatars: v })} />
                 <Toggle label={L("إظهار الأرقام", "Show rank numbers")} on={d.showNumbers} onChange={(v) => setD({ showNumbers: v })} />
                 <Toggle label={L("تأثير الإطار المتحرك", "Animated frame effect")} on={d.effectOn} onChange={(v) => setD({ effectOn: v })} />

@@ -4496,7 +4496,7 @@ export function OverlayPage({ token, badge, widget, style, elements }: { token: 
       const BOARD_COLORS: Record<string, string> = { likers: "#f43f5e", gifters: "#fbbf24", sharers: "#fb923c", mixed: "#fde68a", coins: "#38bdf8" };
       const FRAMES = ["royalcrown", "skull", "gold", "neon", "violet", "rose", "ice", "lime", "cloud"];
       let design = 0;
-      let bcfg: { count?: number; design?: number; title?: string; color?: string; size?: number; fontSize?: number; bgOpacity?: number; position?: string; showAvatars?: boolean; showNumbers?: boolean; effectOn?: boolean; effectSpeed?: number; effectPower?: number } = {};
+      let bcfg: { count?: number; orientation?: "horizontal" | "vertical"; design?: number; title?: string; color?: string; size?: number; fontSize?: number; bgOpacity?: number; position?: string; showAvatars?: boolean; showNumbers?: boolean; effectOn?: boolean; effectSpeed?: number; effectPower?: number } = {};
       try {
         const raw = state.sectionSettings?.["sec:boards"];
         const parsed = raw ? JSON.parse(raw) as { cfg?: Record<string, typeof bcfg> } : null;
@@ -4516,10 +4516,14 @@ export function OverlayPage({ token, badge, widget, style, elements }: { token: 
               background: `rgba(4,10,20,${((100 - (bcfg.bgOpacity ?? 55)) / 100) * 0.55})`,
             }}>
             {bcfg.title?.trim() && <h1 className="pt-3 text-center text-[22px] font-black text-white" style={{ textShadow: "0 2px 14px rgba(0,0,0,.8)" }}>{bcfg.title}</h1>}
-            <Podium3 names={names} color={bcfg.color && bcfg.color !== "#fbbf24" ? bcfg.color : (BOARD_COLORS[boardKey] ?? "#fbbf24")} frame={frame} icon={BOARD_ICONS[boardKey] ?? "👑"} ar
+            <Podium3 names={bcfg.orientation === "vertical"
+                ? Array.from({ length: Math.max(3, Math.min(15, bcfg.count ?? 5)) }, (_, i) => ({ name: supporters[i]?.name ?? "—", points: supporters[i]?.points ?? 0, avatarUrl: supporters[i]?.avatarUrl }))
+                : names}
+              color={bcfg.color && bcfg.color !== "#fbbf24" ? bcfg.color : (BOARD_COLORS[boardKey] ?? "#fbbf24")} frame={frame} icon={BOARD_ICONS[boardKey] ?? "👑"} ar
               effectOn={bcfg.effectOn ?? true} effectSpeed={bcfg.effectSpeed ?? 1} effectPower={bcfg.effectPower ?? 1}
-              showAvatars={bcfg.showAvatars ?? true} showNumbers={bcfg.showNumbers ?? true} fontSize={bcfg.fontSize ?? 15} />
-            {(bcfg.count ?? 5) > 3 && (
+              showAvatars={bcfg.showAvatars ?? true} showNumbers={bcfg.showNumbers ?? true} fontSize={bcfg.fontSize ?? 15}
+              orientation={bcfg.orientation ?? "horizontal"} />
+            {bcfg.orientation !== "vertical" && (bcfg.count ?? 5) > 3 && (
               <ol className="mt-3 space-y-1.5" aria-label="باقي المراكز">
                 {Array.from({ length: Math.min(15, bcfg.count ?? 5) - 3 }, (_, i) => i + 3).map((idx) => (
                   <li key={idx} className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-black/45 px-3.5 py-2">
