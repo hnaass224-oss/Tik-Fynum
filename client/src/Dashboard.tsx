@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api } from "./api";
 import logoImg from "./assets/logo";
+import coverImg from "./assets/dashboard-cover";
 
 type Lang = "ar" | "en";
 type Session = { name: string; email: string; token: string };
@@ -182,7 +183,12 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
   const [light, setLight] = useState(false);
   const [previewHidden, setPreviewHidden] = useState(false);
   const [tab, setTab] = useState<"design" | "settings">("design");
-  const [giftPeriod, setGiftPeriod] = useState(0);
+  const [doctorOpen, setDoctorOpen] = useState(false);
+  const [quickOpen, setQuickOpen] = useState(true);
+  const [conn, setConn] = useState<{ tiktok?: string; kick?: string; kickLive?: boolean }>({});
+  const [connecting, setConnecting] = useState("");
+  const [connError, setConnError] = useState("");
+  const connChecked = useRef(false);
   const [showNews, setShowNews] = useState(false);
   const token = tokenQ.data?.token ?? "";
   const linkFor = (id: string) =>
@@ -1247,100 +1253,293 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
     );
   };
 
+  const checkConn = async (platform: "tiktok" | "kick" | "both") => {
+    const tt = data.tiktokUsername.trim().replace(/^@/, "");
+    const kk = data.kickUsername.trim().replace(/^@/, "");
+    if (platform === "tiktok" && !tt) { setConnError(L("اكتب اسم مستخدم TikTok أولاً", "Enter your TikTok username first")); return; }
+    if (platform === "kick" && !kk) { setConnError(L("اكتب اسم مستخدم Kick أولاً", "Enter your Kick username first")); return; }
+    setConnError("");
+    setConnecting(platform);
+    try {
+      const r = await api.checkChannels({
+        sessionToken: session.token,
+        tiktokUsername: platform === "kick" ? "" : tt,
+        kickUsername: platform === "tiktok" ? "" : kk,
+      });
+      setConn((prev) => ({
+        ...prev,
+        ...(r.tiktok ? { tiktok: r.tiktok.status } : {}),
+        ...(r.kick ? { kick: r.kick.status, kickLive: r.kick.live } : {}),
+      }));
+      if (platform !== "both") patch({ ...data, tiktokUsername: tt, kickUsername: kk });
+    } catch {
+      setConn((prev) => ({ ...prev, ...(platform !== "kick" ? { tiktok: "error" } : {}), ...(platform !== "tiktok" ? { kick: "error" } : {}) }));
+    } finally { setConnecting(""); }
+  };
+  useEffect(() => {
+    if (!settingsQ.data || connChecked.current) return;
+    connChecked.current = true;
+    if (data.tiktokUsername.trim() || data.kickUsername.trim()) void checkConn("both");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settingsQ.data]);
+
   const homePage = () => {
-    const enabledTools = Object.keys(data.toolTexts ?? {}).filter((k) => k.startsWith("sec:ov-")).length;
-    const stats: [string, string][] = [
-      [L("حالة الاتصال", "Connection"), data.tiktokUsername || data.kickUsername ? L("محفوظ", "Saved") : L("غير متصل", "Not connected")],
-      [L("أدوات مخصصة", "Customized tools"), String(enabledTools)],
-      [L("الأقسام المتاحة", "Sections available"), String(ALL_PAGES.length)],
-      [L("الخطة", "Plan"), L("مجانية", "Free")],
+    const counters: { label: string; path: string }[] = [
+      { label: L("هدايا الجلسة", "Session gifts"), path: "M4 10h16v4H4zM6 14v7h12v-7M12 10v11M12 10s-4 0-4-2.5S12 4 12 10zM12 10s4 0 4-2.5S12 4 12 10z" },
+      { label: L("إجمالي التكبيس", "Total taps"), path: "M12 20.5S4 15.5 4 9.8A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8 2.8c0 5.7-8 10.7-8 10.7z" },
+      { label: L("المشاهدين الآن", "Viewers now"), path: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20c.6-3.2 3-5 6-5s5.4 1.8 6 5M16 5.2a3.5 3.5 0 0 1 0 6.6M17.5 15.4c2 .7 3.2 2.2 3.5 4.6" },
     ];
+    const chev = (open: boolean) => (
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"
+        className={`shrink-0 text-zinc-400 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+    );
+    const rowIcon = (path: string) => (
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-white/10 bg-white/[0.05] text-zinc-200" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={path} /></svg>
+      </span>
+    );
+    const today = new Date().getDay();
     return (
       <main className="card-in space-y-4 pt-1">
-        <section className="relative overflow-hidden rounded-[28px] border border-sky-400/30 p-6 sm:p-8"
-          style={{ background: "radial-gradient(120% 160% at 85% 0%, #0e3a5c 0%, #081426 55%, #05070f 100%)" }}>
-          <p className="text-[12px] font-bold tracking-wide text-sky-300">Tik Fynum · {L("استوديو صانع المحتوى", "Creator studio")}</p>
-          <h1 className="mt-2 text-[34px] font-black italic leading-tight tracking-tight sm:text-[46px]">{L(`أهلاً ${session.name}`, `Welcome ${session.name}`)}</h1>
-          <p className="mt-2 max-w-[520px] text-[15px] leading-relaxed text-[#c9c9cd]">
-            {L("مساحة بثك الجديدة: تركيبات وألعاب وتنبيهات بروابط شفافة — وكل شي مجاني.", "Your new stream space: overlays, games and alerts with transparent links — everything free.")}
-          </p>
-          <div className="mt-5 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-            {stats.map(([label, value]) => (
-              <div key={label} className="rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-3.5 text-center">
-                <p className="text-[11.5px] font-medium text-zinc-400">{label}</p>
-                <p className="mt-1 text-[17px] font-black text-white">{value}</p>
-              </div>
-            ))}
+        <section aria-label={L("ربط القنوات", "Connect channels")} className="space-y-3">
+          <div className="flex items-center gap-3 px-1">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-rose-300/30 bg-rose-400/10 text-rose-300" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"><circle cx="12" cy="8" r="3.6" /><path d="M5 20c.8-3.4 3.6-5 7-5s6.2 1.6 7 5" /></svg>
+            </span>
+            <p className="truncate text-[16px] font-black text-zinc-100" dir="auto">{session.name}</p>
           </div>
-          {linkRow("leaderboards")}
+          {([
+            { id: "tiktok" as const, label: "TikTok", value: data.tiktokUsername, status: conn.tiktok,
+              placeholder: L("اسم مستخدم TikTok", "TikTok username"),
+              icon: (<svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M16.6 3c.4 2.2 1.8 3.6 4.1 3.8v3c-1.6 0-3-.5-4.1-1.3v6.3c0 3.4-2.4 5.7-5.6 5.7A5.5 5.5 0 0 1 5.4 15c0-3.2 2.6-5.6 6-5.4v3.1c-1.6-.3-2.9.8-2.9 2.3 0 1.4 1.1 2.4 2.5 2.4 1.5 0 2.6-1.1 2.6-2.8V3h3z" /></svg>) },
+            { id: "kick" as const, label: "Kick", value: data.kickUsername, status: conn.kick,
+              placeholder: L("اسم مستخدم Kick", "Kick username"),
+              icon: (<span className="text-[16px] font-black leading-none text-emerald-400" aria-hidden="true">K</span>) },
+          ]).map((row) => {
+            const busy = connecting === row.id || connecting === "both";
+            const badge = busy
+              ? { text: L("جاري الفحص…", "Checking…"), cls: "border-amber-400/40 bg-amber-400/10 text-amber-300" }
+              : row.status === "ok"
+                ? { text: row.id === "kick" && conn.kickLive ? L("متصل • مباشر", "Connected • Live") : L("متصل", "Connected"), cls: "border-emerald-400/40 bg-emerald-400/10 text-emerald-300" }
+                : row.status === "not_found"
+                  ? { text: L("غير موجود", "Not found"), cls: "border-rose-400/40 bg-rose-400/10 text-rose-300" }
+                  : row.status === "invalid"
+                    ? { text: L("اسم غير صالح", "Invalid name"), cls: "border-rose-400/40 bg-rose-400/10 text-rose-300" }
+                    : row.status === "error"
+                      ? { text: L("تعذّر الفحص", "Check failed"), cls: "border-rose-400/40 bg-rose-400/10 text-rose-300" }
+                      : { text: L("غير متصل", "Not connected"), cls: "border-rose-400/40 bg-rose-400/10 text-rose-300" };
+            return (
+              <div key={row.id} className="flex items-center gap-2">
+                <button type="button" disabled={busy} onClick={() => void checkConn(row.id)}
+                  aria-label={L(`اتصال ${row.label}`, `Connect ${row.label}`)}
+                  className="h-11 w-[76px] shrink-0 rounded-xl bg-[#0e7d99] text-[14px] font-black text-white shadow-[0_10px_26px_rgba(14,125,153,.45),inset_0_1px_0_rgba(255,255,255,.3)] disabled:opacity-60">
+                  {busy ? "…" : L("اتصال", "Connect")}
+                </button>
+                <span className="relative min-w-0 flex-1">
+                  <span className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-zinc-200">{row.icon}</span>
+                  <input value={row.value} aria-label={row.placeholder} placeholder={row.placeholder} maxLength={60}
+                    onChange={(e) => {
+                      const v = e.target.value.replace(/^@/, "");
+                      patch(row.id === "tiktok" ? { ...data, tiktokUsername: v } : { ...data, kickUsername: v });
+                      setConn((prev) => ({ ...prev, [row.id]: undefined }));
+                    }}
+                    onKeyDown={(e) => { if (e.key === "Enter") void checkConn(row.id); }}
+                    className="h-11 w-full rounded-xl border border-white/20 bg-white/[0.03] ps-10 pe-3 text-[13.5px] font-bold text-white placeholder:font-medium placeholder:text-zinc-400 outline-none focus:border-sky-400/60" />
+                </span>
+                <span className={`flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-2 text-[11.5px] font-black ${badge.cls}`}>
+                  <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />{badge.text}
+                </span>
+                <span className="w-[46px] shrink-0 text-[14px] font-bold text-zinc-100" dir="ltr">{row.label}</span>
+              </div>
+            );
+          })}
+          {connError && <p role="alert" className="px-1 text-[12.5px] font-bold text-rose-300">{connError}</p>}
         </section>
 
-        <section className="flex flex-wrap items-center gap-4 rounded-[24px] border border-amber-400/40 p-5"
-          style={{ background: "linear-gradient(120deg, rgba(251,191,36,.16), rgba(56,189,248,.10) 60%, transparent)" }}
-          aria-label={L("الترقية المجانية", "Free upgrade")}>
-          <span className="rounded-full bg-amber-400 px-3 py-1 text-[11px] font-black text-black">PRO</span>
-          <div className="min-w-[220px] flex-1">
-            <h2 className="text-[17px] font-black italic">{L("كل مزايا PRO مفتوحة مجاناً", "Every PRO feature is free")}</h2>
-            <p className="mt-1 text-[13.5px] text-zinc-300">{L("بدون اشتراك وبدون بطاقة: كل التركيبات والألعاب والروابط مفتوحة لحسابك.", "No subscription, no card: every overlay, game and link is open on your account.")}</p>
+        <div className="grid grid-cols-3 gap-2 px-1 pt-1" aria-label={L("عدّادات الجلسة", "Session counters")}>
+          {counters.map((c) => (
+            <div key={c.label} className="text-center">
+              <p className="flex items-center justify-center gap-2" dir="ltr">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 bg-white/[0.05] text-zinc-300" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={c.path} /></svg>
+                </span>
+                <span className="text-[44px] font-light leading-none text-white">0</span>
+              </p>
+              <p className="mt-1.5 text-[12px] font-medium text-zinc-400">{c.label}</p>
+            </div>
+          ))}
+        </div>
+
+        <section className="relative overflow-hidden rounded-[26px] border border-violet-400/25 shadow-[0_24px_60px_rgba(0,0,0,.5)]" aria-label={L("بطاقة صانع المحتوى", "Creator card")}>
+          <img src={coverImg} alt={L("غلاف Tik Fynum: شخصية بنفسجية متوجة مع هدايا وقلوب", "Tik Fynum cover: crowned purple character with gifts and hearts")}
+            className="h-[190px] w-full object-cover object-[72%_center] sm:h-[280px]" />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" aria-hidden="true" />
+          <div className="absolute bottom-4 end-5 text-left" dir="ltr">
+            <h1 className="text-[20px] font-black leading-tight text-white drop-shadow">{session.name}</h1>
+            <p className="mt-0.5 text-[12.5px] font-medium text-zinc-300">{L("صانع ومقدم محتوى", "Content creator & streamer")}</p>
           </div>
-          <button type="button" onClick={() => go("leaderboards")} className="h-11 rounded-full bg-amber-400 px-6 text-[14px] font-black text-black">
-            {L("استخدمها هلق", "Use it now")}
+        </section>
+
+        <div className="border-b border-white/[0.08]">
+          <button type="button" onClick={() => setDoctorOpen((v) => !v)} aria-expanded={doctorOpen}
+            className="flex w-full items-center justify-between py-3.5 text-start text-[15px] font-bold text-zinc-100">
+            {L("طبيب البث", "Stream doctor")}{chev(doctorOpen)}
+          </button>
+          {doctorOpen && (
+            <div className="card-in space-y-2.5 pb-4">
+              {([
+                [L("حالة ربط القناة", "Channel link"), data.tiktokUsername || data.kickUsername ? L("محفوظ — ناطر البث", "Saved — waiting for live") : L("لسا ما ارتبطت قناة", "No channel linked yet"), "kick"],
+                [L("روابط التركيبات", "Overlay links"), L("جاهزة للنسخ لبرنامج البث", "Ready to copy into your stream software"), "widgets"],
+                [L("أحداث TikTok الحية", "Live TikTok events"), L("بانتظار الموافقة الرسمية من TikTok", "Awaiting official TikTok approval"), "alerts"],
+              ] as [string, string, string][]).map(([t, d, id]) => (
+                <button key={id} type="button" onClick={() => go(id)}
+                  className="flex w-full items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-start transition hover:border-sky-400/40">
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-amber-400 shadow-[0_0_12px_rgba(251,191,36,.8)]" aria-hidden="true" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[14px] font-black">{t}</span>
+                    <span className="block truncate text-[12.5px] text-zinc-400">{d}</span>
+                  </span>
+                  <span className="text-zinc-500" aria-hidden="true">{ar ? "‹" : "›"}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="border-b border-white/[0.08]">
+          <button type="button" onClick={() => setQuickOpen((v) => !v)} aria-expanded={quickOpen}
+            className="flex w-full items-center justify-between py-3.5 text-start text-[15px] font-bold text-zinc-100">
+            <span dir="ltr">Quick Actions</span>{chev(quickOpen)}
+          </button>
+          {quickOpen && (
+            <div className="card-in pb-3">
+              {([
+                [L("الأوفرلايز (Overlays)", "Overlays"), "widgets", "M3 5a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM9 20h6M12 16v4"],
+                [L("الإجراءات الذكية", "Smart actions"), "gift-video", "M13 2 4 14h6l-1 8 9-12h-6z"],
+                [L("أهداف البث", "Stream goals"), "goals", "M4 19 10 12l4 3 6-8M15 7h5v5"],
+              ] as [string, string, string][]).map(([label, id, path]) => (
+                <button key={id} type="button" onClick={() => go(id)}
+                  className="flex w-full items-center gap-3 rounded-xl px-1.5 py-2.5 text-start transition hover:bg-white/[0.04]">
+                  {rowIcon(path)}
+                  <span className="flex-1 text-[14px] font-bold text-zinc-100">{label}</span>
+                  <span className="text-[16px] text-zinc-500" aria-hidden="true">{ar ? "‹" : "›"}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <section className="rounded-[24px] border border-white/10 bg-[#0d1622]/90 p-4" aria-label={L("الشبكة وسيرفر الربط", "Network and link server")}>
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-zinc-700" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"><path d="M3 3l18 18M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 3.2-2.2M12 20h.01M9.5 6.2A15 15 0 0 1 21 9" /></svg>
+              </span>
+              <span className="ms-auto shrink-0 rounded-full bg-white px-2.5 py-1 text-[10.5px] font-black text-zinc-800">{L("في الانتظار", "Waiting")}</span>
+            </div>
+            <h2 className="mt-3 text-[14.5px] font-black leading-snug">{L("الشبكة وسيرفر الربط", "Network & link server")}</h2>
+            <p className="mt-0.5 text-[11px] text-zinc-400">{L("زمن استجابة البث المباشر", "Live response time")}</p>
+            <p className="mt-5 text-[30px] font-light leading-none text-zinc-300" dir="ltr">—</p>
+            <div className="mt-3 flex items-center gap-2">
+              <p className="shrink-0 text-[11px] text-zinc-400">{L("ينشط عند بدء البث", "Activates when live")}</p>
+              <p className="flex flex-1 items-center justify-between" aria-hidden="true">
+                {Array.from({ length: 16 }, (_, i) => <span key={i} className="h-1.5 w-1.5 rounded-full bg-zinc-700" />)}
+              </p>
+            </div>
+            <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.05] px-3 py-2.5">
+              <p className="flex items-center gap-2 text-[11.5px] font-bold text-zinc-200">
+                <span className="h-2 w-2 shrink-0 rounded-full bg-zinc-400" aria-hidden="true" />
+                {L("سيرفر البث المباشر", "Live server")}
+              </p>
+              <p className="mt-1 ps-4 text-[10.5px] font-black text-emerald-400" dir="ltr">Standby Ready</p>
+            </div>
+          </section>
+
+          <section className="rounded-[24px] border border-white/10 bg-[#0d1622]/90 p-4" aria-label={L("تحليل أداء البث المباشر الفوري", "Instant live performance")}>
+            <div className="flex items-start gap-2">
+              <h2 className="flex-1 text-[14.5px] font-black leading-snug">{L("تحليل أداء البث المباشر الفوري", "Instant live performance")}</h2>
+              <button type="button" onClick={() => go("live-summaries")} aria-label={L("فتح ملخصات البث", "Open stream summaries")}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/15 text-zinc-300">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" /></svg>
+              </button>
+            </div>
+            <div className="mt-4 flex items-end gap-2.5" dir="ltr">
+              <span className="text-[44px] font-light leading-none text-white">0</span>
+              <span className="pb-1 text-[11px] leading-tight text-zinc-400">Events<br />this minute</span>
+              <span className="ms-auto rounded-full bg-amber-400 px-2.5 py-1 text-[10.5px] font-black text-black">{L("بث هادئ", "Quiet")}</span>
+            </div>
+            <div className="mt-6 flex items-end justify-between px-0.5" aria-hidden="true">
+              {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => (
+                <span key={i} className="flex flex-col items-center gap-1.5">
+                  <span className={`h-2 w-2 rounded-full ${i === today ? "bg-amber-400 shadow-[0_0_10px_rgba(251,191,36,.9)]" : "bg-zinc-600"}`} />
+                  <span className="text-[9.5px] font-bold text-zinc-500">{d}</span>
+                </span>
+              ))}
+            </div>
+          </section>
+        </div>
+
+        <section className="rounded-[24px] border border-white/10 bg-[#0d1622]/90 p-5" aria-label={L("إعداد الاتصال", "Connection setup")}>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="text-[17px] font-black">{L("إعداد الاتصال", "Connection setup")}</h2>
+            <span className="rounded-full border border-white/15 bg-white/[0.05] px-3 py-1 text-[10.5px] font-black tracking-wider text-zinc-300" dir="ltr">TIKTOK LIVE API</span>
+            <span className="ms-auto rounded-full border border-white/15 px-3 py-1.5 text-[11px] font-black text-zinc-200">{L("جاهز للربط", "Ready to link")}</span>
+          </div>
+          <div className="mt-4 flex items-center gap-3 rounded-[20px] border border-white/[0.08] bg-white/[0.03] p-3.5">
+            <div className="flex shrink-0" dir="ltr">
+              {([["T", "kick", L("ربط TikTok", "Link TikTok")], ["K", "kick", L("ربط Kick", "Link Kick")], ["@", "bio", L("صفحة البايو", "Bio page")]] as [string, string, string][]).map(([ch, id, label], i) => (
+                <button key={ch} type="button" onClick={() => go(id)} aria-label={label}
+                  className={`flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#0d1622] text-[14px] font-black ${i === 2 ? "bg-zinc-500 text-white" : "bg-zinc-100 text-zinc-800"} ${i > 0 ? "-ms-3" : ""}`}>{ch}</button>
+              ))}
+            </div>
+            <button type="button" onClick={() => go("desktop")}
+              className="ms-auto h-11 shrink-0 rounded-full bg-[#1c1a17] px-5 text-[13.5px] font-black text-zinc-100 shadow-[inset_0_1px_0_rgba(255,255,255,.14)]">
+              {L("حمّل تطبيق الكمبيوتر", "Download desktop app")}
+            </button>
+          </div>
+        </section>
+
+        <section className="overflow-hidden rounded-[24px] border border-sky-400/20 p-5"
+          style={{ background: "linear-gradient(160deg, #12283d 0%, #0a1626 55%, #070d18 100%)" }}
+          aria-label={L("أهلاً 2027", "Welcome 2027")}>
+          <div className="flex items-center gap-2">
+            <h2 className="text-[17px] font-black">{L("أهلاً 2027", "Welcome 2027")}</h2>
+            <span className="ms-auto flex items-center gap-1.5 text-[11.5px] font-bold text-sky-300">
+              <span aria-hidden="true">✦</span>{L("تحديث جديد", "New update")}
+            </span>
+          </div>
+          <div className="mt-4 flex items-center gap-3.5">
+            <img src={logoImg} alt="Tik Fynum" className="h-14 w-14 shrink-0 rounded-2xl object-cover shadow-[0_10px_28px_rgba(167,139,250,.45)]" />
+            <div className="min-w-0">
+              <p className="text-[15.5px] font-black">{L("معاً TikTok و Kick", "TikTok & Kick together")}</p>
+              <p className="mt-0.5 text-[12.5px] leading-relaxed text-zinc-400">{L("اربط قناتك وابدأ البث بتصاميم وتنبيهات فورية.", "Link your channel and go live with instant designs and alerts.")}</p>
+            </div>
+          </div>
+          <button type="button" aria-label={L("نسخ كود الخصم welcome20", "Copy discount code welcome20")}
+            onClick={async () => { try { await navigator.clipboard.writeText("welcome20"); } catch { /* clipboard may be blocked */ } setCopied("welcome20"); window.setTimeout(() => setCopied(""), 1600); }}
+            className="mt-4 flex w-full items-center gap-3 rounded-2xl border border-sky-400/20 bg-sky-400/[0.07] px-4 py-3 text-start">
+            <span className="flex-1 text-[12.5px] font-bold text-zinc-200">
+              {L("خصم 20% بمناسبة 2027 — وكل المزايا مجانية هلق", "20% off for 2027 — and every feature is free right now")}
+            </span>
+            <span className="shrink-0 rounded-full border border-emerald-400/50 bg-emerald-400/15 px-3 py-1 text-[11.5px] font-black text-emerald-300" dir="ltr">
+              {copied === "welcome20" ? L("اننسخ ✓", "Copied ✓") : "welcome20"}
+            </span>
           </button>
         </section>
 
-        <section className="rounded-[24px] border border-white/10 bg-white/[0.03] p-5" aria-label={L("ابدأ هنا", "Start here")}>
-          <h2 className="text-[18px] font-black italic tracking-tight">{L("ابدأ هنا", "Start here")}</h2>
-          <ol className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-            {([
-              [L("اربط قناتك", "Connect your channel"), "kick"],
-              [L("اختر تركيبة", "Pick an overlay"), "leaderboards"],
-              [L("خصّص التصميم", "Customize the design"), "stream-design"],
-              [L("انسخ الرابط لبثك", "Copy the link to your stream"), "widgets"],
-            ] as [string, string][]).map(([label, id], i) => (
-              <li key={id}>
-                <button type="button" onClick={() => go(id)} className="flex w-full items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3.5 text-start transition hover:border-sky-400/40">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sky-400 text-[14px] font-black text-black">{i + 1}</span>
-                  <span className="text-[14px] font-bold">{label}</span>
-                </button>
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        <section className="rounded-[24px] border border-white/10 bg-white/[0.03] p-5" aria-label={L("إجراءات سريعة", "Quick actions")}>
-          <h2 className="text-[18px] font-black italic tracking-tight">{L("إجراءات سريعة", "Quick actions")}</h2>
-          <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-            {["leaderboards","goals","alerts","widgets","games","tts","chatbot","song-requests"].map((id) => {
-              const p = ALL_PAGES.find((x) => x.id === id)!;
-              return (
-                <button key={id} type="button" onClick={() => go(id)}
-                  className="rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-4 text-center transition hover:border-sky-400/40">
-                  <span className="flex justify-center"><PageIcon id={p.id} size={46} /></span>
-                  <span className="mt-1.5 block text-[13px] font-black">{L(p.ar, p.en)}</span>
-                </button>
-              );
-            })}
+        <section className="rounded-[24px] border border-white/10 bg-[#0d1622]/90 p-5" aria-label={L("البث المباشر الفوري", "Instant live feed")}>
+          <div className="flex items-center gap-2">
+            <h2 className="text-[17px] font-black">{L("البث المباشر الفوري", "Instant live feed")}</h2>
+            <span className="ms-auto text-[15px] font-bold text-zinc-300" dir="ltr">0/8</span>
+          </div>
+          <div className="flex min-h-[240px] flex-col items-center justify-center text-center">
+            <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="text-zinc-600" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" /></svg>
+            <p className="mt-3 text-[13.5px] font-medium text-zinc-500" dir="ltr">No events yet</p>
+            <p className="mt-1 max-w-[300px] text-[12.5px] leading-relaxed text-zinc-500">
+              {L("لسا ما في أحداث — بتظهر هون أول ما يبدأ بث مربوط.", "Events appear here as soon as a linked stream goes live.")}
+            </p>
           </div>
         </section>
-
-        <div className="grid gap-4 lg:grid-cols-2">
-          <section className="rounded-[24px] border border-white/10 bg-white/[0.03] p-5" aria-label={L("أداء البث", "Stream performance")}>
-            <h2 className="text-[18px] font-black italic tracking-tight">{L("أداء البث", "Stream performance")}</h2>
-            <p className="mt-2 text-[13.5px] leading-relaxed text-zinc-400">
-              {L("جلسات البث وأرقامها بتظهر هون بعد ربط القناة وبدء البث. أحداث TikTok الحية ناطرة الموافقة الرسمية.", "Stream sessions and numbers appear here after connecting your channel and going live. Live TikTok events await official approval.")}
-            </p>
-          </section>
-          <section className="rounded-[24px] border border-white/10 bg-white/[0.03] p-5" aria-label={L("أفضل المهدين", "Top gifters")}>
-            <h2 className="text-[18px] font-black italic tracking-tight">{L("أفضل المهدين", "Top gifters")}</h2>
-            <div className="mt-3 flex gap-2">
-              {[L("اليوم", "Today"), L("7 أيام", "7 days"), L("30 يوم", "30 days")].map((t, i) => (
-                <button key={t} type="button" onClick={() => setGiftPeriod(i)} aria-pressed={giftPeriod === i}
-                  className={`rounded-full px-4 py-2 text-[12.5px] font-black ${giftPeriod === i ? "bg-sky-400 text-black" : "bg-white/10 text-zinc-300"}`}>{t}</button>
-              ))}
-            </div>
-            <p className="mt-3 text-[13.5px] text-zinc-400">{L("لسا ما في بيانات هدايا — بتظهر بعد أول بث مربوط.", "No gift data yet — it appears after your first connected stream.")}</p>
-          </section>
-        </div>
       </main>
     );
   };
@@ -1389,12 +1588,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
             </section>
           )}
           {page === "home" ? homePage() : page === "goals" ? goalsPage() : page === "leaderboards" ? leaderboardsPage() : page === "games" || page === "games-store" ? gamesPage(current) : toolPage(current)}
-          <div className="fixed bottom-safe-offset-5 end-4 z-30 flex flex-col gap-2.5">
-            <button type="button" onClick={() => onSupport?.()} aria-label={L("المساعد", "Assistant")}
-              className="flex h-12 w-12 items-center justify-center rounded-full bg-sky-400 text-[20px] shadow-[0_12px_30px_rgba(56,189,248,.45)]">💬</button>
-            <button type="button" onClick={() => onSupport?.()} aria-label={L("ديسكورد — قريباً، افتح الدعم", "Discord — coming soon, open support")}
-              className="flex h-12 w-12 items-center justify-center rounded-full bg-[#5865f2] text-[18px] text-white shadow-[0_12px_30px_rgba(88,101,242,.45)]">🎧</button>
-          </div>
+          
         </div>
       </div>
     </div>

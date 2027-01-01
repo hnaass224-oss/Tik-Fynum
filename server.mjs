@@ -328,7 +328,24 @@ const actions = {
             signal: AbortSignal.timeout(10000),
           });
           if (!res.ok) {
-            tiktok = { status: res.status === 404 ? "not_found" : "error", authorName: null };
+            try {
+              const page = await fetch(`https://www.tiktok.com/@${ttUser}`, {
+                headers: { "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36" },
+                signal: AbortSignal.timeout(10000),
+              });
+              const html = await page.text();
+              const code = html.match(/"statusCode":(\d+)/)?.[1];
+              const uid = html.match(/"uniqueId":"([^"]+)"/)?.[1];
+              if (code === "0" && uid?.toLowerCase() === ttUser.toLowerCase()) {
+                tiktok = { status: "ok", authorName: ttUser };
+              } else if (code === "10221") {
+                tiktok = { status: "not_found", authorName: null };
+              } else {
+                tiktok = { status: "error", authorName: null };
+              }
+            } catch {
+              tiktok = { status: "error", authorName: null };
+            }
           } else {
             const d = await res.json();
             tiktok = { status: "ok", authorName: d.author_name ?? ttUser };
