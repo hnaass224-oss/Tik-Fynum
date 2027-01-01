@@ -21,8 +21,8 @@ type Data = typeof DEFAULT_DATA & Record<string, unknown>;
 
 const GAMES = ["دافع عملات","مدفع هدايا","برج","سباق","ساحة معركة","كنز","سلوت","عجلة حظ","نرد","بطاقات","صيد","تعدين","مزرعة","قلعة","فضاء","زومبي","تنين","قراصنة","سيارات","كرة قدم","كرة سلة","ملاكمة","نينجا","ساحر"];
 const FLAGS = ["🇸🇦","🇪🇬","🇯🇴","🇸🇾","🇱🇧","🇮🇶","🇲🇦","🇩🇿","🇹🇳","🇰🇼","🇶🇦","🇦🇪","🇵🇸","🇾🇪","🇱🇾","🇸🇩"];
-const WIDGETS = ["قطار هدايا","قائمة داعمين","نص مخصص","صندوق تعليقات","يُشغَّل الآن","عدّاد مشاهدين","عدّ تنازلي"];
-const ALERT_TYPES = ["انضمام","هدية","متابعة","إعجاب","مشاركة","VIP"];
+const WIDGETS = ["قائمة داعمين","تلاوة قرآن","طلبات أغاني","سوشل ميديا دوّار","مشاهد روابط"];
+const ALERT_TYPES = ["انضمام","VIP","سوبرفان","متابعة","هدية","تنبيه تعليقات"];
 
 type Page = { id: string; ar: string; en: string; icon: string; designs?: number };
 const GROUPS: { ar: string; en: string; pages: Page[] }[] = [
@@ -31,14 +31,14 @@ const GROUPS: { ar: string; en: string; pages: Page[] }[] = [
     { id: "kick", ar: "Kick", en: "Kick", icon: "K" },
   ]},
   { ar: "مباشر", en: "Live", pages: [
-    { id: "live-control", ar: "تحكم مباشر", en: "Live control", icon: "●" },
+    { id: "live-viewers", ar: "مشاهدون مباشر", en: "Live viewers", icon: "👁" },
+    { id: "live-room", ar: "غرفة مباشر", en: "Live room", icon: "●" },
+    { id: "live-summaries", ar: "ملخصات بث", en: "Stream summaries", icon: "☰" },
+    { id: "live-start-alerts", ar: "تنبيهات بدء بث", en: "Stream-start alerts", icon: "🔔" },
     { id: "song-requests", ar: "طلبات أغاني", en: "Song requests", icon: "♪" },
-    { id: "tts", ar: "تنبيهات صوتية TTS", en: "TTS alerts", icon: "🔊" },
+    { id: "tts", ar: "بوت TTS", en: "TTS bot", icon: "🔊" },
     { id: "chatbot", ar: "بوت شات", en: "Chat bot", icon: "🤖" },
-    { id: "moderators", ar: "مشرفون", en: "Moderators", icon: "🛡" },
-    { id: "viewer-search", ar: "بحث مشاهد", en: "Viewer search", icon: "⌕" },
-    { id: "performance", ar: "معالج الأداء", en: "Performance", icon: "⚡" },
-    { id: "name-search", ar: "بحث اسم", en: "Name search", icon: "Aa" },
+    { id: "sound-alerts", ar: "تنبيهات صوتية", en: "Sound alerts", icon: "♫" },
   ]},
   { ar: "تركيبات وودجت", en: "Overlays & widgets", pages: [
     { id: "leaderboards", ar: "قوائم الأوائل", en: "Leaderboards", icon: "♛", designs: 38 },
@@ -118,6 +118,13 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
   const setCfg = (id: string, part: Partial<ToolCfg>) =>
     patch({ ...data, toolTexts: { ...(data.toolTexts ?? {}), [`sec:ov-${id}`]: JSON.stringify({ ...cfgOf(id), ...part }) } });
 
+  const listOf = (id: string): string[] => {
+    try { const v = JSON.parse(data.toolTexts?.[`sec:ov-${id}-list`] ?? "[]"); return Array.isArray(v) ? v.filter((x) => typeof x === "string") : []; }
+    catch { return []; }
+  };
+  const setList = (id: string, list: string[]) =>
+    patch({ ...data, toolTexts: { ...(data.toolTexts ?? {}), [`sec:ov-${id}-list`]: JSON.stringify(list.slice(0, 30)) } });
+  const [draft, setDraft] = useState("");
   const token = tokenQ.data?.token ?? "";
   const linkFor = (id: string) =>
     `${window.location.origin}${window.location.pathname}#overlay=${token}&tool=${id}`;
@@ -199,22 +206,31 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
         {p.id === "leaderboards" || p.id === "recent-events" ? (
           <div className="mt-3 space-y-1.5 text-start">
             {[1, 2, 3].map((n) => (
-              <div key={n} className="flex items-center gap-2.5 rounded-xl bg-white/[0.06] px-3 py-2">
-                {cfg.showNumber && <span className="font-black" style={{ color: cfg.color }}>{n}</span>}
-                {cfg.showAvatar && <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/15 text-[13px] font-black">T</span>}
+              <div key={n} className="flex items-center gap-2.5 px-3 py-2"
+                style={{ background: cfg.design % 3 === 0 ? "rgba(255,255,255,.06)" : cfg.design % 3 === 1 ? `linear-gradient(90deg, ${cfg.color}33, transparent)` : "transparent",
+                  borderRadius: [12, 999, 4][cfg.design % 3], border: cfg.design % 3 === 2 ? `1px solid ${cfg.color}66` : undefined }}>
+                {cfg.showNumber && <span className="flex h-7 w-7 items-center justify-center font-black"
+                  style={{ color: cfg.design % 2 ? "#000" : cfg.color, background: cfg.design % 2 ? cfg.color : "transparent", borderRadius: cfg.design % 2 ? 999 : 6 }}>{n}</span>}
+                {cfg.showAvatar && <span className="flex h-8 w-8 items-center justify-center bg-white/15 text-[13px] font-black"
+                  style={{ borderRadius: [999, 8, 2][cfg.design % 3] }}>T</span>}
                 <span className="font-bold text-white">Test User</span>
                 <span className="ms-auto text-zinc-400" dir="ltr">{(4 - n) * 1250} ♥</span>
               </div>
             ))}
           </div>
-        ) : p.id === "goals" ? (
-          <div className="mt-3">
-            <div className="h-4 overflow-hidden rounded-full bg-white/12">
-              <div className="h-full rounded-full transition-all" style={{ width: "62%", background: cfg.color }} />
+        ) : p.id === "goals" ? (() => {
+          const g = (((data as { goalList?: { title: string; current: number; target: number; color: string }[] }).goalList) ?? [])[0];
+          const cur = g?.current ?? 0; const tgt = g?.target ?? 1000;
+          return (
+            <div className="mt-3">
+              <p className="font-black text-white">{g?.title ?? L("هدفك الأول", "Your first goal")}</p>
+              <div className="mt-2 h-4 overflow-hidden rounded-full bg-white/12">
+                <div className="h-full rounded-full transition-all" style={{ width: `${Math.min(100, (cur / Math.max(1, tgt)) * 100)}%`, background: g?.color ?? cfg.color }} />
+              </div>
+              <p className="mt-2 font-black text-white" dir="ltr">{cur.toLocaleString()} / {tgt.toLocaleString()}</p>
             </div>
-            <p className="mt-2 font-black text-white" dir="ltr">620 / 1,000</p>
-          </div>
-        ) : p.id === "country-pride" ? (
+          );
+        })() : p.id === "country-pride" ? (
           <p className="mt-2 text-[34px] leading-relaxed">{FLAGS.slice(0, 8).join(" ")}</p>
         ) : (
           <p className="mt-2 font-bold text-white">{L("معاينة توضيحية — بتشتغل شفافة فوق بثك", "Demo preview — runs transparent over your stream")}</p>
@@ -254,13 +270,121 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
               ))}
             </div>
           )}
+
+          {p.id === "stream-design" && (
+            <div className="mt-4 space-y-3">
+              <p className="text-[13px] font-bold text-zinc-300">{L("براندنغ — 7 تصاميم", "Branding — 7 designs")}</p>
+              <div className="flex flex-wrap gap-2">
+                {[L("مداري ثلاثي","Orbital 3D"),L("قائمة مكدسة","Stacked menu"),L("انزلاق","Slide"),L("لوحة بث","Stream panel"),L("سكة نيون","Neon rail"),L("عدّاد","Counter"),L("بسيط","Minimal")].map((t, i) => (
+                  <button key={t} type="button" onClick={() => setCfg(p.id, { design: i, title: t })}
+                    className={`rounded-full px-4 py-2 text-[13px] font-black ${cfg.design === i ? "bg-[#bfff3c] text-black" : "bg-white/10 text-white"}`}>{t}</button>
+                ))}
+              </div>
+              <p className="text-[13px] font-bold text-zinc-300">{L("عناصر القائمة (حتى 10)", "Menu items (up to 10)")}</p>
+              <div className="flex flex-wrap gap-2">
+                {listOf(p.id).map((item, i) => (
+                  <span key={`${item}-${i}`} className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-[13px] font-bold">
+                    {item}
+                    <button type="button" aria-label={`${L("حذف", "Remove")} ${item}`} onClick={() => setList(p.id, listOf(p.id).filter((_, j) => j !== i))} className="text-red-300">✕</button>
+                  </span>
+                ))}
+              </div>
+              <div className="flex gap-2">
+                <input value={draft} onChange={(e) => setDraft(e.target.value)} aria-label={L("عنصر قائمة جديد", "New menu item")}
+                  placeholder={L("عنصر جديد…", "New item…")}
+                  className="min-w-0 flex-1 rounded-xl border border-white/15 bg-black/40 px-3 py-2.5 text-[14px] text-white" />
+                <button type="button" disabled={!draft.trim() || listOf(p.id).length >= 10}
+                  onClick={() => { setList(p.id, [...listOf(p.id), draft.trim()]); setDraft(""); }}
+                  className="shrink-0 rounded-xl bg-[#bfff3c] px-4 text-[13px] font-black text-black disabled:opacity-40">+ {L("إضافة", "Add")}</button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {[L("خلفيات","Backgrounds"),L("ملاحظات بث","Stream notes"),L("قلوب صاعدة","Rising hearts"),L("قلوب أعلام","Flag hearts"),L("تأثيرات شاشة","Screen effects"),L("شاشات انتظار","Waiting screens")].map((t) => (
+                  <button key={t} type="button" onClick={() => setCfg(p.id, { title: t })}
+                    className="rounded-full border border-white/20 px-4 py-2 text-[13px] font-bold text-white">{t}</button>
+                ))}
+              </div>
+            </div>
+          )}
+          {(p.id === "song-requests" || p.id === "chatbot" || p.id === "moderators" || p.id === "rewards" || p.id === "sound-alerts") && (
+            <div className="mt-4 space-y-2">
+              <p className="text-[13px] font-bold text-zinc-300">
+                {p.id === "song-requests" ? L("قائمة الانتظار", "Queue") : p.id === "chatbot" ? L("أوامر الشات", "Chat commands") : p.id === "sound-alerts" ? L("أوامر التنبيهات الصوتية", "Sound alert commands") : p.id === "rewards" ? L("المكافآت", "Rewards") : L("المشرفون", "Moderators")}
+              </p>
+              {listOf(p.id).map((item, i) => (
+                <div key={`${item}-${i}`} className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5">
+                  <span className="font-bold">{item}</span>
+                  <button type="button" aria-label={`${L("حذف", "Remove")} ${item}`} onClick={() => setList(p.id, listOf(p.id).filter((_, j) => j !== i))}
+                    className="ms-auto rounded-lg bg-red-500/15 px-3 py-1.5 text-[12px] font-black text-red-300">{L("حذف", "Remove")}</button>
+                </div>
+              ))}
+              <div className="flex gap-2">
+                <input value={draft} onChange={(e) => setDraft(e.target.value)} aria-label={L("إضافة جديد", "Add new")}
+                  placeholder={p.id === "chatbot" || p.id === "sound-alerts" ? "!command" : L("اسم جديد…", "New name…")} dir="auto"
+                  className="min-w-0 flex-1 rounded-xl border border-white/15 bg-black/40 px-3 py-2.5 text-[14px] text-white" />
+                <button type="button" disabled={!draft.trim()}
+                  onClick={() => { setList(p.id, [...listOf(p.id), draft.trim()]); setDraft(""); }}
+                  className="shrink-0 rounded-xl bg-[#bfff3c] px-4 text-[13px] font-black text-black disabled:opacity-40">+ {L("إضافة", "Add")}</button>
+              </div>
+            </div>
+          )}
+          {p.id === "tts" && (
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button type="button" onClick={() => {
+                try { const u = new SpeechSynthesisUtterance(ar ? "أهلاً فيك في بث Tik Fynum" : "Welcome to the Tik Fynum stream"); u.lang = ar ? "ar-SA" : "en-US"; speechSynthesis.speak(u); } catch { /* no speech */ }
+              }} className="h-11 rounded-xl bg-[#bfff3c] px-6 text-[14px] font-black text-black">🔊 {L("جرّب الصوت", "Test voice")}</button>
+            </div>
+          )}
+          {p.id === "gift-video" && (
+            <ol className="mt-4 grid gap-2.5 sm:grid-cols-3">
+              {[L("١. اختر الهدية", "1. Pick the gift"), L("٢. ارفع فيديو أو اختر تصميماً", "2. Upload a video or pick a design"), L("٣. احفظ وانسخ الرابط", "3. Save and copy the link")].map((t) => (
+                <li key={t} className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-[13.5px] font-bold">{t}</li>
+              ))}
+            </ol>
+          )}
+          {p.id === "bio" && (
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <label className="block"><span className="mb-1.5 block text-[13px] font-bold text-zinc-300">{L("اسم المستخدم", "Username")}</span>
+                <input value={data.bio.username} dir="ltr" aria-label={L("اسم المستخدم", "Username")}
+                  onChange={(e) => patch({ ...data, bio: { ...data.bio, username: e.target.value.replace(/^@/, "") } })}
+                  className="w-full rounded-xl border border-white/15 bg-black/40 px-3 py-2.5 text-[14px] text-white" /></label>
+              <label className="block"><span className="mb-1.5 block text-[13px] font-bold text-zinc-300">{L("الاسم المعروض", "Display name")}</span>
+                <input value={data.bio.displayName} aria-label={L("الاسم المعروض", "Display name")}
+                  onChange={(e) => patch({ ...data, bio: { ...data.bio, displayName: e.target.value } })}
+                  className="w-full rounded-xl border border-white/15 bg-black/40 px-3 py-2.5 text-[14px] text-white" /></label>
+              <label className="block sm:col-span-2"><span className="mb-1.5 block text-[13px] font-bold text-zinc-300">{L("نبذة", "Bio")}</span>
+                <input value={data.bio.bio} aria-label={L("نبذة", "Bio")}
+                  onChange={(e) => patch({ ...data, bio: { ...data.bio, bio: e.target.value } })}
+                  className="w-full rounded-xl border border-white/15 bg-black/40 px-3 py-2.5 text-[14px] text-white" /></label>
+            </div>
+          )}
+          {(p.id === "kick" || p.id === "live-room" || p.id === "live-viewers") && (
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <label className="block"><span className="mb-1.5 block text-[13px] font-bold text-zinc-300">TikTok @</span>
+                <input value={data.tiktokUsername} dir="ltr" aria-label="TikTok username"
+                  onChange={(e) => patch({ ...data, tiktokUsername: e.target.value.replace(/^@/, "") })}
+                  className="w-full rounded-xl border border-white/15 bg-black/40 px-3 py-2.5 text-[14px] text-white" /></label>
+              <label className="block"><span className="mb-1.5 block text-[13px] font-bold text-zinc-300">Kick @</span>
+                <input value={data.kickUsername} dir="ltr" aria-label="Kick username"
+                  onChange={(e) => patch({ ...data, kickUsername: e.target.value.replace(/^@/, "") })}
+                  className="w-full rounded-xl border border-white/15 bg-black/40 px-3 py-2.5 text-[14px] text-white" /></label>
+              <p className="text-[12.5px] text-zinc-400 sm:col-span-2">{L("بينحفظ تلقائياً. حالة Kick الحية بتظهر بعد الربط؛ أحداث TikTok ناطرة الموافقة الرسمية.", "Saved automatically. Kick live status shows after linking; TikTok events await official approval.")}</p>
+            </div>
+          )}
           {p.id === "goals" && (
             <div className="mt-4 space-y-2">
               {(((data as { goalList?: { id: string; type: string; title: string; current: number; target: number; style: string; color: string }[] }).goalList) ?? []).map((g) => (
                 <div key={g.id} className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
                   <div className="flex items-center gap-2">
                     <span className="font-black">{g.title}</span>
-                    <span className="text-[12px] text-zinc-400" dir="ltr">{g.current.toLocaleString()} / {g.target.toLocaleString()}</span>
+                    <span className="flex items-center gap-1 text-[12px] text-zinc-400" dir="ltr">
+                      <input type="number" aria-label={L("القيمة الحالية", "Current value")} value={g.current} min={0}
+                        onChange={(e) => patch({ ...data, goalList: (((data as { goalList?: { id: string }[] }).goalList) ?? []).map((x) => x.id === g.id ? { ...x, current: Math.max(0, Number(e.target.value) || 0) } : x) } as Data)}
+                        className="w-20 rounded-lg border border-white/15 bg-black/40 px-2 py-1 text-white" />
+                      /
+                      <input type="number" aria-label={L("قيمة الهدف", "Goal target")} value={g.target} min={1}
+                        onChange={(e) => patch({ ...data, goalList: (((data as { goalList?: { id: string }[] }).goalList) ?? []).map((x) => x.id === g.id ? { ...x, target: Math.max(1, Number(e.target.value) || 1) } : x) } as Data)}
+                        className="w-20 rounded-lg border border-white/15 bg-black/40 px-2 py-1 text-white" />
+                    </span>
                     <button type="button" aria-label={L("حذف الهدف", "Delete goal")}
                       onClick={() => patch({ ...data, goalList: (((data as { goalList?: unknown[] }).goalList) ?? []).filter((x) => (x as { id: string }).id !== g.id) } as Data)}
                       className="ms-auto rounded-lg bg-red-500/15 px-3 py-1.5 text-[12px] font-black text-red-300">{L("حذف", "Delete")}</button>
@@ -498,8 +622,10 @@ export function OverlayPage({ token, tool }: { token: string; tool: string }) {
   }, []);
   return (
     <div dir="rtl" className="flex min-h-dvh items-center justify-center bg-transparent p-6">
-      <div className="w-full max-w-[420px] rounded-2xl border p-5 text-center"
-        style={{ borderColor: cfg.color, background: `rgba(10,10,14,${cfg.opacity / 100})`, fontSize: cfg.font }}>
+      <div className="w-full max-w-[420px] border p-5 text-center"
+        style={{ borderColor: cfg.color, borderWidth: 1 + (cfg.design % 3), borderRadius: [16, 28, 6, 999][cfg.design % 4],
+          background: cfg.design % 4 === 1 ? `linear-gradient(135deg, ${cfg.color}44, rgba(10,10,14,${cfg.opacity / 100}))` : `rgba(10,10,14,${cfg.opacity / 100})`,
+          fontSize: cfg.font, boxShadow: cfg.design % 2 ? `0 0 34px ${cfg.color}66` : undefined }}>
         <p className="font-black" style={{ color: cfg.color }}>{cfg.title || p?.ar || "Tik Fynum"}</p>
         {(tool === "leaderboards" || tool === "recent-events") ? (
           <div className="mt-3 space-y-1.5 text-start">
@@ -511,14 +637,19 @@ export function OverlayPage({ token, tool }: { token: string; tool: string }) {
               </div>
             ))}
           </div>
-        ) : tool === "goals" ? (
-          <div className="mt-3">
-            <div className="h-4 overflow-hidden rounded-full bg-white/15">
-              <div className="h-full rounded-full" style={{ width: "62%", background: cfg.color }} />
+        ) : tool === "goals" ? (() => {
+          const g = (q.data?.state?.goalList ?? [])[0];
+          const cur = g?.current ?? 0; const tgt = g?.target ?? 1000;
+          return (
+            <div className="mt-3">
+              {g?.title && <p className="font-black text-white">{g.title}</p>}
+              <div className="mt-2 h-4 overflow-hidden rounded-full bg-white/15">
+                <div className="h-full rounded-full" style={{ width: `${Math.min(100, (cur / Math.max(1, tgt)) * 100)}%`, background: g?.color ?? cfg.color }} />
+              </div>
+              <p className="mt-2 font-black text-white" dir="ltr">{cur.toLocaleString()} / {tgt.toLocaleString()}</p>
             </div>
-            <p className="mt-2 font-black text-white" dir="ltr">620 / 1,000</p>
-          </div>
-        ) : (
+          );
+        })() : (
           <p className="mt-2 font-bold text-white">Tik Fynum</p>
         )}
       </div>
