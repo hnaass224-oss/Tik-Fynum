@@ -987,7 +987,7 @@ export function Dashboard({
   const cardSettings = (key: string) => parseCardSettings(data?.toolTexts[`ovset:${key}`]);
   const saveCardSettings = (key: string, values: Record<string, string | number | boolean>) => {
     if (!data) return;
-    patch({ toolTexts: { ...data.toolTexts, [`ovset:${key}`]: JSON.stringify(values) } });
+    patch({ toolTexts: { ...data.toolTexts, [`ovset:${key}`]: JSON.stringify({ ...cardSettings(key), ...values }) } });
     setSettingsCard(null);
   };
   const statsQuery = useQuery({

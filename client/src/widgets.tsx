@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import kingImg from "./assets/king";
+import redRoseFrameImg from "./assets/red-rose-frame";
 
 /* Interaction-link widgets (all artwork drawn in code, original to Tik Fynum). */
 
@@ -679,6 +680,7 @@ export function parseCardSettings(raw: string | undefined): CardSettings {
 
 export const LIKE_DESIGNS: CardDesign[] = [
   { key: "glassheart", ar: "قلب الزجاج", en: "Glass heart" },
+  { key: "redrose", ar: "إطار الورد الأحمر", en: "Red rose frame" },
   { key: "livenotify", ar: "إشعار لايف", en: "Live notice" },
   { key: "polaroid", ar: "صورة بولارويد", en: "Polaroid" },
   { key: "neonheart", ar: "نيون القلب", en: "Neon heart" },
@@ -722,6 +724,29 @@ function Avatar({ size, ring }: { size: number; ring: string }) {
 export function LastLikeDesign({ lang, variant, name, demo }: { lang: "ar" | "en"; variant?: string; name: string; demo: boolean }) {
   const ar = lang === "ar";
   const display = demo ? "Test User" : name || "Test User";
+  if (variant === "redrose") {
+    return (
+      <div className="widget-rise flex flex-col items-center" dir={ar ? "rtl" : "ltr"}>
+        <div className="relative h-[280px] w-[280px] max-w-full">
+          <span className="absolute inset-0 flex items-center justify-center">
+            <Avatar size={150} ring="#f43f5e" />
+          </span>
+          <img
+            src={redRoseFrameImg}
+            alt=""
+            className="widget-floaty absolute inset-0 h-full w-full object-contain"
+            style={{ filter: "drop-shadow(0 14px 34px rgba(225,29,72,0.55))" }}
+          />
+          <span className="absolute bottom-1 end-1 flex h-16 w-16 flex-col items-center justify-center rounded-full bg-gradient-to-b from-rose-400 to-red-600 text-white shadow-[0_10px_28px_rgba(225,29,72,0.75)]">
+            <span className="text-[19px] font-black leading-none">24</span>
+            <span className="text-[11px] font-bold">{ar ? "إعجاب ♥" : "likes ♥"}</span>
+          </span>
+        </div>
+        <p className="relative z-10 -mt-6 rounded-full bg-gradient-to-l from-red-500 via-rose-500 to-red-500 px-10 py-2 text-[19px] font-black text-white shadow-[0_12px_32px_rgba(225,29,72,0.6)]">{display}</p>
+        <p className="mt-2.5 text-[16px] font-bold text-white" style={{ textShadow: "0 2px 14px rgba(225,29,72,0.9)" }}>{ar ? "أرسل إعجاب ♥" : "sent a like ♥"}</p>
+      </div>
+    );
+  }
   if (variant === "livenotify") {
     return (
       <div className="widget-rise flex items-center gap-3 rounded-full border border-pink-400/50 bg-black/70 py-2 pe-6 ps-2 shadow-[0_0_34px_rgba(244,114,182,0.45)]" dir={ar ? "rtl" : "ltr"}>
