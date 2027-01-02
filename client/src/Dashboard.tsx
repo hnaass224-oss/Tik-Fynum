@@ -2090,18 +2090,13 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
     const femaleHints = /female|woman|zira|aria|jenny|samantha|karen|moira|fiona|veena|lekha|amira|salma|laila|layla|hoda|mariam|fatima|aisha|elif|zeynep|filiz|katja|petra|anna|helena|lucia|paulina|monica|alice|elsa|yuki|kyoko|mei|ting|xiaoxiao|huihui|yaoyao/i;
     const maleHints = /male|man|david|daniel|alex|fred|jorge|diego|thomas|yannick|emre|ahmet|mustafa|hamid|tariq|maged|naayf|shakir|finn|conrad|stefan|otoya|ichiro|yunyang|kangkang/i;
     const langNames: Record<string, [string, string]> = {
-      ar: ["عربي", "Arabic"], en: ["إنجليزي", "English"], tr: ["تركي", "Turkish"], de: ["ألماني", "German"],
-      fr: ["فرنسي", "French"], es: ["إسباني", "Spanish"], it: ["إيطالي", "Italian"], pt: ["برتغالي", "Portuguese"],
-      ru: ["روسي", "Russian"], ja: ["ياباني", "Japanese"], ko: ["كوري", "Korean"], zh: ["صيني", "Chinese"],
-      hi: ["هندي", "Hindi"], nl: ["هولندي", "Dutch"], pl: ["بولندي", "Polish"], sv: ["سويدي", "Swedish"],
+      ar: ["عربي", "Arabic"], en: ["إنجليزي", "English"], tr: ["تركي", "Turkish"],
     };
     const sampleFor = (lang: string) => lang.startsWith("ar") ? "أهلاً فيكم ببث Tik Fynum، هذا صوتي الحقيقي من جهازك"
       : lang.startsWith("tr") ? "Tik Fynum yayınına hoş geldiniz, bu cihazınızdaki gerçek sesim"
-      : lang.startsWith("de") ? "Willkommen im Tik Fynum Stream, das ist meine echte Stimme von deinem Gerät"
-      : lang.startsWith("fr") ? "Bienvenue sur le stream Tik Fynum, voici ma vraie voix"
-      : lang.startsWith("es") ? "Bienvenidos al stream de Tik Fynum, esta es mi voz real"
       : "Welcome to the Tik Fynum stream, this is my real voice from your device";
     const voices: Voice[] = ttsDeviceVoices
+      .filter((dv) => ["ar", "en", "tr"].includes(dv.lang.slice(0, 2).toLowerCase()))
       .map((dv) => {
         const q = qualityOf(dv.name);
         const code = dv.lang.slice(0, 2).toLowerCase();
@@ -2218,8 +2213,8 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
             <div className="min-w-[220px] flex-1">
               <h1 className="text-[30px] font-black italic tracking-tight sm:text-[36px]">{L("بوت TTS", "TTS bot")}</h1>
               <p className="mt-1 text-[14px] leading-relaxed text-zinc-300">
-                {L("يقرأ تعليقات جمهور TikTok وKick بصوت عالٍ عند ربط الشات، بأصوات عربية وإنجليزية وتركية وألمانية — بلا رصيد أحرف، كل شي مجاني ومحفوظ.",
-                  "Reads your TikTok and Kick chat aloud in Arabic, English, Turkish and German voices — no character credits, all free and saved.")}
+                {L("يقرأ تعليقات جمهور TikTok وKick بصوت عالٍ عند ربط الشات، بأصوات عربية وإنجليزية وتركية حقيقية — بلا رصيد أحرف، كل شي مجاني ومحفوظ.",
+                  "Reads your TikTok and Kick chat aloud in real Arabic, English and Turkish voices — no character credits, all free and saved.")}
               </p>
             </div>
             <span className="rounded-full bg-cyan-300 px-3.5 py-1.5 text-[11.5px] font-black text-black shadow-[0_0_26px_rgba(103,232,249,.55)]">{L("مجاني بلا حدود", "Free, unlimited")}</span>
@@ -2239,12 +2234,12 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
         <section className="tf-tts-card rounded-[26px] p-5" aria-label={L("مكتبة الأصوات", "Voice library")}>
           <h2 className="tf-tts-h text-[19px] font-black">{L("مكتبة الأصوات الحقيقية", "Real voice library")} ({voices.length})</h2>
           <p className="mt-1 text-[12.5px] leading-relaxed text-zinc-400">
-            {L("هذه أصوات جهازك الفعلية بأسمائها الحقيقية، الأجود أولاً (Natural/Neural/Premium). الجودة والواقعية حسب أصوات جهازك — كل ما كان صوت الجهاز أجود، كان النطق أقرب للحقيقي.",
-              "These are your device's actual voices with their real names, best first (Natural/Neural/Premium). Quality and realism depend on your device voices — the better the device voice, the more human it sounds.")}
+            {L("أصوات حقيقية من جهازك بس عربي وإنجليزي وتركي، بأسمائها الفعلية والأجود أولاً (Natural/Neural/Premium). الجودة والواقعية حسب أصوات جهازك — كل ما كان صوت الجهاز أجود، كان النطق أقرب للحقيقي.",
+              "Real voices from your device, Arabic, English and Turkish only, with their actual names, best first (Natural/Neural/Premium). Quality and realism depend on your device voices — the better the device voice, the more human it sounds.")}
           </p>
           {voices.length === 0 && (
             <div className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl border border-dashed border-cyan-300/30 bg-cyan-500/[0.07] p-4">
-              <p className="flex-1 text-[13px] text-zinc-300">{L("لسا ما تحمّلت أصوات الجهاز — اضغط تحديث، أو جرّب من متصفح ثاني.", "Device voices have not loaded yet — tap refresh, or try another browser.")}</p>
+              <p className="flex-1 text-[13px] text-zinc-300">{L("لسا ما تحمّلت أصوات عربية/إنجليزية/تركية من جهازك — اضغط تحديث، أو جرّب من متصفح ثاني.", "No Arabic/English/Turkish device voices loaded yet — tap refresh, or try another browser.")}</p>
               <button type="button" onClick={() => { try { setTtsDeviceVoices(speechSynthesis.getVoices()); } catch { /* noop */ } }}
                 className="rounded-xl bg-cyan-500/25 px-4 py-2.5 text-[13px] font-black text-cyan-100">{L("تحديث الأصوات", "Refresh voices")}</button>
             </div>
