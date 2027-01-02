@@ -289,7 +289,7 @@ const actions = {
     const kickUser = String(kickUsername ?? "").replace(/^@/, "");
     if (kickUser) {
       if (!valid(kickUser)) {
-        kick = { status: "invalid", username: null, followers: null, live: false, viewers: null, title: null };
+        kick = { status: "invalid", username: null, followers: null, live: false, viewers: null, title: null, verified: false, category: null, startedAt: null };
       } else {
         try {
           const res = await fetch(`https://kick.com/api/v2/channels/${encodeURIComponent(kickUser)}`, {
@@ -297,22 +297,28 @@ const actions = {
             signal: AbortSignal.timeout(10000),
           });
           if (res.status === 404) {
-            kick = { status: "not_found", username: null, followers: null, live: false, viewers: null, title: null };
+            kick = { status: "not_found", username: null, followers: null, live: false, viewers: null, title: null, verified: false, category: null, startedAt: null };
           } else if (!res.ok) {
-            kick = { status: "error", username: null, followers: null, live: false, viewers: null, title: null };
+            kick = { status: "error", username: null, followers: null, live: false, viewers: null, title: null, verified: false, category: null, startedAt: null };
           } else {
             const d = await res.json();
+            const followersRaw = [d.followers_count, d.followersCount, d.followers, d.user?.followers_count]
+              .find((v) => v !== undefined && v !== null && v !== "");
+            const followersNum = followersRaw === undefined ? NaN : Number(followersRaw);
             kick = {
               status: "ok",
               username: d.user?.username ?? kickUser,
-              followers: [d.followers_count, d.followersCount, d.followers, d.user?.followers_count].find((v) => typeof v === "number") ?? null,
+              followers: Number.isFinite(followersNum) ? followersNum : null,
               live: Boolean(d.livestream?.is_live),
               viewers: typeof d.livestream?.viewer_count === "number" ? d.livestream.viewer_count : null,
               title: d.livestream?.session_title ?? null,
+              verified: Boolean(d.verified),
+              category: d.livestream?.categories?.[0]?.name ?? d.recent_categories?.[0]?.name ?? null,
+              startedAt: d.livestream?.created_at ?? null,
             };
           }
         } catch {
-          kick = { status: "error", username: null, followers: null, live: false, viewers: null, title: null };
+          kick = { status: "error", username: null, followers: null, live: false, viewers: null, title: null, verified: false, category: null, startedAt: null };
         }
       }
     }
@@ -387,9 +393,15 @@ const actions = {
         });
         if (res.ok) {
           const d = await res.json();
+          const followersNum = Number(d.followers_count);
           kickLive = {
             live: Boolean(d.livestream?.is_live),
             viewers: typeof d.livestream?.viewer_count === "number" ? d.livestream.viewer_count : null,
+            title: d.livestream?.session_title ?? null,
+            followers: Number.isFinite(followersNum) ? followersNum : null,
+            username: d.user?.username ?? kickUser,
+            category: d.livestream?.categories?.[0]?.name ?? d.recent_categories?.[0]?.name ?? null,
+            verified: Boolean(d.verified),
           };
         }
       } catch { kickLive = null; }

@@ -406,3 +406,42 @@ body {
 .tf-profile-tile { transition: transform .25s cubic-bezier(.22,1,.36,1), box-shadow .25s; }
 .tf-profile-tile:hover, .tf-profile-tile:focus-visible { transform: translateY(-4px) scale(1.04); }
 @media (prefers-reduced-motion: reduce) { .tf-marquee { animation: none; } .tf-profile-tile { transition: none; } }
+
+/* ===== Legendary Kick section ===== */
+.tf-kick-hero {
+  position: relative; isolation: isolate; overflow: hidden;
+  background:
+    radial-gradient(46% 90% at 92% 0%, rgba(83,252,24,.28), transparent 70%),
+    radial-gradient(40% 80% at 4% 110%, rgba(52,211,153,.20), transparent 70%),
+    linear-gradient(155deg, rgba(83,252,24,.10), rgba(255,255,255,.02) 48%, rgba(5,46,22,.45));
+  box-shadow: 0 30px 70px rgba(0,0,0,.55), 0 0 54px rgba(83,252,24,.20), inset 0 1px 0 rgba(255,255,255,.14);
+  backdrop-filter: blur(14px);
+}
+.tf-kick-hero::before {
+  content: ""; position: absolute; inset: -2px; z-index: -1; border-radius: 30px; padding: 2px;
+  background: conic-gradient(from var(--tf-a, 0deg), #53fc18, #34d399, #a3e635, #059669, #53fc18);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+  animation: tf-border-spin 8s linear infinite;
+  filter: drop-shadow(0 0 20px rgba(83,252,24,.5));
+}
+.tf-kick-card {
+  background: linear-gradient(155deg, rgba(83,252,24,.08), rgba(255,255,255,.02) 50%, rgba(5,46,22,.35));
+  box-shadow: 0 26px 64px rgba(0,0,0,.55), 0 0 40px rgba(83,252,24,.14), inset 0 1px 0 rgba(255,255,255,.12);
+  backdrop-filter: blur(14px);
+}
+.tf-kick-num {
+  background: linear-gradient(180deg, #ffffff 20%, #d9ffb8 55%, #53fc18);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 6px 20px rgba(83,252,24,.4));
+}
+@keyframes tf-kick-ev-in {
+  0% { opacity: 0; translate: 0 26px; }
+  55% { opacity: 1; translate: 0 -5px; }
+  75% { translate: 0 2px; }
+  100% { opacity: 1; translate: 0 0; }
+}
+.tf-kick-ev { animation: tf-kick-ev-in .8s cubic-bezier(.22,1,.36,1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .tf-kick-hero::before, .tf-kick-ev { animation: none; }
+}

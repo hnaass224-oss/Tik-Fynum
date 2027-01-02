@@ -1,5 +1,5 @@
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api } from "./api";
 import logoImg from "./assets/logo";
@@ -184,7 +184,11 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
   const [previewHidden, setPreviewHidden] = useState(false);
   const [tab, setTab] = useState<"design" | "settings">("design");
   const [doctorOpen, setDoctorOpen] = useState(false);
-  const [conn, setConn] = useState<{ tiktok?: string; kick?: string; kickLive?: boolean }>({});
+  const [conn, setConn] = useState<{ tiktok?: string; kick?: string; kickLive?: boolean;
+    kickInfo?: { username: string | null; followers: number | null; viewers: number | null;
+      title: string | null; verified: boolean; category: string | null; startedAt: string | null } }>({});
+  const [kickTest, setKickTest] = useState(0);
+  const [kickCheckedAt, setKickCheckedAt] = useState(0);
   const [connecting, setConnecting] = useState("");
   const [connError, setConnError] = useState("");
   const connChecked = useRef(false);
@@ -1258,7 +1262,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
   };
   const disconnect = (platform: "tiktok" | "kick") => {
     setConnError("");
-    setConn((prev) => ({ ...prev, [platform]: undefined, ...(platform === "kick" ? { kickLive: false } : {}) }));
+    setConn((prev) => ({ ...prev, [platform]: undefined, ...(platform === "kick" ? { kickLive: false, kickInfo: undefined } : {}) }));
     patch({ ...data, toolTexts: { ...(data.toolTexts ?? {}), [`conn:${platform}`]: "0" } });
   };
   const checkConn = async (platform: "tiktok" | "kick" | "both") => {
@@ -1277,8 +1281,11 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
       setConn((prev) => ({
         ...prev,
         ...(r.tiktok ? { tiktok: r.tiktok.status } : {}),
-        ...(r.kick ? { kick: r.kick.status, kickLive: r.kick.live } : {}),
+        ...(r.kick ? { kick: r.kick.status, kickLive: r.kick.live,
+          kickInfo: { username: r.kick.username, followers: r.kick.followers, viewers: r.kick.viewers,
+            title: r.kick.title, verified: r.kick.verified, category: r.kick.category, startedAt: r.kick.startedAt } } : {}),
       }));
+      if (r.kick) setKickCheckedAt(Date.now());
       if (platform !== "both") {
         const ok = platform === "tiktok" ? r.tiktok?.status === "ok" : r.kick?.status === "ok";
         patch({ ...data, tiktokUsername: tt, kickUsername: kk,
@@ -1294,6 +1301,514 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
     if (isLinked("tiktok") || isLinked("kick")) void checkConn("both");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settingsQ.data]);
+  const refreshKick = async () => {
+    const kk = data.kickUsername.trim().replace(/^@/, "");
+    if (!kk) return;
+    try {
+      const r = await api.checkChannels({ sessionToken: session.token, tiktokUsername: "", kickUsername: kk });
+      if (r.kick) {
+        setConn((prev) => ({ ...prev, kick: r.kick!.status, kickLive: r.kick!.live,
+          kickInfo: { username: r.kick!.username, followers: r.kick!.followers, viewers: r.kick!.viewers,
+            title: r.kick!.title, verified: r.kick!.verified, category: r.kick!.category, startedAt: r.kick!.startedAt } }));
+        setKickCheckedAt(Date.now());
+      }
+    } catch { /* keep last known state */ }
+  };
+  // Kick section: refresh real channel state every 60s while open.
+  useEffect(() => {
+    if (page !== "kick" || !isLinked("kick") || !data.kickUsername.trim()) return;
+    void refreshKick();
+    const t = window.setInterval(() => void refreshKick(), 60000);
+    return () => window.clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page]);
+
+  // ===== Kick section (rebuilt) =====
+  type KickCfg = { chat: boolean; follows: boolean; subs: boolean; gifts: boolean; minKicks: number;
+    giftAction: string; viewersWidget: boolean; showTitle: boolean; sound: boolean; volume: number;
+    font: number; opacity: number; color: string };
+  const KICK_CFG0: KickCfg = { chat: true, follows: true, subs: true, gifts: true, minKicks: 1,
+    giftAction: "alert", viewersWidget: true, showTitle: true, sound: true, volume: 70,
+    font: 18, opacity: 90, color: "#53FC18" };
+  const kickCfgOf = (): KickCfg => {
+    try { return { ...KICK_CFG0, ...JSON.parse(listOf("kick-settings")[0] ?? "{}") }; } catch { return KICK_CFG0; }
+  };
+  const setKickCfg = (part: Partial<KickCfg>) =>
+    setList("kick-settings", [JSON.stringify({ ...kickCfgOf(), ...part })]);
+  type KickEvCfg = { design: number; color: string; size: number; duration: number; sound: boolean; volume: number };
+  const KICK_EVENTS = [
+    { id: "like", ar: "أحدث تكبيس", en: "Latest like", verbAr: "كبّس على البث", verbEn: "liked the stream", color: "#FB7185",
+      path: "M12 20.5S4 15.5 4 9.8A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8 2.8c0 5.7-8 10.7-8 10.7z" },
+    { id: "gift", ar: "أحدث هدية", en: "Latest gift", verbAr: "أرسل هدية Kick", verbEn: "sent a Kick gift", color: "#F59E0B",
+      path: "M4 10h16v4H4zM6 14v7h12v-7M12 10v11M12 10s-4 0-4-2.5S12 4 12 10zM12 10s4 0 4-2.5S12 4 12 10z" },
+    { id: "follower", ar: "أحدث متابع", en: "Latest follower", verbAr: "تابع القناة", verbEn: "followed the channel", color: "#53FC18",
+      path: "M12 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM5 20c.7-3.4 3.6-5 7-5s6.3 1.6 7 5M18.5 4.5v5M16 7h5" },
+    { id: "share", ar: "أحدث مشاركة", en: "Latest share", verbAr: "شارك البث", verbEn: "shared the stream", color: "#38BDF8",
+      path: "M13 5.5A8 8 0 1 1 5 13M13 2v7h-7" },
+  ];
+  const kickEvCfgOf = (id: string, color: string): KickEvCfg => {
+    const base: KickEvCfg = { design: 0, color, size: 100, duration: 5, sound: true, volume: 70 };
+    try { return { ...base, ...JSON.parse(listOf(`kick-ev-${id}`)[0] ?? "{}") }; } catch { return base; }
+  };
+  const setKickEvCfg = (id: string, color: string, part: Partial<KickEvCfg>) =>
+    setList(`kick-ev-${id}`, [JSON.stringify({ ...kickEvCfgOf(id, color), ...part })]);
+  const [kickEvModal, setKickEvModal] = useState<string | null>(null);
+  const [kickEvDraft, setKickEvDraft] = useState<KickEvCfg | null>(null);
+  const [kickEvTest, setKickEvTest] = useState<Record<string, number>>({});
+  const kickBeep = (volume: number) => {
+    try {
+      const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ctx = new AC();
+      const o = ctx.createOscillator(); const g = ctx.createGain();
+      o.type = "sine"; o.frequency.value = 880;
+      g.gain.setValueAtTime(Math.max(0.001, volume / 100) * 0.25, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
+      o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.5);
+    } catch { /* audio unavailable */ }
+  };
+  const kickEvPreview = (ev: typeof KICK_EVENTS[number], cfg: KickEvCfg, replay: number) => (
+    <div key={replay} className="tf-kick-ev mx-auto flex items-center gap-3 px-4 py-3"
+      style={{ maxWidth: 340, transform: `scale(${cfg.size / 100})`,
+        border: `1.5px solid ${cfg.color}`, boxShadow: `0 0 34px ${cfg.color}66, inset 0 1px 0 rgba(255,255,255,.25)`,
+        borderRadius: [22, 999, 10, 30][cfg.design % 4],
+        background: cfg.design % 4 === 1 ? `linear-gradient(120deg, ${cfg.color}40, rgba(5,20,8,.92))`
+          : cfg.design % 4 === 2 ? "rgba(5,20,8,.92)"
+          : cfg.design % 4 === 3 ? `linear-gradient(160deg, rgba(255,255,255,.14), ${cfg.color}30)`
+          : "linear-gradient(150deg, rgba(255,255,255,.08), rgba(5,20,8,.9))",
+        animationDuration: `${Math.max(0.4, cfg.duration / 6)}s` }}>
+      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-[17px] font-black text-black"
+        style={{ background: `radial-gradient(circle at 32% 28%, #ffffff, ${cfg.color} 60%)`, boxShadow: `0 0 22px ${cfg.color}99` }} aria-hidden="true">K</span>
+      <span className="min-w-0 flex-1 text-start">
+        <span className="block truncate text-[15px] font-black text-white">Test User
+          <span className="ms-2 rounded-full bg-amber-400/25 px-2 py-0.5 text-[10px] font-black text-amber-300">{L("تجريبي", "Demo")}</span></span>
+        <span className="block truncate text-[12.5px] font-bold" style={{ color: cfg.color }}>{L(ev.verbAr, ev.verbEn)}</span>
+      </span>
+      <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke={cfg.color} strokeWidth="1.9"
+        strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
+        style={{ filter: `drop-shadow(0 0 8px ${cfg.color})` }}><path d={ev.path} /></svg>
+    </div>
+  );
+
+  const kickPage = () => {
+    const cfg = kickCfgOf();
+    const linked = isLinked("kick");
+    const busy = connecting === "kick" || connecting === "both";
+    const info = conn.kickInfo;
+    const ok = conn.kick === "ok";
+    const fmt = (n: number | null | undefined) => (typeof n === "number" ? n.toLocaleString("en-US") : "—");
+    const statusBadge = busy
+      ? { text: L("جاري الفحص…", "Checking…"), cls: "border-amber-400/40 bg-amber-400/10 text-amber-300" }
+      : ok && conn.kickLive
+        ? { text: L("مباشر الآن", "Live now"), cls: "border-[#53FC18]/50 bg-[#53FC18]/15 text-[#a7f97e]" }
+        : ok
+          ? { text: L("متصل • غير مباشر", "Connected • Offline"), cls: "border-emerald-400/40 bg-emerald-400/10 text-emerald-300" }
+          : conn.kick === "not_found"
+            ? { text: L("غير موجود", "Not found"), cls: "border-rose-400/40 bg-rose-400/10 text-rose-300" }
+            : conn.kick === "invalid"
+              ? { text: L("اسم غير صالح", "Invalid name"), cls: "border-rose-400/40 bg-rose-400/10 text-rose-300" }
+              : conn.kick === "error"
+                ? { text: L("تعذّر الفحص", "Check failed"), cls: "border-rose-400/40 bg-rose-400/10 text-rose-300" }
+                : { text: L("غير متصل", "Not connected"), cls: "border-rose-400/40 bg-rose-400/10 text-rose-300" };
+    const modalEv = KICK_EVENTS.find((e) => e.id === kickEvModal);
+    const featureCard = (title: string, desc: string, hue: number, path: string, body: ReactNode) => (
+      <section className="rounded-[26px] border border-[#53FC18]/20 p-5" aria-label={title}
+        style={{ background: "linear-gradient(155deg, rgba(83,252,24,.07), rgba(255,255,255,.02) 50%, rgba(5,46,22,.35))" }}>
+        <div className="flex items-center gap-3">
+          <span className="tf-icon" style={{ width: 44, height: 44, ["--h" as string]: hue }} aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={path} /></svg>
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-[17px] font-black italic">{title}</h2>
+            <p className="text-[12.5px] leading-relaxed text-zinc-400">{desc}</p>
+          </div>
+        </div>
+        <div className="mt-4 space-y-2.5">{body}</div>
+      </section>
+    );
+    const toggleRow = (label: string, on: boolean, fn: (v: boolean) => void) => (
+      <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5">
+        <span className="text-[13.5px] font-bold">{label}</span>
+        <Toggle label={label} on={on} onChange={fn} />
+      </div>
+    );
+    return (
+      <main className="tf-stagger space-y-4 pt-1">
+        <section className="tf-kick-hero rounded-[28px] border border-[#53FC18]/35 p-6" aria-label={L("منصة Kick", "Kick platform")}>
+          <div className="flex flex-wrap items-center gap-4">
+            <span className="tf-disc-kick flex h-[68px] w-[68px] shrink-0 items-center justify-center rounded-[22px] text-[38px] font-black text-[#53FC18]" aria-hidden="true">K</span>
+            <div className="min-w-[220px] flex-1">
+              <h1 className="text-[30px] font-black italic tracking-tight sm:text-[36px]">{L("منصة Kick", "Kick platform")}</h1>
+              <p className="mt-1 text-[14px] leading-relaxed text-zinc-300">
+                {L("اربط قناتك وتابع بثك الحي، وفعّل المحادثة والتنبيهات والودجت — كل شي مجاني.",
+                  "Link your channel, track your live stream, and enable chat, alerts and widgets — everything free.")}
+              </p>
+            </div>
+            <div className="flex flex-col items-end gap-2">
+              <span className="rounded-full bg-[#53FC18] px-3.5 py-1.5 text-[11.5px] font-black text-black shadow-[0_0_26px_rgba(83,252,24,.55)]">{L("مجاني بالكامل", "Fully free")}</span>
+              <span className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-black ${statusBadge.cls}`}>
+                <span className="tf-pulse-dot h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />{statusBadge.text}
+              </span>
+            </div>
+          </div>
+        </section>
+
+        <section className="tf-kick-card rounded-[26px] border border-[#53FC18]/30 p-5" aria-label={L("ربط قناة Kick", "Link Kick channel")}>
+          <h2 className="text-[19px] font-black italic">{L("ربط القناة", "Link channel")}</h2>
+          <div className="mt-4 flex items-center gap-2">
+            <button type="button" disabled={busy} aria-pressed={linked}
+              onClick={() => (linked ? disconnect("kick") : void checkConn("kick"))}
+              aria-label={linked ? L("فصل اتصال Kick", "Disconnect Kick") : L("اتصال Kick", "Connect Kick")}
+              className={`tf-btn tf-connbtn flex h-12 w-[118px] shrink-0 items-center justify-center gap-1.5 rounded-2xl text-[14px] font-black shadow-[inset_0_1px_0_rgba(255,255,255,.4)] disabled:opacity-60 ${linked ? "bg-gradient-to-l from-rose-700 via-rose-500 to-pink-500 text-white shadow-[0_14px_34px_rgba(225,29,72,.55)]" : "bg-gradient-to-l from-[#53FC18] via-emerald-400 to-lime-500 text-black shadow-[0_14px_34px_rgba(83,252,24,.5)]"}`}>
+              {busy ? "…" : (<><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 3v8" /><path d="M6.3 6.5a8 8 0 1 0 11.4 0" /></svg>{linked ? L("فصل الاتصال", "Disconnect") : L("اتصال", "Connect")}</>)}
+            </button>
+            <span className="relative min-w-0 flex-1">
+              <span className="pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 text-[15px] font-black text-zinc-400" aria-hidden="true">@</span>
+              <input value={data.kickUsername} aria-label={L("اسم مستخدم Kick", "Kick username")}
+                placeholder={L("اسم مستخدم Kick", "Kick username")} maxLength={60} dir="ltr"
+                onChange={(e) => {
+                  patch({ ...data, kickUsername: e.target.value.replace(/^@/, ""),
+                    toolTexts: { ...(data.toolTexts ?? {}), "conn:kick": "0" } });
+                  setConn((prev) => ({ ...prev, kick: undefined, kickLive: false, kickInfo: undefined }));
+                }}
+                onKeyDown={(e) => { if (e.key === "Enter" && !linked) void checkConn("kick"); }}
+                className="tf-input-kick h-12 w-full rounded-2xl border border-white/20 bg-black/25 ps-9 pe-3 text-[14px] font-bold text-white placeholder:font-medium placeholder:text-zinc-400 outline-none" />
+            </span>
+            <button type="button" onClick={() => void refreshKick()} disabled={!data.kickUsername.trim()}
+              aria-label={L("تحديث حالة القناة", "Refresh channel status")}
+              className="h-12 shrink-0 rounded-2xl border border-[#53FC18]/40 bg-[#53FC18]/10 px-4 text-[13px] font-black text-[#a7f97e] disabled:opacity-40">
+              {L("تحديث", "Refresh")}
+            </button>
+          </div>
+          {connError && <p role="alert" className="mt-3 text-[12.5px] font-bold text-rose-300">{connError}</p>}
+          {ok && info ? (
+            <div className="mt-4 rounded-2xl border border-[#53FC18]/25 bg-black/30 p-4">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-[19px] font-black text-black"
+                  style={{ background: "radial-gradient(circle at 32% 28%, #d9ffb8, #53FC18 60%, #15803d)", boxShadow: "0 0 26px rgba(83,252,24,.6)" }} aria-hidden="true">
+                  {(info.username ?? data.kickUsername).slice(0, 1).toUpperCase()}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="flex items-center gap-1.5 truncate text-[16px] font-black text-white" dir="ltr">
+                    {info.username ?? data.kickUsername}
+                    {info.verified && (
+                      <svg viewBox="0 0 24 24" width="17" height="17" fill="#53FC18" aria-label={L("قناة موثقة", "Verified channel")} role="img">
+                        <path d="M12 2l2.4 2.1 3.1-.5 1 3 3 1-.5 3.1L23 13l-2 2.3.5 3.1-3 1-1 3-3.1-.5L12 24l-2.4-2.1-3.1.5-1-3-3-1 .5-3.1L1 13l2-2.3-.5-3.1 3-1 1-3 3.1.5z" transform="scale(.92) translate(1 -1)" />
+                        <path d="m9 12.5 2 2 4-4.5" stroke="#000" strokeWidth="2" fill="none" strokeLinecap="round" />
+                      </svg>
+                    )}
+                  </p>
+                  <p className="truncate text-[12.5px] font-bold text-zinc-400">
+                    {conn.kickLive
+                      ? (info.title || L("بث مباشر بدون عنوان", "Live stream without a title"))
+                      : L("القناة غير مباشرة هلق", "Channel is offline right now")}
+                    {info.category ? ` • ${info.category}` : ""}
+                  </p>
+                </div>
+                <a href={`https://kick.com/${encodeURIComponent(data.kickUsername.trim().replace(/^@/, ""))}`}
+                  target="_blank" rel="noreferrer"
+                  className="shrink-0 rounded-xl border border-[#53FC18]/45 bg-[#53FC18]/12 px-4 py-2.5 text-[12.5px] font-black text-[#a7f97e]">
+                  {L("فتح القناة", "Open channel")} ↗
+                </a>
+              </div>
+              <div className="mt-4 grid grid-cols-3 gap-2.5 text-center">
+                {([
+                  [L("حالة البث", "Stream status"), conn.kickLive ? L("مباشر", "Live") : L("غير مباشر", "Offline")],
+                  [L("المشاهدون الآن", "Viewers now"), conn.kickLive ? fmt(info.viewers) : "0"],
+                  [L("المتابعون", "Followers"), fmt(info.followers)],
+                ] as [string, string][]).map(([label, value]) => (
+                  <div key={label} className="rounded-2xl border border-white/10 bg-white/[0.04] px-2 py-3">
+                    <p className="tf-kick-num whitespace-nowrap text-[19px] font-black leading-none sm:text-[24px]" dir="auto">{value}</p>
+                    <p className="mt-1.5 text-[11.5px] font-bold text-zinc-400">{label}</p>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-3 text-[11.5px] font-bold text-zinc-500" role="status">
+                {L("بيانات حقيقية من Kick — بتتحدث كل دقيقة", "Real data from Kick — refreshes every minute")}
+                {kickCheckedAt ? ` • ${new Date(kickCheckedAt).toLocaleTimeString(ar ? "ar-EG" : "en-US", { hour: "2-digit", minute: "2-digit" })}` : ""}
+              </p>
+            </div>
+          ) : (
+            <p className="mt-4 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3.5 text-[13px] leading-relaxed text-zinc-400">
+              {linked
+                ? L("عم نتحقق من قناتك… إذا ما ظهرت البيانات اضغط تحديث.", "Checking your channel… if nothing appears, press Refresh.")
+                : L("اكتب اسم مستخدم قناتك على Kick واضغط اتصال — حالة البث والمشاهدون والمتابعون بيظهروا هون ببيانات حقيقية.",
+                    "Enter your Kick username and press Connect — live status, viewers and followers appear here with real data.")}
+            </p>
+          )}
+        </section>
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          {featureCard(L("محادثة مباشرة", "Live chat"),
+            L("شاشة تعليقات Kick فوق بثك برابط شفاف.", "Kick chat screen over your stream with a transparent link."),
+            120, "M4 5h16v11H9l-5 4zM8 9h8M8 12.5h5", (<>
+              {toggleRow(L("تفعيل شاشة المحادثة", "Enable chat screen"), cfg.chat, (v) => setKickCfg({ chat: v }))}
+              <p className="text-[12px] leading-relaxed text-zinc-500">
+                {L("رسائل الشات الحية بتشتغل بعد الربط الرسمي مع Kick؛ الرابط جاهز من هلق والمعاينة تجريبية.",
+                  "Live chat messages activate after official Kick linking; the link is ready now and the preview is a demo.")}
+              </p>
+              {linkRow("kick-chat")}
+            </>))}
+          {featureCard(L("متابعات واشتراكات", "Follows & subscriptions"),
+            L("تنبيه فوري عند متابعة جديدة أو اشتراك.", "Instant alert on a new follow or subscription."),
+            140, "M12 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM5 20c.7-3.4 3.6-5 7-5s6.3 1.6 7 5", (<>
+              {toggleRow(L("تنبيهات المتابعة", "Follow alerts"), cfg.follows, (v) => setKickCfg({ follows: v }))}
+              {toggleRow(L("تنبيهات الاشتراك", "Subscription alerts"), cfg.subs, (v) => setKickCfg({ subs: v }))}
+              {toggleRow(L("صوت التنبيه", "Alert sound"), cfg.sound, (v) => setKickCfg({ sound: v }))}
+              <label className="block px-1">
+                <span className="mb-1.5 block text-[13px] font-bold text-zinc-300">{L("مستوى الصوت", "Volume")}: {cfg.volume}%</span>
+                <input type="range" min={0} max={100} value={cfg.volume} aria-label={L("مستوى الصوت", "Volume")}
+                  onChange={(e) => setKickCfg({ volume: Number(e.target.value) })} className="w-full accent-[#53FC18]" />
+              </label>
+            </>))}
+          {featureCard(L("هدايا وإجراءات", "Gifts & actions"),
+            L("هدايا Kick بتشغّل تنبيهات وإجراءات على بثك.", "Kick gifts trigger alerts and actions on your stream."),
+            43, "M4 10h16v4H4zM6 14v7h12v-7M12 10v11M12 10s-4 0-4-2.5S12 4 12 10zM12 10s4 0 4-2.5S12 4 12 10z", (<>
+              {toggleRow(L("تنبيهات الهدايا", "Gift alerts"), cfg.gifts, (v) => setKickCfg({ gifts: v }))}
+              <div className="grid grid-cols-2 gap-2.5">
+                <label className="block">
+                  <span className="mb-1.5 block text-[13px] font-bold text-zinc-300">{L("الحد الأدنى (Kicks)", "Minimum (Kicks)")}</span>
+                  <input type="number" min={1} max={100000} value={cfg.minKicks} aria-label={L("الحد الأدنى للهدية", "Minimum gift value")}
+                    onChange={(e) => setKickCfg({ minKicks: Math.max(1, Number(e.target.value) || 1) })}
+                    className="w-full rounded-xl border border-white/15 bg-black/40 px-3 py-2.5 text-white" />
+                </label>
+                <label className="block">
+                  <span className="mb-1.5 block text-[13px] font-bold text-zinc-300">{L("الإجراء", "Action")}</span>
+                  <select value={cfg.giftAction} aria-label={L("إجراء الهدية", "Gift action")}
+                    onChange={(e) => setKickCfg({ giftAction: e.target.value })}
+                    className="w-full rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white">
+                    <option value="alert">{L("تنبيه", "Alert")}</option>
+                    <option value="sound">{L("تنبيه + صوت", "Alert + sound")}</option>
+                    <option value="confetti">{L("تنبيه + كونفيتي", "Alert + confetti")}</option>
+                  </select>
+                </label>
+              </div>
+              <button type="button" onClick={() => { setKickTest((n) => n + 1); if (cfg.sound) kickBeep(cfg.volume); }}
+                className="h-11 w-full rounded-xl bg-[#53FC18] text-[13.5px] font-black text-black shadow-[0_12px_30px_rgba(83,252,24,.4)]">
+                ▶ {L("تجربة تنبيه هدية", "Test gift alert")}
+              </button>
+              {kickTest > 0 && (
+                <div key={kickTest} className="tf-kick-ev rounded-2xl border border-[#53FC18]/50 bg-black/40 px-4 py-3 text-center"
+                  style={{ boxShadow: "0 0 34px rgba(83,252,24,.35)" }}>
+                  <p className="text-[15px] font-black text-white">Test User
+                    <span className="ms-2 rounded-full bg-amber-400/25 px-2 py-0.5 text-[10px] font-black text-amber-300">{L("تجريبي", "Demo")}</span></p>
+                  <p className="mt-0.5 text-[13px] font-bold text-[#a7f97e]">{L(`أرسل هدية ${cfg.minKicks} Kicks`, `sent a ${cfg.minKicks} Kicks gift`)}</p>
+                </div>
+              )}
+              <p className="text-[12px] leading-relaxed text-zinc-500">
+                {L("أحداث الهدايا الحية بتشتغل بعد الربط الرسمي مع Kick؛ الإعدادات بتنحفظ من هلق.",
+                  "Live gift events activate after official Kick linking; settings save from now.")}
+              </p>
+            </>))}
+          {featureCard(L("مشاهدون وحالة بث في الأوفرلايز", "Viewers & live status in overlays"),
+            L("عدد المشاهدين وحالة البث ببيانات Kick الحقيقية داخل تركيباتك.", "Viewer count and live status with real Kick data inside your overlays."),
+            160, "M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z", (<>
+              {toggleRow(L("إظهار عدد المشاهدين", "Show viewer count"), cfg.viewersWidget, (v) => setKickCfg({ viewersWidget: v }))}
+              {toggleRow(L("إظهار عنوان البث", "Show stream title"), cfg.showTitle, (v) => setKickCfg({ showTitle: v }))}
+              <div className="flex items-center justify-between rounded-xl border border-[#53FC18]/25 bg-black/30 px-4 py-3">
+                <span className="flex items-center gap-2 text-[13.5px] font-black">
+                  <span className={`tf-pulse-dot h-2.5 w-2.5 rounded-full ${conn.kickLive ? "bg-[#53FC18] text-[#53FC18]" : "bg-zinc-500 text-zinc-500"}`} aria-hidden="true" />
+                  {conn.kickLive ? L("مباشر الآن", "Live now") : L("غير مباشر", "Offline")}
+                </span>
+                <span className="tf-kick-num text-[22px] font-black" dir="ltr">{conn.kickLive ? fmt(info?.viewers) : "0"}</span>
+              </div>
+            </>))}
+        </div>
+
+        <section className="rounded-[26px] border border-[#53FC18]/20 p-5" aria-label={L("ودجت Kick", "Kick widgets")}
+          style={{ background: "linear-gradient(155deg, rgba(83,252,24,.06), rgba(255,255,255,.02) 55%)" }}>
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="flex-1 text-[19px] font-black italic">{L("ودجت Kick — روابط شفافة", "Kick widgets — transparent links")}</h2>
+            <span className="rounded-full bg-[#53FC18]/15 px-3 py-1 text-[11px] font-black text-[#a7f97e]">{L("مجاني", "Free")}</span>
+          </div>
+          <p className="mt-1.5 text-[13px] leading-relaxed text-zinc-400">
+            {L("انسخ الرابط وحطّه مصدر متصفح (Browser Source) في OBS أو TikTok Studio — بيظهر شفاف فوق بثك وبيتحدث لحاله.",
+              "Copy a link into a Browser Source in OBS or TikTok Studio — it renders transparent over your stream and updates itself.")}
+          </p>
+          <div className="mt-4 grid gap-4 lg:grid-cols-3">
+            {([
+              { id: "kick-viewers", title: L("عدد المشاهدين", "Viewer count"),
+                preview: (<>
+                  <p className="flex items-center justify-center gap-2 text-[13px] font-black text-white">
+                    <span className={`tf-pulse-dot h-2.5 w-2.5 rounded-full ${conn.kickLive ? "bg-[#53FC18] text-[#53FC18]" : "bg-zinc-500 text-zinc-500"}`} aria-hidden="true" />
+                    {conn.kickLive ? L("مباشر", "Live") : L("غير مباشر", "Offline")}
+                  </p>
+                  <p className="tf-kick-num mt-1 text-[38px] font-black leading-none" dir="ltr">{conn.kickLive ? fmt(info?.viewers) : "0"}</p>
+                  <p className="mt-1 text-[11.5px] font-bold text-zinc-400">{L("مشاهد الآن على Kick", "watching now on Kick")}</p>
+                </>) },
+              { id: "kick-follower", title: L("آخر متابع", "Latest follower"),
+                preview: (<>
+                  <p className="text-[13px] font-black text-white">{L("متابعو القناة", "Channel followers")}</p>
+                  <p className="tf-kick-num mt-1 text-[38px] font-black leading-none" dir="ltr">{fmt(info?.followers)}</p>
+                  <p className="mt-1 text-[11.5px] font-bold text-zinc-400">{L("العدد الحقيقي — اسم آخر متابع بعد الربط الرسمي", "Real count — latest follower name after official linking")}</p>
+                </>) },
+              { id: "kick-alerts", title: L("تنبيهات Kick", "Kick alerts"),
+                preview: (<>
+                  <p className="text-[15px] font-black text-white">Test User
+                    <span className="ms-2 rounded-full bg-amber-400/25 px-2 py-0.5 text-[10px] font-black text-amber-300">{L("تجريبي", "Demo")}</span></p>
+                  <p className="mt-1 text-[13px] font-bold text-[#a7f97e]">{L("تابع القناة على Kick", "followed the channel on Kick")}</p>
+                </>) },
+            ]).map((w) => (
+              <div key={w.id} className="rounded-2xl border border-white/10 bg-black/25 p-4">
+                <h3 className="text-[15px] font-black">{w.title}</h3>
+                <div className="mt-3 rounded-2xl px-3 py-5 text-center"
+                  style={{ background: "repeating-conic-gradient(#14240f 0% 25%,#0c1808 0% 50%)", backgroundSize: "24px 24px" }}>
+                  <div className="mx-auto max-w-[260px] rounded-2xl border px-4 py-4"
+                    style={{ borderColor: cfg.color, background: `rgba(5,20,8,${cfg.opacity / 100})`, fontSize: cfg.font, boxShadow: `0 0 30px ${cfg.color}55` }}>
+                    {w.preview}
+                  </div>
+                </div>
+                {linkRow(w.id)}
+              </div>
+            ))}
+          </div>
+          <div className="mt-5 grid gap-4 sm:grid-cols-3">
+            <label className="block">
+              <span className="mb-1.5 block text-[13px] font-bold text-zinc-300">{L("حجم الخط", "Font size")}: {cfg.font}</span>
+              <input type="range" min={12} max={36} value={cfg.font} aria-label={L("حجم خط الودجت", "Widget font size")}
+                onChange={(e) => setKickCfg({ font: Number(e.target.value) })} className="w-full accent-[#53FC18]" />
+            </label>
+            <label className="block">
+              <span className="mb-1.5 block text-[13px] font-bold text-zinc-300">{L("شفافية الخلفية", "Background opacity")}: {cfg.opacity}%</span>
+              <input type="range" min={0} max={100} value={cfg.opacity} aria-label={L("شفافية خلفية الودجت", "Widget background opacity")}
+                onChange={(e) => setKickCfg({ opacity: Number(e.target.value) })} className="w-full accent-[#53FC18]" />
+            </label>
+            <div>
+              <p className="mb-1.5 text-[13px] font-bold text-zinc-300">{L("لون الودجت", "Widget color")}</p>
+              <div className="flex flex-wrap gap-2">
+                {["#53FC18", "#34D399", "#38BDF8", "#A78BFA", "#FB7185", "#F59E0B", "#FFFFFF"].map((c) => (
+                  <button key={c} type="button" aria-label={`${L("لون", "Color")} ${c}`} aria-pressed={cfg.color === c}
+                    onClick={() => setKickCfg({ color: c })}
+                    className={`h-9 w-9 rounded-full border-2 ${cfg.color === c ? "border-white" : "border-transparent"}`}
+                    style={{ background: c, boxShadow: cfg.color === c ? `0 0 18px ${c}` : undefined }} />
+                ))}
+              </div>
+            </div>
+          </div>
+          <p className="mt-4 text-[12px] font-bold text-zinc-500" role="status">
+            {saveM.isPending ? L("عم ينحفظ…", "Saving…") : L("الإعدادات بتنحفظ تلقائياً ✓ وبتتطبق على روابط الودجت", "Settings save automatically ✓ and apply to the widget links")}
+          </p>
+        </section>
+
+        <section className="rounded-[26px] border border-[#53FC18]/20 p-5" aria-label={L("أحدث أحداث Kick", "Latest Kick events")}
+          style={{ background: "linear-gradient(155deg, rgba(83,252,24,.06), rgba(255,255,255,.02) 55%)" }}>
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="flex-1 text-[19px] font-black italic">{L("أحدث أحداث Kick", "Latest Kick events")}</h2>
+            <span className="rounded-full bg-[#53FC18]/15 px-3 py-1 text-[11px] font-black text-[#a7f97e]">{L("كل الإعدادات مجانية", "All settings free")}</span>
+          </div>
+          <p className="mt-1.5 text-[13px] leading-relaxed text-zinc-400">
+            {L("بطاقة متوهجة لأحدث تكبيس وهدية ومتابع ومشاركة — انسخ رابطها الشفاف لبثك، وجرّبها وعدّل تصميمها من ⚙.",
+              "A glowing card for the latest like, gift, follower and share — copy its transparent link, test it, and customize it from ⚙.")}
+          </p>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            {KICK_EVENTS.map((ev) => {
+              const ecfg = kickEvCfgOf(ev.id, ev.color);
+              return (
+                <div key={ev.id} className="rounded-2xl border border-white/10 bg-black/25 p-4">
+                  <h3 className="text-center text-[15.5px] font-black italic">{L(ev.ar, ev.en)}</h3>
+                  <div className="mt-3 overflow-hidden rounded-2xl px-3 py-6"
+                    style={{ background: "repeating-conic-gradient(#14240f 0% 25%,#0c1808 0% 50%)", backgroundSize: "24px 24px" }}>
+                    {kickEvPreview(ev, ecfg, kickEvTest[ev.id] ?? 0)}
+                  </div>
+                  {linkRow(`kick-event-${ev.id}`)}
+                  <div className="mt-3 flex gap-2">
+                    <button type="button"
+                      onClick={() => { setKickEvTest((prev) => ({ ...prev, [ev.id]: (prev[ev.id] ?? 0) + 1 })); if (ecfg.sound) kickBeep(ecfg.volume); }}
+                      className="h-10 flex-1 rounded-xl bg-[#53FC18] text-[12.5px] font-black text-black shadow-[0_10px_26px_rgba(83,252,24,.4)]">
+                      ▶ {L("تشغيل تجريبي", "Test play")}
+                    </button>
+                    <button type="button" onClick={() => { setKickEvModal(ev.id); setKickEvDraft(ecfg); }}
+                      aria-label={`${L("إعدادات", "Settings")} ${L(ev.ar, ev.en)}`}
+                      className="h-10 flex-1 rounded-xl border border-[#53FC18]/40 bg-[#53FC18]/10 text-[12.5px] font-black text-[#a7f97e]">
+                      ⚙ {L("الإعدادات", "Settings")}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <p className="mt-4 text-[12px] leading-relaxed text-zinc-500">
+            {L("الأسماء بالمعاينة تجريبية وموسومة — أحداث Kick الحية (تكبيس/هدية/متابع/مشاركة) بتشتغل بعد الربط الرسمي مع Kick، والروابط والإعدادات جاهزة من هلق.",
+              "Preview names are labeled demos — live Kick events activate after official Kick linking; links and settings are ready now.")}
+          </p>
+        </section>
+
+        {modalEv && kickEvDraft && (
+          <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-3 sm:items-center" role="dialog" aria-modal="true"
+            aria-label={`${L("إعدادات", "Settings")} ${L(modalEv.ar, modalEv.en)}`}>
+            <div className="card-in max-h-[92dvh] w-full max-w-[720px] overflow-y-auto rounded-[28px] border border-[#53FC18]/40 bg-[#07130a] p-5 shadow-[0_0_60px_rgba(83,252,24,.25)]">
+              <div className="flex items-center gap-3">
+                <h2 className="flex-1 text-[20px] font-black italic">⚙ {L(modalEv.ar, modalEv.en)}</h2>
+                <span className="rounded-full bg-[#53FC18] px-3 py-1 text-[11px] font-black text-black">{L("مجاني", "Free")}</span>
+                <button type="button" aria-label={L("إغلاق", "Close")} onClick={() => { setKickEvModal(null); setKickEvDraft(null); }}
+                  className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 font-black">✕</button>
+              </div>
+              <div className="mt-4 overflow-hidden rounded-2xl px-3 py-6"
+                style={{ background: "repeating-conic-gradient(#14240f 0% 25%,#0c1808 0% 50%)", backgroundSize: "24px 24px" }}>
+                {kickEvPreview(modalEv, kickEvDraft, kickEvTest[modalEv.id] ?? 0)}
+              </div>
+              <p className="mt-4 text-[13px] font-bold text-zinc-300">{L("التصميم", "Design")}</p>
+              <div className="mt-2 grid grid-cols-4 gap-2">
+                {[L("زجاجي", "Glass"), L("كبسولة", "Capsule"), L("حاد", "Sharp"), L("متدرج", "Gradient")].map((label, i) => (
+                  <button key={label} type="button" aria-pressed={kickEvDraft.design === i}
+                    onClick={() => setKickEvDraft({ ...kickEvDraft, design: i })}
+                    className={`h-11 rounded-xl border text-[12.5px] font-black ${kickEvDraft.design === i ? "border-[#53FC18] bg-[#53FC18]/15 text-white" : "border-white/12 bg-white/[0.03] text-zinc-400"}`}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-4 text-[13px] font-bold text-zinc-300">{L("اللون", "Color")}</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {["#53FC18", "#FB7185", "#F59E0B", "#38BDF8", "#A78BFA", "#34D399", "#FFFFFF", "#F472B6"].map((c) => (
+                  <button key={c} type="button" aria-label={`${L("لون", "Color")} ${c}`} aria-pressed={kickEvDraft.color === c}
+                    onClick={() => setKickEvDraft({ ...kickEvDraft, color: c })}
+                    className={`h-10 w-10 rounded-full border-2 ${kickEvDraft.color === c ? "border-white" : "border-transparent"}`}
+                    style={{ background: c, boxShadow: kickEvDraft.color === c ? `0 0 18px ${c}` : undefined }} />
+                ))}
+              </div>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <label className="block">
+                  <span className="mb-1.5 block text-[13px] font-bold text-zinc-300">{L("الحجم", "Size")}: {kickEvDraft.size}%</span>
+                  <input type="range" min={60} max={160} value={kickEvDraft.size} aria-label={L("حجم البطاقة", "Card size")}
+                    onChange={(e) => setKickEvDraft({ ...kickEvDraft, size: Number(e.target.value) })} className="w-full accent-[#53FC18]" />
+                </label>
+                <label className="block">
+                  <span className="mb-1.5 block text-[13px] font-bold text-zinc-300">{L("مدة العرض (ثوانٍ)", "Duration (sec)")}: {kickEvDraft.duration}</span>
+                  <input type="range" min={2} max={15} value={kickEvDraft.duration} aria-label={L("مدة العرض", "Duration")}
+                    onChange={(e) => setKickEvDraft({ ...kickEvDraft, duration: Number(e.target.value) })} className="w-full accent-[#53FC18]" />
+                </label>
+                <label className="block">
+                  <span className="mb-1.5 block text-[13px] font-bold text-zinc-300">{L("مستوى الصوت", "Volume")}: {kickEvDraft.volume}%</span>
+                  <input type="range" min={0} max={100} value={kickEvDraft.volume} aria-label={L("مستوى صوت الحدث", "Event volume")}
+                    onChange={(e) => setKickEvDraft({ ...kickEvDraft, volume: Number(e.target.value) })} className="w-full accent-[#53FC18]" />
+                </label>
+                <div className="flex items-center justify-between gap-2 self-end rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5">
+                  <span className="text-[13.5px] font-bold">{L("صوت", "Sound")}</span>
+                  <Toggle label={L("صوت الحدث", "Event sound")} on={kickEvDraft.sound}
+                    onChange={(v) => setKickEvDraft({ ...kickEvDraft, sound: v })} />
+                </div>
+              </div>
+              <div className="mt-5 flex gap-2">
+                <button type="button"
+                  onClick={() => { setKickEvCfg(modalEv.id, modalEv.color, kickEvDraft); setKickEvModal(null); setKickEvDraft(null); }}
+                  className="h-12 flex-[1.6] rounded-2xl bg-[#53FC18] text-[14px] font-black text-black shadow-[0_14px_34px_rgba(83,252,24,.45)]">
+                  {L("حفظ", "Save")}
+                </button>
+                <button type="button"
+                  onClick={() => { setKickEvTest((prev) => ({ ...prev, [modalEv.id]: (prev[modalEv.id] ?? 0) + 1 })); if (kickEvDraft.sound) kickBeep(kickEvDraft.volume); }}
+                  className="h-12 flex-1 rounded-2xl border border-[#53FC18]/40 bg-[#53FC18]/10 text-[14px] font-black text-[#a7f97e]">
+                  ▶ {L("تجربة", "Test")}
+                </button>
+                <button type="button" onClick={() => { setKickEvModal(null); setKickEvDraft(null); }}
+                  className="h-12 flex-1 rounded-2xl border border-white/20 text-[14px] font-black">
+                  {L("إلغاء", "Cancel")}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+    );
+  };
 
   const homePage = () => {
     const counters: { label: string; path: string; hue: number }[] = [
@@ -1556,7 +2071,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
               <span className="flex h-10 w-10 items-center justify-center rounded-full bg-sky-400/20 text-[15px] font-black text-sky-300" title={session.email}>{session.name.slice(0, 1)}</span>
             </div>
           </div>
-          {page === "home" ? homePage() : page === "goals" ? goalsPage() : page === "leaderboards" ? leaderboardsPage() : page === "games" || page === "games-store" ? gamesPage(current) : toolPage(current)}
+          {page === "home" ? homePage() : page === "kick" ? kickPage() : page === "goals" ? goalsPage() : page === "leaderboards" ? leaderboardsPage() : page === "games" || page === "games-store" ? gamesPage(current) : toolPage(current)}
           
         </div>
       </div>
@@ -1578,6 +2093,84 @@ export function OverlayPage({ token, tool }: { token: string; tool: string }) {
     document.documentElement.style.background = "transparent";
     document.body.style.background = "transparent";
   }, []);
+  if (tool.startsWith("kick-")) {
+    const st = q.data?.state;
+    const parseList = (k: string): string[] => { try { const v = JSON.parse(st?.sectionSettings?.[k] ?? "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
+    let kcfg = { chat: true, follows: true, subs: true, gifts: true, viewersWidget: true, showTitle: true, font: 18, opacity: 90, color: "#53FC18" };
+    try { kcfg = { ...kcfg, ...JSON.parse(parseList("sec:ov-kick-settings-list")[0] ?? "{}") }; } catch { /* defaults */ }
+    const live = st?.kickLive;
+    const fmt = (n: number | null | undefined) => (typeof n === "number" ? n.toLocaleString("en-US") : "—");
+    const card = (inner: ReactNode) => (
+      <div dir="rtl" className="flex min-h-dvh items-center justify-center bg-transparent p-6">
+        <div className="w-full max-w-[360px] rounded-[22px] border px-5 py-4 text-center"
+          style={{ borderColor: kcfg.color, background: `rgba(5,20,8,${kcfg.opacity / 100})`,
+            fontSize: kcfg.font, boxShadow: `0 0 34px ${kcfg.color}66, inset 0 1px 0 rgba(255,255,255,.2)` }}>
+          {inner}
+        </div>
+      </div>
+    );
+    if (tool.startsWith("kick-event-")) {
+      const evId = tool.slice("kick-event-".length);
+      const verbs: Record<string, string> = { like: "كبّس على البث", gift: "أرسل هدية Kick", follower: "تابع القناة", share: "شارك البث" };
+      const colors: Record<string, string> = { like: "#FB7185", gift: "#F59E0B", follower: "#53FC18", share: "#38BDF8" };
+      let ecfg = { design: 0, color: colors[evId] ?? "#53FC18", size: 100, duration: 5 };
+      try { ecfg = { ...ecfg, ...JSON.parse(parseList(`sec:ov-kick-ev-${evId}-list`)[0] ?? "{}") }; } catch { /* defaults */ }
+      return (
+        <div dir="rtl" className="flex min-h-dvh items-center justify-center bg-transparent p-6">
+          <div className="tf-kick-ev flex w-full max-w-[360px] items-center gap-3 px-4 py-3"
+            style={{ transform: `scale(${ecfg.size / 100})`, border: `1.5px solid ${ecfg.color}`,
+              boxShadow: `0 0 34px ${ecfg.color}66, inset 0 1px 0 rgba(255,255,255,.25)`,
+              borderRadius: [22, 999, 10, 30][ecfg.design % 4],
+              background: ecfg.design % 4 === 1 ? `linear-gradient(120deg, ${ecfg.color}40, rgba(5,20,8,.92))`
+                : ecfg.design % 4 === 2 ? "rgba(5,20,8,.92)"
+                : ecfg.design % 4 === 3 ? `linear-gradient(160deg, rgba(255,255,255,.14), ${ecfg.color}30)`
+                : "linear-gradient(150deg, rgba(255,255,255,.08), rgba(5,20,8,.9))",
+              animationDuration: `${Math.max(0.4, ecfg.duration / 6)}s` }}>
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-[17px] font-black text-black"
+              style={{ background: `radial-gradient(circle at 32% 28%, #ffffff, ${ecfg.color} 60%)`, boxShadow: `0 0 22px ${ecfg.color}99` }} aria-hidden="true">K</span>
+            <span className="min-w-0 flex-1 text-start">
+              <span className="block truncate text-[15px] font-black text-white">Test User
+                <span className="ms-2 rounded-full bg-amber-400/25 px-2 py-0.5 text-[10px] font-black text-amber-300">تجريبي</span></span>
+              <span className="block truncate text-[12.5px] font-bold" style={{ color: ecfg.color }}>{verbs[evId] ?? "حدث Kick"}</span>
+            </span>
+          </div>
+        </div>
+      );
+    }
+    if (tool === "kick-viewers") {
+      return card(<>
+        <p className="flex items-center justify-center gap-2 text-[13px] font-black text-white">
+          <span className={`tf-pulse-dot h-2.5 w-2.5 rounded-full ${live?.live ? "bg-[#53FC18] text-[#53FC18]" : "bg-zinc-500 text-zinc-500"}`} aria-hidden="true" />
+          {live?.live ? "مباشر على Kick" : "غير مباشر"}
+        </p>
+        <p className="tf-kick-num mt-1 text-[42px] font-black leading-none" dir="ltr">{live?.live ? fmt(live.viewers) : "0"}</p>
+        <p className="mt-1 text-[12px] font-bold text-zinc-300">مشاهد الآن</p>
+        {kcfg.showTitle && live?.live && live.title && (
+          <p className="mt-2 truncate text-[13px] font-bold" style={{ color: kcfg.color }}>{live.title}</p>
+        )}
+      </>);
+    }
+    if (tool === "kick-follower") {
+      return card(<>
+        <p className="text-[13px] font-black text-white">متابعو Kick{live?.username ? ` • ${live.username}` : ""}</p>
+        <p className="tf-kick-num mt-1 text-[42px] font-black leading-none" dir="ltr">{fmt(live?.followers)}</p>
+        <p className="mt-1 text-[12px] font-bold text-zinc-300">متابع</p>
+      </>);
+    }
+    if (tool === "kick-chat") {
+      return card(<>
+        <p className="text-[14px] font-black" style={{ color: kcfg.color }}>محادثة Kick</p>
+        <p className="mt-2 text-[13px] font-bold leading-relaxed text-zinc-200">
+          {live?.live ? "البث مباشر — رسائل الشات بتظهر هون بعد الربط الرسمي" : "بانتظار بدء البث على Kick"}
+        </p>
+      </>);
+    }
+    return card(<>
+      <p className="text-[16px] font-black text-white">Test User
+        <span className="ms-2 rounded-full bg-amber-400/25 px-2 py-0.5 text-[10px] font-black text-amber-300">تجريبي</span></p>
+      <p className="mt-1 text-[14px] font-bold" style={{ color: kcfg.color }}>تابع القناة على Kick</p>
+    </>);
+  }
   return (
     <div dir="rtl" className="flex min-h-dvh items-center justify-center bg-transparent p-6">
       <div className="w-full max-w-[420px] border p-5 text-center"
