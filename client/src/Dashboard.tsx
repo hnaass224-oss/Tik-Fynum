@@ -2,8 +2,58 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api } from "./api";
+function TfSelect({ value, onChange, options, ariaLabel, className }: {
+  value: string; onChange: (v: string) => void;
+  options: [string, string][]; ariaLabel: string; className?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const current = options.find(([v]) => v === value)?.[1] ?? value;
+  return (
+    <span className="relative block min-w-[118px] flex-1" data-tf-select={className ? "1" : undefined}>
+      <button type="button" aria-label={ariaLabel} aria-haspopup="listbox" aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="tf-select-btn flex w-full items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-start text-[14px] font-bold text-white">
+        <span className="truncate">{current}</span>
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
+          className={`shrink-0 text-violet-300 transition-transform ${open ? "rotate-180" : ""}`}><path d="m6 9 6 6 6-6" /></svg>
+      </button>
+      {open && (
+        <>
+          <span className="fixed inset-0 z-40" onClick={() => setOpen(false)} aria-hidden="true" />
+          <span role="listbox" aria-label={ariaLabel}
+            className="tf-select-pop absolute inset-x-0 top-[calc(100%+6px)] z-50 block max-h-[264px] overflow-y-auto rounded-2xl p-1.5">
+            {options.map(([v, label]) => (
+              <button key={v} type="button" role="option" aria-selected={v === value}
+                onClick={() => { onChange(v); setOpen(false); }}
+                className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-start text-[14px] font-bold ${v === value ? "bg-gradient-to-l from-violet-500/45 to-fuchsia-500/30 text-white" : "text-zinc-200 hover:bg-white/10"}`}>
+                <span className="truncate">{label}</span>
+                {v === value && (
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 text-fuchsia-300"><path d="M20 6 9 17l-5-5" /></svg>
+                )}
+              </button>
+            ))}
+          </span>
+        </>
+      )}
+    </span>
+  );
+}
+
 import logoImg from "./assets/logo";
 import coverImg from "./assets/dashboard-cover";
+import frameHibiscus from "./assets/frame-hibiscus";
+import frameGothicRoses from "./assets/frame-gothic-roses";
+import frameSkull from "./assets/frame-skull";
+import frameCrownWings from "./assets/frame-crown-wings";
+import frameRoyalWings from "./assets/frame-royal-wings";
+
+const USER_FRAMES = [
+  { src: frameHibiscus, ratio: 1, ar: "ورد وقلوب", en: "Hibiscus hearts", cx: 49, cy: 50, d: 84 },
+  { src: frameGothicRoses, ratio: 0.97, ar: "ورود قوطية", en: "Gothic roses", cx: 55, cy: 46, d: 80 },
+  { src: frameSkull, ratio: 0.78, ar: "جمجمة أسطورية", en: "Legendary skull", cx: 50, cy: 60, d: 82 },
+  { src: frameCrownWings, ratio: 1.41, ar: "تاج وأجنحة ذهبية", en: "Crown & golden wings", cx: 50, cy: 54, d: 50 },
+  { src: frameRoyalWings, ratio: 1.01, ar: "أجنحة ملكية حمراء", en: "Royal red wings", cx: 50, cy: 50, d: 66 },
+];
 
 type Lang = "ar" | "en";
 type Session = { name: string; email: string; token: string };
@@ -851,20 +901,13 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
                         onChange={(e) => setGoalDraft({ ...goalDraft, title: e.target.value })}
                         className="w-full rounded-xl border border-white/15 bg-black/40 px-3 py-2.5 text-white" /></label>
                     <label className="block"><span className="mb-1 block text-[13px] font-bold text-zinc-300">{L("الخط", "Font")}</span>
-                      <select value={goalDraft.font} aria-label={L("الخط", "Font")} onChange={(e) => setGoalDraft({ ...goalDraft, font: e.target.value })}
-                        className="w-full rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white">
-                        {GOAL_FONTS.map((f) => <option key={f} value={f}>{f}</option>)}
-                      </select></label>
+                      <TfSelect value={goalDraft.font} ariaLabel={L("الخط", "Font")} onChange={(v) => setGoalDraft({ ...goalDraft, font: v })} className="rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white" options={GOAL_FONTS.map((f) => [f, f] as [string, string])} /></label>
                     <label className="block"><span className="mb-1 block text-[13px] font-bold text-zinc-300">{L("حجم الخط", "Font size")}: {goalDraft.fontPct}%</span>
                       <input type="range" min={0} max={250} value={goalDraft.fontPct} aria-label={L("حجم الخط", "Font size")}
                         onChange={(e) => setGoalDraft({ ...goalDraft, fontPct: Number(e.target.value) })} className="w-full accent-sky-400" /></label>
                     {modalCard.id === "follow" && (
                       <label className="block"><span className="mb-1 block text-[13px] font-bold text-zinc-300">{L("طريقة العد", "Counting method")}</span>
-                        <select value={goalDraft.counting} aria-label={L("طريقة العد", "Counting method")} onChange={(e) => setGoalDraft({ ...goalDraft, counting: e.target.value })}
-                          className="w-full rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white">
-                          <option value="total">{L("إجمالي متابعي القناة", "Total channel followers")}</option>
-                          <option value="session">{L("متابعو هذا البث", "This stream's followers")}</option>
-                        </select></label>
+                        <TfSelect value={goalDraft.counting} ariaLabel={L("طريقة العد", "Counting method")} onChange={(v) => setGoalDraft({ ...goalDraft, counting: v })} className="rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white" options={[["total", L("إجمالي متابعي القناة", "Total channel followers")], ["session", L("متابعو هذا البث", "This stream's followers")]] as [string, string][]} /></label>
                     )}
                     <details className="rounded-2xl border border-white/10 bg-white/[0.03] p-3">
                       <summary className="cursor-pointer text-[13.5px] font-black">{L("متقدم", "Advanced")}</summary>
@@ -997,13 +1040,28 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
       const size = big ? "min(88px, 24vw)" : "min(64px, 18vw)";
       return (
         <div key={rank} className={`flex min-w-0 ${d.layout === "podium" ? "flex-1" : ""} ${d.layout === "side" ? "flex-row items-center gap-3" : "flex-col items-center"} ${animCls}`} style={{ animationDelay: `${rank * (0.35 - d.speed / 400)}s`, fontFamily: d.font }}>
+          {d.frame >= 36 ? (() => {
+            const uf = USER_FRAMES[(d.frame - 36) % USER_FRAMES.length]!;
+            const w = big ? "min(158px, 42vw)" : "min(116px, 31vw)";
+            return (
+              <span className="relative mt-6 block" style={{ width: w, aspectRatio: String(uf.ratio), filter: `drop-shadow(0 0 ${d.glow / 2.2}px ${d.color}88)` }}>
+                <span className="absolute flex items-center justify-center rounded-full bg-gradient-to-br from-white/25 to-white/8 font-black text-white"
+                  style={{ width: `${uf.d}%`, aspectRatio: "1", left: `${uf.cx}%`, top: `${uf.cy}%`, transform: "translate(-50%, -50%)", fontSize: big ? 30 : 22 }}>
+                  T
+                </span>
+                <img src={uf.src} alt={L(uf.ar, uf.en)} className="absolute inset-0 h-full w-full object-contain" draggable={false} />
+                {d.showRank && <span className="absolute -bottom-2.5 left-1/2 z-10 flex h-6 w-6 -translate-x-1/2 items-center justify-center rounded-full text-[12px] font-black text-black ring-2 ring-black/40"
+                  style={{ background: rank === 0 ? "linear-gradient(145deg,#FDE68A,#F59E0B)" : rank === 1 ? "linear-gradient(145deg,#F1F5F9,#94A3B8)" : "linear-gradient(145deg,#FDBA74,#B45309)" }}>{rank + 1}</span>}
+              </span>
+            );
+          })() : (
           <span className="relative mt-6 flex items-center justify-center bg-white/12 font-black text-white"
             style={{ width: size, height: size, fontSize: big ? 26 : 20, boxShadow: `0 0 ${d.glow / 1.4}px ${d.color}99, inset 0 0 18px ${d.color}44`, ...frameStyles[d.frame % frameStyles.length] }}>
             {ornament(big)}
             <span style={d.frame % 6 === 4 ? { transform: "rotate(-45deg)" } : undefined}>T</span>
             {d.showRank && <span className="absolute -bottom-2.5 z-10 flex h-6 w-6 items-center justify-center rounded-full text-[12px] font-black text-black ring-2 ring-black/40"
               style={{ background: rank === 0 ? "linear-gradient(145deg,#FDE68A,#F59E0B)" : rank === 1 ? "linear-gradient(145deg,#F1F5F9,#94A3B8)" : "linear-gradient(145deg,#FDBA74,#B45309)" }}>{rank + 1}</span>}
-          </span>
+          </span>)}
           <span className="mt-3.5 max-w-full truncate rounded-full px-3 py-1 text-[12px] font-black text-white"
             style={{ background: `linear-gradient(90deg, ${d.color}55, rgba(0,0,0,.45))`, border: `1px solid ${d.color}88` }}>{names[rank]}</span>
           <span className="mt-1 text-[13px] font-black" dir="ltr" style={{ color: d.color }}>{card.icon} {scores[rank]}</span>
@@ -1068,10 +1126,10 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
                   style={{ background: "repeating-conic-gradient(#1a1a1e 0% 25%,#121215 0% 50%)", backgroundSize: "24px 24px" }}>
                   {lbPodium(shownCard, d)}
                   <button type="button" aria-label={L("التصميم السابق", "Previous design")}
-                    onClick={() => setLbDesign(card.id, { ...d, frame: (d.frame + 35) % 36 })}
+                    onClick={() => setLbDesign(card.id, { ...d, frame: (d.frame + 40) % 41 })}
                     className="absolute start-2 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-black/50 text-[18px] font-black">‹</button>
                   <button type="button" aria-label={L("التصميم التالي", "Next design")}
-                    onClick={() => setLbDesign(card.id, { ...d, frame: (d.frame + 1) % 36 })}
+                    onClick={() => setLbDesign(card.id, { ...d, frame: (d.frame + 1) % 41 })}
                     className="absolute end-2 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-black/50 text-[18px] font-black">›</button>
                 </div>
                 {linkRow(`leaderboards-${card.id}`)}
@@ -1090,29 +1148,12 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
           <h2 className="text-[20px] font-black italic">{L("تصنيف الداعمين", "Supporters ranking")}</h2>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <label className="block"><span className="mb-1 block text-[13px] font-bold text-zinc-300">{L("المعيار", "Criterion")}</span>
-              <select value={supCriterion} aria-label={L("المعيار", "Criterion")} onChange={(e) => setSupCriterion(e.target.value)}
-                className="w-full rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white">
-                <option value="giftValue">{L("قيمة الهدايا", "Gift value")}</option>
-                <option value="giftCount">{L("عدد الهدايا", "Gift count")}</option>
-                <option value="likes">{L("الإعجابات", "Likes")}</option>
-                <option value="shares">{L("المشاركات", "Shares")}</option>
-                <option value="comments">{L("التعليقات", "Comments")}</option>
-              </select></label>
+              <TfSelect value={supCriterion} ariaLabel={L("المعيار", "Criterion")} onChange={(v) => setSupCriterion(v)} className="rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white" options={[["giftValue", L("قيمة الهدايا", "Gift value")], ["giftCount", L("عدد الهدايا", "Gift count")], ["likes", L("الإعجابات", "Likes")], ["shares", L("المشاركات", "Shares")], ["comments", L("التعليقات", "Comments")]] as [string, string][]} /></label>
             <label className="block"><span className="mb-1 block text-[13px] font-bold text-zinc-300">{L("الفترة", "Period")}</span>
-              <select value={supPeriod} aria-label={L("الفترة", "Period")} onChange={(e) => setSupPeriod(e.target.value)}
-                className="w-full rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white">
-                <option value="all">{L("منذ البداية", "All time")}</option>
-                <option value="week">{L("أسبوع", "Week")}</option>
-                <option value="month">{L("شهر", "Month")}</option>
-              </select></label>
+              <TfSelect value={supPeriod} ariaLabel={L("الفترة", "Period")} onChange={(v) => setSupPeriod(v)} className="rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white" options={[["all", L("منذ البداية", "All time")], ["week", L("أسبوع", "Week")], ["month", L("شهر", "Month")]] as [string, string][]} /></label>
           </div>
           <label className="mt-3 block"><span className="mb-1 block text-[13px] font-bold text-zinc-300">{L("وضع العرض", "Display mode")}</span>
-            <select value={supLayout} aria-label={L("وضع عرض الداعمين", "Supporters display mode")} onChange={(e) => setSupLayout(e.target.value)}
-              className="w-full rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white">
-              <option value="podium">{L("أفقي — منصة تتويج", "Horizontal — podium")}</option>
-              <option value="side">{L("عمودي — الاسم بجانب الصورة", "Vertical — name beside photo")}</option>
-              <option value="below">{L("عمودي — الاسم تحت الصورة", "Vertical — name below photo")}</option>
-            </select></label>
+            <TfSelect value={supLayout} ariaLabel={L("وضع عرض الداعمين", "Supporters display mode")} onChange={(v) => setSupLayout(v)} className="rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white" options={[["podium", L("أفقي — منصة تتويج", "Horizontal — podium")], ["side", L("عمودي — الاسم بجانب الصورة", "Vertical — name beside photo")], ["below", L("عمودي — الاسم تحت الصورة", "Vertical — name below photo")]] as [string, string][]} /></label>
           <p className="mt-4 text-[13px] font-bold text-zinc-300">{L("تصاميم كلاسيكية", "Classic designs")}</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {LB_CLASSIC.map(([label, c]) => (
@@ -1174,7 +1215,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
                         className={`rounded-full px-4 py-2 text-[12.5px] font-black ${lbVibe === k ? "bg-sky-400 text-black" : "bg-white/10 text-white"}`}>{label}</button>
                     ))}
                   </div>
-                  <h3 className="mt-4 text-[14px] font-black text-zinc-300">{L("مكتبة الإطارات", "Frame library")} (36)</h3>
+                  <h3 className="mt-4 text-[14px] font-black text-zinc-300">{L("مكتبة الإطارات", "Frame library")} (41)</h3>
                   {([[L("إطارات دائرية", "Round frames"), 0], [L("إطارات مربعة", "Square frames"), 12], [L("إطارات ماسية وملكية", "Diamond & royal frames"), 24]] as [string, number][]).map(([glabel, base]) => (
                     <div key={glabel}>
                       <p className="mb-1.5 mt-3 text-[12.5px] font-black text-sky-300">{glabel}</p>
@@ -1192,42 +1233,38 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
                       </div>
                     </div>
                   ))}
+                  <p className="mb-1.5 mt-3 text-[12.5px] font-black text-amber-300">{L("إطاراتي الأسطورية", "My legendary frames")}</p>
+                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+                    {USER_FRAMES.map((uf, i) => (
+                      <button key={uf.en} type="button" aria-label={L(uf.ar, uf.en)} aria-pressed={lbDraft.frame === 36 + i}
+                        onClick={() => setLbDraft({ ...lbDraft, frame: 36 + i })}
+                        className={`flex flex-col items-center justify-center rounded-2xl border px-1 py-2 ${lbDraft.frame === 36 + i ? "border-amber-300 bg-amber-400/15" : "border-white/10 bg-white/[0.03]"}`}>
+                        <span className="relative block h-16 w-16">
+                          <span className="absolute flex items-center justify-center rounded-full bg-white/15 text-[13px] font-black text-white"
+                            style={{ width: `${uf.d}%`, aspectRatio: "1", left: `${uf.cx}%`, top: `${uf.cy}%`, transform: "translate(-50%, -50%)" }}>T</span>
+                          <img src={uf.src} alt="" className="absolute inset-0 h-full w-full object-contain" draggable={false} />
+                        </span>
+                        <span className="mt-1 text-center text-[10.5px] font-black leading-tight text-zinc-200">{L(uf.ar, uf.en)}</span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
                 <div className="space-y-3">
                   <label className="block"><span className="mb-1 block text-[13px] font-bold text-zinc-300">{L("وضع العرض", "Display mode")}</span>
-                    <select value={lbDraft.layout} aria-label={L("وضع العرض", "Display mode")} onChange={(e) => setLbDraft({ ...lbDraft, layout: e.target.value })}
-                      className="w-full rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white">
-                      <option value="podium">{L("أفقي — منصة تتويج", "Horizontal — podium")}</option>
-                      <option value="side">{L("عمودي — الاسم بجانب الصورة", "Vertical — name beside photo")}</option>
-                      <option value="below">{L("عمودي — الاسم تحت الصورة", "Vertical — name below photo")}</option>
-                    </select></label>
+                    <TfSelect value={lbDraft.layout} ariaLabel={L("وضع العرض", "Display mode")} onChange={(v) => setLbDraft({ ...lbDraft, layout: v })} className="rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white" options={[["podium", L("أفقي — منصة تتويج", "Horizontal — podium")], ["side", L("عمودي — الاسم بجانب الصورة", "Vertical — name beside photo")], ["below", L("عمودي — الاسم تحت الصورة", "Vertical — name below photo")]] as [string, string][]} /></label>
                   <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5">
                     <span className="text-[13.5px] font-bold">{L("لوحة الرقم", "Rank badge")}</span>
                     <Toggle label={L("لوحة الرقم", "Rank badge")} on={lbDraft.showRank} onChange={(v) => setLbDraft({ ...lbDraft, showRank: v })} />
                   </div>
                   <label className="block"><span className="mb-1 block text-[13px] font-bold text-zinc-300">{L("حركة الدخول", "Entry animation")}</span>
-                    <select value={lbDraft.anim} aria-label={L("حركة الدخول", "Entry animation")} onChange={(e) => setLbDraft({ ...lbDraft, anim: e.target.value })}
-                      className="w-full rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white">
-                      <option value="fade">{L("تدريجي", "Fade")}</option>
-                      <option value="slide">{L("انزلاق", "Slide")}</option>
-                      <option value="zoom">{L("تكبير", "Zoom")}</option>
-                      <option value="bounce">{L("ارتداد", "Bounce")}</option>
-                      <option value="none">{L("بدون", "None")}</option>
-                    </select></label>
+                    <TfSelect value={lbDraft.anim} ariaLabel={L("حركة الدخول", "Entry animation")} onChange={(v) => setLbDraft({ ...lbDraft, anim: v })} className="rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white" options={[["fade", L("تدريجي", "Fade")], ["slide", L("انزلاق", "Slide")], ["zoom", L("تكبير", "Zoom")], ["bounce", L("ارتداد", "Bounce")], ["none", L("بدون", "None")]] as [string, string][]} /></label>
                   <label className="block"><span className="mb-1 block text-[13px] font-bold text-zinc-300">{L("الخط", "Font")}</span>
-                    <select value={lbDraft.font} aria-label={L("الخط", "Font")} onChange={(e) => setLbDraft({ ...lbDraft, font: e.target.value })}
-                      className="w-full rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white">
-                      {LB_FONTS.map((f) => <option key={f} value={f}>{f}</option>)}
-                    </select></label>
+                    <TfSelect value={lbDraft.font} ariaLabel={L("الخط", "Font")} onChange={(v) => setLbDraft({ ...lbDraft, font: v })} className="rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white" options={LB_FONTS.map((f) => [f, f] as [string, string])} /></label>
                   <label className="block"><span className="mb-1 block text-[13px] font-bold text-zinc-300">{L("عدد المراكز", "Places")}: {lbDraft.places}</span>
                     <input type="range" min={3} max={10} value={lbDraft.places} aria-label={L("عدد المراكز", "Places")}
                       onChange={(e) => setLbDraft({ ...lbDraft, places: Number(e.target.value) })} className="w-full accent-sky-400" /></label>
                   <label className="block"><span className="mb-1 block text-[13px] font-bold text-zinc-300">{L("الاتجاه", "Direction")}</span>
-                    <select value={lbDraft.dir} aria-label={L("الاتجاه", "Direction")} onChange={(e) => setLbDraft({ ...lbDraft, dir: e.target.value })}
-                      className="w-full rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white">
-                      <option value="rtl">{L("يمين ← يسار", "Right to left")}</option>
-                      <option value="ltr">{L("يسار → يمين", "Left to right")}</option>
-                    </select></label>
+                    <TfSelect value={lbDraft.dir} ariaLabel={L("الاتجاه", "Direction")} onChange={(v) => setLbDraft({ ...lbDraft, dir: v })} className="rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white" options={[["rtl", L("يمين ← يسار", "Right to left")], ["ltr", L("يسار → يمين", "Left to right")]] as [string, string][]} /></label>
                   <details className="rounded-2xl border border-white/10 bg-white/[0.03] p-3">
                     <summary className="cursor-pointer text-[13.5px] font-black">{L("متقدم", "Advanced")}</summary>
                     <div className="mt-3 space-y-3">
@@ -1828,18 +1865,8 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
               <div className="flex flex-wrap gap-2">
                 <input value={songBy} onChange={(e) => setSongBy(e.target.value)} placeholder={L("اسم الطالب", "Requester name")} aria-label={L("اسم الطالب", "Requester name")}
                   className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/30 px-3 py-2.5 text-[14px] outline-none" />
-                <select value={songPlatform} onChange={(e) => setSongPlatform(e.target.value)} aria-label={L("المنصة", "Platform")}
-                  className="rounded-xl border border-white/10 bg-black/30 px-3 py-2.5 text-[14px] font-bold">
-                  <option value="tiktok">TikTok</option>
-                  <option value="kick">Kick</option>
-                </select>
-                <select value={songRole} onChange={(e) => setSongRole(e.target.value)} aria-label={L("فئة الطالب", "Requester group")}
-                  className="rounded-xl border border-white/10 bg-black/30 px-3 py-2.5 text-[14px] font-bold">
-                  <option value="everyone">{L("مشاهد", "Viewer")}</option>
-                  <option value="follower">{L("متابع", "Follower")}</option>
-                  <option value="sub">{L("مشترك", "Subscriber")}</option>
-                  <option value="mod">{L("مشرف", "Moderator")}</option>
-                </select>
+                <TfSelect value={songPlatform} ariaLabel={L("المنصة", "Platform")} onChange={(v) => setSongPlatform(v)} className="rounded-xl border border-white/10 bg-black/30 px-3 py-2.5 text-[14px] font-bold" options={[["tiktok", "TikTok"], ["kick", "Kick"]] as [string, string][]} />
+                <TfSelect value={songRole} ariaLabel={L("فئة الطالب", "Requester group")} onChange={(v) => setSongRole(v)} className="rounded-xl border border-white/10 bg-black/30 px-3 py-2.5 text-[14px] font-bold" options={[["everyone", L("مشاهد", "Viewer")], ["follower", L("متابع", "Follower")], ["sub", L("مشترك", "Subscriber")], ["mod", L("مشرف", "Moderator")]] as [string, string][]} />
                 <button type="button" onClick={() => void addSong()} className="rounded-xl bg-gradient-to-l from-violet-500 to-fuchsia-500 px-4 py-2.5 font-black text-white">{L("إضافة طلب", "Add request")}</button>
               </div>
               {songMsg && <p role="status" className="text-[13px] font-bold text-violet-200">{songMsg}</p>}
@@ -2182,12 +2209,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
                   className="w-[72px] rounded-xl border border-white/10 bg-black/30 px-2 py-2.5 text-center text-[14px] outline-none" />
                 {L("دقيقة", "min")}
               </label>
-              <select value={smartPlatform} onChange={(e) => setSmartPlatform(e.target.value)} aria-label={L("المنصة", "Platform")}
-                className="rounded-xl border border-white/10 bg-black/30 px-3 py-2.5 text-[14px] font-bold">
-                <option value="kick">Kick</option>
-                <option value="tiktok">TikTok</option>
-                <option value="both">{L("المنصتان", "Both")}</option>
-              </select>
+              <TfSelect value={smartPlatform} ariaLabel={L("المنصة", "Platform")} onChange={(v) => setSmartPlatform(v)} className="rounded-xl border border-white/10 bg-black/30 px-3 py-2.5 text-[14px] font-bold" options={[["kick", "Kick"], ["tiktok", "TikTok"], ["both", L("المنصتان", "Both")]] as [string, string][]} />
               <button type="submit" className="rounded-xl bg-gradient-to-l from-amber-500 to-rose-500 px-4 py-2.5 font-black text-white">{L("إنشاء", "Create")}</button>
             </form>
             <div className="mt-3 space-y-2">
@@ -2888,12 +2910,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
             <form className="mt-3 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (!noteDraft.trim()) return; saveNotes([{ text: noteDraft.trim().slice(0, 200), priority: notePriority, done: false, at: Date.now() }, ...noteEntries]); setNoteDraft(""); }}>
               <input value={noteDraft} onChange={(e) => setNoteDraft(e.target.value)} placeholder={L("مثال: رحّب بالداعمين كل 10 دقائق", "e.g. Greet supporters every 10 minutes")} aria-label={L("ملاحظة جديدة", "New note")}
                 className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/30 px-3 py-2.5 text-[14px] outline-none" />
-              <select value={notePriority} onChange={(e) => setNotePriority(e.target.value)} aria-label={L("الأولوية", "Priority")}
-                className="rounded-xl border border-white/10 bg-black/30 px-3 py-2.5 text-[14px] font-bold">
-                <option value="high">{L("أولوية عالية", "High priority")}</option>
-                <option value="normal">{L("عادية", "Normal")}</option>
-                <option value="low">{L("منخفضة", "Low")}</option>
-              </select>
+              <TfSelect value={notePriority} ariaLabel={L("الأولوية", "Priority")} onChange={(v) => setNotePriority(v)} className="rounded-xl border border-white/10 bg-black/30 px-3 py-2.5 text-[14px] font-bold" options={[["high", L("أولوية عالية", "High priority")], ["normal", L("عادية", "Normal")], ["low", L("منخفضة", "Low")]] as [string, string][]} />
               <button type="submit" className="rounded-xl bg-gradient-to-l from-amber-500 to-rose-500 px-4 py-2.5 font-black text-white">{L("أضف", "Add")}</button>
             </form>
             <div className="mt-3 space-y-2">
@@ -3245,13 +3262,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
                 </label>
                 <label className="block">
                   <span className="mb-1.5 block text-[13px] font-bold text-zinc-300">{L("الإجراء", "Action")}</span>
-                  <select value={cfg.giftAction} aria-label={L("إجراء الهدية", "Gift action")}
-                    onChange={(e) => setKickCfg({ giftAction: e.target.value })}
-                    className="w-full rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white">
-                    <option value="alert">{L("تنبيه", "Alert")}</option>
-                    <option value="sound">{L("تنبيه + صوت", "Alert + sound")}</option>
-                    <option value="confetti">{L("تنبيه + كونفيتي", "Alert + confetti")}</option>
-                  </select>
+                  <TfSelect value={cfg.giftAction} ariaLabel={L("إجراء الهدية", "Gift action")} onChange={(v) => setKickCfg({ giftAction: v })} className="rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white" options={[["alert", L("تنبيه", "Alert")], ["sound", L("تنبيه + صوت", "Alert + sound")], ["confetti", L("تنبيه + كونفيتي", "Alert + confetti")]] as [string, string][]} />
                 </label>
               </div>
               <button type="button" onClick={() => { setKickTest((n) => n + 1); if (cfg.sound) kickBeep(cfg.volume); }}
@@ -3690,28 +3701,9 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
               <input value={viewerSearch} onChange={(e) => setViewerSearch(e.target.value)}
                 aria-label={L("بحث بالمشاهدين", "Search viewers")} placeholder={L("ابحث باسم مشاهد…", "Search by viewer name…")}
                 className="min-w-0 rounded-xl border border-white/15 bg-black/40 px-3.5 py-2.5 text-[14px] text-white placeholder:text-zinc-500" />
-              <select value={viewerPlatform} aria-label={L("فلترة بالمنصة", "Filter by platform")}
-                onChange={(e) => setViewerPlatform(e.target.value)}
-                className="rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white">
-                <option value="all">{L("كل المنصات", "All platforms")}</option>
-                <option value="kick">Kick</option>
-                <option value="tiktok">TikTok</option>
-              </select>
-              <select value={viewerFilter} aria-label={L("فلترة المشاهدين", "Filter viewers")}
-                onChange={(e) => setViewerFilter(e.target.value)}
-                className="rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white">
-                <option value="all">{L("الكل", "All")}</option>
-                <option value="viewer">{L("مشاهدون", "Viewers")}</option>
-                <option value="follower">{L("متابعون", "Followers")}</option>
-                <option value="mod">{L("مشرفون", "Moderators")}</option>
-                <option value="vip">VIP</option>
-              </select>
-              <select value={viewerSort} aria-label={L("ترتيب المشاهدين", "Sort viewers")}
-                onChange={(e) => setViewerSort(e.target.value)}
-                className="rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white">
-                <option value="newest">{L("الأحدث أولاً", "Newest first")}</option>
-                <option value="name">{L("أبجدي", "Alphabetical")}</option>
-              </select>
+              <TfSelect value={viewerPlatform} ariaLabel={L("فلترة بالمنصة", "Filter by platform")} onChange={(v) => setViewerPlatform(v)} className="rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white" options={[["all", L("كل المنصات", "All platforms")], ["kick", "Kick"], ["tiktok", "TikTok"]] as [string, string][]} />
+              <TfSelect value={viewerFilter} ariaLabel={L("فلترة المشاهدين", "Filter viewers")} onChange={(v) => setViewerFilter(v)} className="rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white" options={[["all", L("الكل", "All")], ["viewer", L("مشاهدون", "Viewers")], ["follower", L("متابعون", "Followers")], ["mod", L("مشرفون", "Moderators")], ["vip", "VIP"]] as [string, string][]} />
+              <TfSelect value={viewerSort} ariaLabel={L("ترتيب المشاهدين", "Sort viewers")} onChange={(v) => setViewerSort(v)} className="rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white" options={[["newest", L("الأحدث أولاً", "Newest first")], ["name", L("أبجدي", "Alphabetical")]] as [string, string][]} />
             </div>
             <div className="mt-3 grid gap-2.5 sm:grid-cols-[1fr_auto_auto_auto]">
               <input value={viewerDraft} onChange={(e) => setViewerDraft(e.target.value)}
@@ -3724,20 +3716,8 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
                   }
                 }}
                 className="min-w-0 rounded-xl border border-white/15 bg-black/40 px-3.5 py-2.5 text-[14px] text-white placeholder:text-zinc-500" />
-              <select value={viewerEntryPlatform} aria-label={L("منصة المشاهد", "Viewer platform")}
-                onChange={(e) => setViewerEntryPlatform(e.target.value)}
-                className="rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white">
-                <option value="kick">Kick</option>
-                <option value="tiktok">TikTok</option>
-              </select>
-              <select value={viewerTag} aria-label={L("نوع المشاهد", "Viewer type")}
-                onChange={(e) => setViewerTag(e.target.value)}
-                className="rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white">
-                <option value="viewer">{L("مشاهد", "Viewer")}</option>
-                <option value="follower">{L("متابع", "Follower")}</option>
-                <option value="mod">{L("مشرف", "Moderator")}</option>
-                <option value="vip">VIP</option>
-              </select>
+              <TfSelect value={viewerEntryPlatform} ariaLabel={L("منصة المشاهد", "Viewer platform")} onChange={(v) => setViewerEntryPlatform(v)} className="rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white" options={[["kick", "Kick"], ["tiktok", "TikTok"]] as [string, string][]} />
+              <TfSelect value={viewerTag} ariaLabel={L("نوع المشاهد", "Viewer type")} onChange={(v) => setViewerTag(v)} className="rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white" options={[["viewer", L("مشاهد", "Viewer")], ["follower", L("متابع", "Follower")], ["mod", L("مشرف", "Moderator")], ["vip", "VIP"]] as [string, string][]} />
               <button type="button" disabled={!viewerDraft.trim()}
                 onClick={() => {
                   setList("viewers-list", [...listOf("viewers-list"),
@@ -4464,8 +4444,20 @@ export function OverlayPage({ token, tool }: { token: string; tool: string }) {
                 <div key={n} className={`flex items-center gap-2.5 rounded-xl bg-white/[0.06] px-3 ${n === 1 ? "py-3" : "py-2"} text-white`}
                   style={{ boxShadow: n === 1 ? `0 0 ${(d.glow || 50) / 1.6}px ${d.color}88` : undefined }}>
                   {d.showRank && <span className="font-black" style={{ color: n === 1 ? "#F59E0B" : d.color }}>{n}</span>}
+                  {(d.frame || 0) >= 36 ? (() => {
+                    const uf = USER_FRAMES[((d.frame || 0) - 36) % USER_FRAMES.length]!;
+                    const sz = n === 1 ? 64 : 46;
+                    return (
+                      <span className="relative block shrink-0" style={{ width: sz, aspectRatio: String(uf.ratio) }}>
+                        <span className="absolute flex items-center justify-center rounded-full bg-white/15 font-black"
+                          style={{ width: `${uf.d}%`, aspectRatio: "1", left: `${uf.cx}%`, top: `${uf.cy}%`, transform: "translate(-50%, -50%)", fontSize: n === 1 ? 16 : 12 }}>T</span>
+                        <img src={uf.src} alt="" className="absolute inset-0 h-full w-full object-contain" draggable={false} />
+                      </span>
+                    );
+                  })() : (
                   <span className={`flex items-center justify-center bg-white/15 font-black ${n === 1 ? "h-11 w-11 text-[16px]" : "h-8 w-8 text-[13px]"}`}
                     style={{ borderRadius: [999, 18, 6, 999, 24, 999, 30, 12, 999, 20, 8, 999][(d.frame || 0) % 12], border: `2px solid ${d.color}` }}>T</span>
+                  )}
                   <span className="font-bold">Test User</span>
                   <span className="ms-auto font-black" dir="ltr" style={{ color: d.color }}>{Math.max(0, 6250 - (n - 1) * 1250)}</span>
                 </div>
