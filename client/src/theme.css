@@ -676,3 +676,45 @@ body {
 }
 @keyframes tf-lb-shine { 0%,55% { background-position: 130% 0; } 90%,100% { background-position: -130% 0; } }
 @media (prefers-reduced-motion: reduce) { .tf-lb-bar::after { animation: none; } }
+
+/* ===== Legendary TTS bot ===== */
+.tf-tts-hero {
+  position: relative; isolation: isolate; overflow: hidden;
+  background:
+    radial-gradient(46% 90% at 92% 0%, rgba(34,211,238,.32), transparent 70%),
+    radial-gradient(40% 80% at 4% 110%, rgba(52,211,153,.26), transparent 70%),
+    linear-gradient(155deg, rgba(34,211,238,.10), rgba(255,255,255,.02) 48%, rgba(8,47,73,.45));
+  box-shadow: 0 30px 70px rgba(0,0,0,.55), 0 0 54px rgba(34,211,238,.24), inset 0 1px 0 rgba(255,255,255,.14);
+  backdrop-filter: blur(14px);
+}
+.tf-tts-hero::before {
+  content: ""; position: absolute; inset: -2px; z-index: -1; border-radius: 30px; padding: 2px;
+  background: conic-gradient(from var(--tf-a, 0deg), #22d3ee, #34d399, #38bdf8, #a3e635, #22d3ee);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+  animation: tf-border-spin 8s linear infinite;
+  filter: drop-shadow(0 0 20px rgba(34,211,238,.5));
+}
+.tf-tts-card {
+  background: linear-gradient(155deg, rgba(34,211,238,.12), rgba(255,255,255,.025) 48%, rgba(52,211,153,.09));
+  border: 1px solid rgba(103,232,249,.32);
+  box-shadow: 0 28px 68px rgba(0,0,0,.55), 0 0 44px rgba(34,211,238,.15), inset 0 1px 0 rgba(255,255,255,.14);
+  backdrop-filter: blur(14px);
+}
+.tf-tts-h {
+  background: linear-gradient(92deg, #fff 10%, #a5f3fc 55%, #6ee7b7);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 4px 16px rgba(34,211,238,.4));
+}
+.tf-tts-row {
+  background: linear-gradient(135deg, rgba(34,211,238,.13), rgba(255,255,255,.03) 55%, rgba(52,211,153,.10));
+  border: 1px solid rgba(103,232,249,.28);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 14px 34px rgba(0,0,0,.4);
+  transition: transform .25s cubic-bezier(.22,1,.36,1), border-color .25s, box-shadow .25s;
+}
+.tf-tts-row:hover { transform: translateY(-1px); border-color: rgba(110,231,183,.55); }
+.tf-tts-row-live { border-color: rgba(110,231,183,.7); box-shadow: inset 0 1px 0 rgba(255,255,255,.2), 0 18px 44px rgba(0,0,0,.5), 0 0 36px rgba(52,211,153,.32); }
+@media (prefers-reduced-motion: reduce) {
+  .tf-tts-hero::before { animation: none; }
+  .tf-tts-row { transition: none; }
+}

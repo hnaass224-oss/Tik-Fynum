@@ -1416,6 +1416,19 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
   const ytRef = useRef<HTMLIFrameElement | null>(null);
   const [songResults, setSongResults] = useState<{ videoId: string; title: string }[]>([]);
   const [songRole, setSongRole] = useState("everyone");
+  const [ttsTest, setTtsTest] = useState("");
+  const [ttsName, setTtsName] = useState("");
+  const [ttsPlatform, setTtsPlatform] = useState("tiktok");
+  const [ttsRole, setTtsRole] = useState("everyone");
+  const [ttsMsg, setTtsMsg] = useState("");
+  const [ttsVoiceQuery, setTtsVoiceQuery] = useState("");
+  const [ttsLangFilter, setTtsLangFilter] = useState("all");
+  const [ttsGenderFilter, setTtsGenderFilter] = useState("all");
+  const [ttsTierFilter, setTtsTierFilter] = useState("all");
+  const [ttsWordDraft, setTtsWordDraft] = useState("");
+  const [ttsUserDraft, setTtsUserDraft] = useState("");
+  const ttsCooldownRef = useRef<Record<string, number>>({});
+  const ttsQueueRef = useRef<{ id: number; text: string; by: string; platform: string }[]>([]);
   const prevKickLiveRef = useRef<boolean | null>(null);
   const smartFiredRef = useRef<Record<number, number>>({});
   const [summaryResetArm, setSummaryResetArm] = useState(false);
@@ -2036,6 +2049,365 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
     );
   };
 
+  const ttsPage = () => {
+    type TtsCfg = { enabled: boolean; voiceId: string; rate: number; pitch: number; volume: number; mood: string;
+      filterProfanity: boolean; filterLinks: boolean; filterEmoji: boolean;
+      permEveryone: boolean; permFollowers: boolean; permSubs: boolean; permMods: boolean;
+      commentType: string; prefix: string; command: string;
+      evGift: boolean; evFollow: boolean; evShare: boolean; evLike: boolean;
+      maxChars: number; cooldown: number; antiRepeat: boolean; template: string };
+    const cfg0: TtsCfg = { enabled: true, voiceId: "layla", rate: 100, pitch: 100, volume: 90, mood: "natural",
+      filterProfanity: true, filterLinks: true, filterEmoji: false,
+      permEveryone: true, permFollowers: true, permSubs: true, permMods: true,
+      commentType: "any", prefix: ".", command: "!tts",
+      evGift: true, evFollow: true, evShare: false, evLike: false,
+      maxChars: 200, cooldown: 5, antiRepeat: true, template: "{name} يقول: {text}" };
+    let cfg = cfg0;
+    try { cfg = { ...cfg0, ...JSON.parse(listOf("tts-settings")[0] ?? "{}") }; } catch { /* defaults */ }
+    const setCfg = (part: Partial<TtsCfg>) => setList("tts-settings", [JSON.stringify({ ...cfg, ...part })]);
+    type Voice = { id: string; name: string; lang: string; langLabel: [string, string]; gender: string; tier: string; pitch: number; rate: number; sample: string };
+    const voices: Voice[] = [
+      { id: "layla", name: "ليلى", lang: "ar-SA", langLabel: ["عربي", "Arabic"], gender: "female", tier: "legendary", pitch: 1.1, rate: 1, sample: "أهلاً فيكم ببث Tik Fynum، أنا ليلى وصوتي جاهز يقرأ تعليقاتكم" },
+      { id: "omar", name: "عمر", lang: "ar-SA", langLabel: ["عربي", "Arabic"], gender: "male", tier: "legendary", pitch: 0.85, rate: 0.98, sample: "أهلاً وسهلاً بالجميع، أنا عمر ورح أقرأ تعليقات الشات" },
+      { id: "nour", name: "نور", lang: "ar-EG", langLabel: ["عربي", "Arabic"], gender: "female", tier: "free", pitch: 1.2, rate: 1.02, sample: "يا هلا بالحبايب، أنا نور وجاهزة أقرأ كلامكم" },
+      { id: "karim", name: "كريم", lang: "ar-EG", langLabel: ["عربي", "Arabic"], gender: "male", tier: "free", pitch: 0.9, rate: 1, sample: "مساء الخير على أحلى جمهور، أنا كريم" },
+      { id: "ava", name: "Ava", lang: "en-US", langLabel: ["إنجليزي", "English"], gender: "female", tier: "legendary", pitch: 1.1, rate: 1, sample: "Welcome to the Tik Fynum stream, I am Ava and I will read your chat" },
+      { id: "liam", name: "Liam", lang: "en-US", langLabel: ["إنجليزي", "English"], gender: "male", tier: "legendary", pitch: 0.85, rate: 1, sample: "Hey everyone, Liam here, ready to read your messages out loud" },
+      { id: "mia", name: "Mia", lang: "en-GB", langLabel: ["إنجليزي", "English"], gender: "female", tier: "free", pitch: 1.15, rate: 1.02, sample: "Hello lovely people, Mia here for your song requests and chat" },
+      { id: "noah", name: "Noah", lang: "en-GB", langLabel: ["إنجليزي", "English"], gender: "male", tier: "free", pitch: 0.9, rate: 0.98, sample: "Good evening chat, Noah speaking, let us have a great stream" },
+      { id: "elif", name: "Elif", lang: "tr-TR", langLabel: ["تركي", "Turkish"], gender: "female", tier: "legendary", pitch: 1.1, rate: 1, sample: "Tik Fynum yayınına hoş geldiniz, ben Elif, sohbetinizi okuyacağım" },
+      { id: "emre", name: "Emre", lang: "tr-TR", langLabel: ["تركي", "Turkish"], gender: "male", tier: "free", pitch: 0.88, rate: 1, sample: "Herkese merhaba, ben Emre, mesajlarınızı sesli okumaya hazırım" },
+      { id: "lena", name: "Lena", lang: "de-DE", langLabel: ["ألماني", "German"], gender: "female", tier: "legendary", pitch: 1.08, rate: 1, sample: "Willkommen im Tik Fynum Stream, ich bin Lena und lese euren Chat vor" },
+      { id: "finn", name: "Finn", lang: "de-DE", langLabel: ["ألماني", "German"], gender: "male", tier: "free", pitch: 0.9, rate: 1, sample: "Hallo zusammen, hier ist Finn, bereit eure Nachrichten vorzulesen" },
+    ];
+    const voice = voices.find((v) => v.id === cfg.voiceId) ?? voices[0]!;
+    const moodMul: Record<string, { rate: number; pitch: number }> = {
+      natural: { rate: 1, pitch: 1 }, excited: { rate: 1.15, pitch: 1.2 },
+      calm: { rate: 0.85, pitch: 0.9 }, funny: { rate: 1.05, pitch: 1.45 },
+    };
+    const speak = (text: string, v: Voice = voice, onDone?: () => void) => {
+      try {
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = v.lang;
+        const m = moodMul[cfg.mood] ?? moodMul.natural!;
+        u.rate = Math.min(2, Math.max(0.5, (cfg.rate / 100) * v.rate * m.rate));
+        u.pitch = Math.min(2, Math.max(0, (cfg.pitch / 100) * v.pitch * m.pitch));
+        u.volume = Math.min(1, Math.max(0, cfg.volume / 100));
+        const dev = speechSynthesis.getVoices().find((x) => x.lang.toLowerCase().startsWith(v.lang.slice(0, 2)));
+        if (dev) u.voice = dev;
+        if (onDone) { u.onend = onDone; u.onerror = onDone; }
+        speechSynthesis.speak(u);
+      } catch { onDone?.(); }
+    };
+    type QEntry = { id: number; text: string; by: string; platform: string };
+    const queue: QEntry[] = listOf("tts-queue")
+      .map((x) => { try { return JSON.parse(x) as QEntry; } catch { return null; } })
+      .filter((x): x is QEntry => !!x && typeof x.text === "string");
+    ttsQueueRef.current = queue;
+    const saveQueue = (entries: QEntry[]) => { ttsQueueRef.current = entries; setList("tts-queue", entries.slice(0, 30).map((e) => JSON.stringify(e))); };
+    const blockWords = listOf("tts-block-words");
+    const blockUsers = listOf("tts-block-users");
+    const renderTemplate = (name: string, text: string, platform: string) =>
+      cfg.template.replaceAll("{name}", name).replaceAll("{text}", text)
+        .replaceAll("{platform}", platform === "kick" ? "Kick" : "TikTok");
+    const enqueueTest = () => {
+      const name = ttsName.trim() || L("مشاهد", "Viewer");
+      let text = ttsTest.trim();
+      if (!cfg.enabled) { setTtsMsg(L("البوت مطفي — فعّله من الأعلى أولاً.", "The bot is off — enable it above first.")); return; }
+      if (!text) { setTtsMsg(L("اكتب نصاً للتجربة أولاً.", "Write a test text first.")); return; }
+      const allowed = ttsRole === "everyone" ? cfg.permEveryone : ttsRole === "follower" ? cfg.permFollowers
+        : ttsRole === "sub" ? cfg.permSubs : cfg.permMods;
+      if (!allowed) { setTtsMsg(L("هذه الفئة غير مسموح لها بالنطق حسب الصلاحيات.", "This group is not allowed to speak per permissions.")); return; }
+      if (cfg.commentType === "prefix") {
+        if (!text.startsWith(cfg.prefix)) { setTtsMsg(L(`التعليق لازم يبدأ بـ ${cfg.prefix}`, `The comment must start with ${cfg.prefix}`)); return; }
+        text = text.slice(cfg.prefix.length).trim();
+      } else if (cfg.commentType === "command") {
+        if (!text.toLowerCase().startsWith(cfg.command.toLowerCase())) { setTtsMsg(L(`التعليق لازم يبدأ بـ ${cfg.command}`, `The comment must start with ${cfg.command}`)); return; }
+        text = text.slice(cfg.command.length).trim();
+      }
+      if (blockUsers.some((u) => u.toLowerCase() === name.toLowerCase())) {
+        setTtsMsg(L("هذا المستخدم محظور من النطق.", "This user is blocked from TTS.")); return;
+      }
+      if (cfg.filterLinks) text = text.replace(/https?:\/\/\S+|www\.\S+/gi, "").trim();
+      if (cfg.filterEmoji) text = text.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "").trim();
+      if (cfg.filterProfanity && blockWords.some((w) => w && text.toLowerCase().includes(w.toLowerCase()))) {
+        setTtsMsg(L("النص فيه كلمة محظورة — ما انقرأ.", "The text contains a blocked word — not read.")); return;
+      }
+      if (!text) { setTtsMsg(L("النص صار فارغ بعد الفلاتر.", "The text became empty after filters.")); return; }
+      if (text.length > cfg.maxChars) text = text.slice(0, cfg.maxChars);
+      if (cfg.antiRepeat && queue.some((q) => q.text === text && q.by === name)) {
+        setTtsMsg(L("نفس النص بالطابور — منع التكرار شغال.", "Same text already queued — anti-repeat is on.")); return;
+      }
+      const lastAt = ttsCooldownRef.current[name.toLowerCase()] ?? 0;
+      if (cfg.cooldown > 0 && Date.now() - lastAt < cfg.cooldown * 1000) {
+        setTtsMsg(L(`تهدئة: انتظر ${cfg.cooldown} ثواني بين قراءات نفس المستخدم.`, `Cooldown: wait ${cfg.cooldown}s between reads for the same user.`)); return;
+      }
+      ttsCooldownRef.current[name.toLowerCase()] = Date.now();
+      const entry: QEntry = { id: Date.now(), text, by: name, platform: ttsPlatform };
+      saveQueue([...queue, entry]);
+      speak(renderTemplate(name, text, ttsPlatform), voice, () => saveQueue(ttsQueueRef.current.filter((q) => q.id !== entry.id)));
+      setTtsMsg(L("انضاف للطابور وعم ينقرأ بصوت", "Queued and speaking in") + ` ${voice.name}`);
+      setTtsTest("");
+    };
+    const filteredVoices = voices.filter((v) =>
+      (ttsLangFilter === "all" || v.lang.startsWith(ttsLangFilter)) &&
+      (ttsGenderFilter === "all" || v.gender === ttsGenderFilter) &&
+      (ttsTierFilter === "all" || v.tier === ttsTierFilter) &&
+      (!ttsVoiceQuery.trim() || v.name.toLowerCase().includes(ttsVoiceQuery.trim().toLowerCase())));
+    const toggle = (label: string, on: boolean, flip: () => void) => (
+      <button type="button" onClick={flip} aria-pressed={on}
+        className="tf-tts-row flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-start">
+        <span className="text-[14px] font-bold">{label}</span>
+        <span className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${on ? "bg-gradient-to-l from-cyan-400 to-emerald-400" : "bg-white/15"}`} aria-hidden="true">
+          <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${on ? "start-6" : "start-1"}`} />
+        </span>
+      </button>
+    );
+    const slider = (label: string, value: number, min: number, max: number, onChange: (v: number) => void, suffix = "") => (
+      <label className="block text-[13px] font-bold">
+        {label}: {value}{suffix}
+        <input type="range" min={min} max={max} value={value} aria-label={label}
+          onChange={(e) => onChange(Number(e.target.value))} className="mt-1 w-full accent-cyan-300" />
+      </label>
+    );
+    const inputCls = "min-w-0 flex-1 rounded-xl border border-white/10 bg-black/30 px-3 py-2.5 text-[14px] outline-none";
+    return (
+      <main className="tf-stagger space-y-4 pt-1">
+        <section className="tf-tts-hero rounded-[28px] border border-cyan-300/35 p-6" aria-label={L("بوت TTS", "TTS bot")}>
+          <div className="flex flex-wrap items-center gap-4">
+            <span className="tf-icon" style={{ width: 68, height: 68, ["--h" as string]: 185 }} aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M4 10v4h4l6 5V5L8 10H4zM17 9a4 4 0 0 1 0 6M19.5 6.5a8 8 0 0 1 0 11" /></svg>
+            </span>
+            <div className="min-w-[220px] flex-1">
+              <h1 className="text-[30px] font-black italic tracking-tight sm:text-[36px]">{L("بوت TTS", "TTS bot")}</h1>
+              <p className="mt-1 text-[14px] leading-relaxed text-zinc-300">
+                {L("يقرأ تعليقات جمهور TikTok وKick بصوت عالٍ عند ربط الشات، بأصوات عربية وإنجليزية وتركية وألمانية — بلا رصيد أحرف، كل شي مجاني ومحفوظ.",
+                  "Reads your TikTok and Kick chat aloud in Arabic, English, Turkish and German voices — no character credits, all free and saved.")}
+              </p>
+            </div>
+            <span className="rounded-full bg-cyan-300 px-3.5 py-1.5 text-[11.5px] font-black text-black shadow-[0_0_26px_rgba(103,232,249,.55)]">{L("مجاني بلا حدود", "Free, unlimited")}</span>
+          </div>
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <span className="tf-eq" aria-hidden="true"><i /><i /><i /><i /><i /></span>
+            <span className="rounded-full border border-cyan-300/40 bg-cyan-500/15 px-3 py-1 text-xs font-black text-cyan-100">
+              {L("الصوت الحالي", "Current voice")}: {voice.name}</span>
+            <span className="rounded-full border border-emerald-300/40 bg-emerald-500/15 px-3 py-1 text-xs font-black text-emerald-100">
+              {L("بالطابور", "In queue")}: {queue.length}</span>
+            <span className="rounded-full border border-sky-300/40 bg-sky-500/15 px-3 py-1 text-xs font-black text-sky-100">
+              {cfg.enabled ? L("البوت شغال", "Bot on") : L("البوت مطفي", "Bot off")}</span>
+          </div>
+          <div className="mt-4">{toggle(L("تفعيل بوت TTS", "Enable TTS bot"), cfg.enabled, () => setCfg({ enabled: !cfg.enabled }))}</div>
+        </section>
+
+        <section className="tf-tts-card rounded-[26px] p-5" aria-label={L("مكتبة الأصوات", "Voice library")}>
+          <h2 className="tf-tts-h text-[19px] font-black">{L("مكتبة الأصوات", "Voice library")}</h2>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <input value={ttsVoiceQuery} onChange={(e) => setTtsVoiceQuery(e.target.value)}
+              placeholder={L("ابحث عن صوت…", "Search voices…")} aria-label={L("بحث الأصوات", "Search voices")} className={inputCls} />
+            <TfSelect value={ttsLangFilter} ariaLabel={L("فلتر اللغة", "Language filter")} onChange={setTtsLangFilter}
+              options={[["all", L("كل اللغات", "All languages")], ["ar", L("عربي", "Arabic")], ["en", L("إنجليزي", "English")], ["tr", L("تركي", "Turkish")], ["de", L("ألماني", "German")]] as [string, string][]} />
+            <TfSelect value={ttsGenderFilter} ariaLabel={L("فلتر الجنس", "Gender filter")} onChange={setTtsGenderFilter}
+              options={[["all", L("الكل", "All")], ["female", L("أنثى", "Female")], ["male", L("ذكر", "Male")]] as [string, string][]} />
+            <TfSelect value={ttsTierFilter} ariaLabel={L("فلتر المستوى", "Tier filter")} onChange={setTtsTierFilter}
+              options={[["all", L("كل المستويات", "All tiers")], ["legendary", L("أسطوري", "Legendary")], ["free", L("مجاني", "Free")]] as [string, string][]} />
+          </div>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {filteredVoices.map((v) => (
+              <div key={v.id} className={`tf-tts-row rounded-2xl p-3.5 ${cfg.voiceId === v.id ? "tf-tts-row-live" : ""}`}>
+                <div className="flex items-center gap-3">
+                  <span className="tf-icon" style={{ width: 44, height: 44, ["--h" as string]: v.lang.startsWith("ar") ? 160 : v.lang.startsWith("en") ? 205 : v.lang.startsWith("tr") ? 350 : 45 }} aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[15px] font-black">{v.name}</p>
+                    <p className="text-[11px] font-bold text-zinc-400">
+                      {L(v.langLabel[0], v.langLabel[1])} • {v.gender === "female" ? L("أنثى", "Female") : L("ذكر", "Male")} • {v.tier === "legendary" ? L("أسطوري", "Legendary") : L("مجاني", "Free")}
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-2.5 flex gap-2">
+                  <button type="button" onClick={() => speak(v.sample, v)}
+                    className="flex-1 rounded-xl bg-white/10 px-3 py-2 text-[12px] font-black text-zinc-100">{L("معاينة", "Preview")}</button>
+                  <button type="button" aria-pressed={cfg.voiceId === v.id} onClick={() => setCfg({ voiceId: v.id })}
+                    className={`flex-1 rounded-xl px-3 py-2 text-[12px] font-black ${cfg.voiceId === v.id ? "bg-gradient-to-l from-cyan-400 to-emerald-400 text-black" : "bg-cyan-500/20 text-cyan-100"}`}>
+                    {cfg.voiceId === v.id ? L("مختار", "Selected") : L("اختيار", "Select")}
+                  </button>
+                </div>
+              </div>
+            ))}
+            {filteredVoices.length === 0 && (
+              <p className="rounded-2xl border border-dashed border-cyan-300/30 bg-cyan-500/[0.07] p-5 text-center text-[13px] text-zinc-300 sm:col-span-2 lg:col-span-3">
+                {L("ما في أصوات مطابقة للفلاتر.", "No voices match the filters.")}
+              </p>
+            )}
+          </div>
+        </section>
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          <section className="tf-tts-card rounded-[26px] p-5" aria-label={L("إعدادات الصوت", "Voice settings")}>
+            <h2 className="tf-tts-h text-[19px] font-black">{L("إعدادات الصوت", "Voice settings")}</h2>
+            <div className="mt-3 space-y-3">
+              {slider(L("السرعة", "Speed"), cfg.rate, 50, 200, (v) => setCfg({ rate: v }), "%")}
+              {slider(L("النبرة", "Pitch"), cfg.pitch, 50, 200, (v) => setCfg({ pitch: v }), "%")}
+              {slider(L("مستوى الصوت", "Volume"), cfg.volume, 0, 100, (v) => setCfg({ volume: v }), "%")}
+              <label className="block text-[13px] font-bold">
+                <span className="mb-1.5 block">{L("المزاج", "Mood")}</span>
+                <TfSelect value={cfg.mood} ariaLabel={L("مزاج الصوت", "Voice mood")} onChange={(v) => setCfg({ mood: v })}
+                  options={[["natural", L("طبيعي", "Natural")], ["excited", L("حماسي", "Excited")], ["calm", L("هادئ", "Calm")], ["funny", L("مضحك", "Funny")]] as [string, string][]} />
+              </label>
+              {toggle(L("فلتر الكلمات المحظورة", "Blocked-words filter"), cfg.filterProfanity, () => setCfg({ filterProfanity: !cfg.filterProfanity }))}
+              {toggle(L("حذف الروابط قبل النطق", "Strip links before speaking"), cfg.filterLinks, () => setCfg({ filterLinks: !cfg.filterLinks }))}
+              {toggle(L("حذف الإيموجي قبل النطق", "Strip emoji before speaking"), cfg.filterEmoji, () => setCfg({ filterEmoji: !cfg.filterEmoji }))}
+              <button type="button" onClick={() => speak(voice.sample)}
+                className="tf-btn w-full rounded-2xl bg-gradient-to-l from-cyan-400 to-emerald-400 px-5 py-3 font-black text-black shadow-[0_14px_36px_rgba(34,211,238,.45)]">
+                {L("اختبار الصوت", "Test voice")} — {voice.name}
+              </button>
+            </div>
+          </section>
+
+          <section className="tf-tts-card rounded-[26px] p-5" aria-label={L("تجربة وطابور القراءة", "Test and reading queue")}>
+            <h2 className="tf-tts-h text-[19px] font-black">{L("جرّب كتعليق شات", "Try as a chat comment")}</h2>
+            <div className="mt-3 space-y-2">
+              <input value={ttsTest} onChange={(e) => setTtsTest(e.target.value)}
+                placeholder={L("اكتب تعليقاً ليقرأه البوت…", "Write a comment for the bot to read…")}
+                aria-label={L("نص التجربة", "Test text")} className={`${inputCls} w-full`} />
+              <div className="flex flex-wrap gap-2">
+                <input value={ttsName} onChange={(e) => setTtsName(e.target.value)}
+                  placeholder={L("اسم المعلق", "Commenter name")} aria-label={L("اسم المعلق", "Commenter name")} className={inputCls} />
+                <TfSelect value={ttsPlatform} ariaLabel={L("المنصة", "Platform")} onChange={setTtsPlatform}
+                  options={[["tiktok", "TikTok"], ["kick", "Kick"]] as [string, string][]} />
+                <TfSelect value={ttsRole} ariaLabel={L("فئة المعلق", "Commenter group")} onChange={setTtsRole}
+                  options={[["everyone", L("مشاهد", "Viewer")], ["follower", L("متابع", "Follower")], ["sub", L("مشترك", "Subscriber")], ["mod", L("مشرف", "Moderator")]] as [string, string][]} />
+                <button type="button" onClick={enqueueTest}
+                  className="rounded-xl bg-gradient-to-l from-cyan-400 to-emerald-400 px-4 py-2.5 font-black text-black">{L("اقرأ الآن", "Speak now")}</button>
+              </div>
+              {ttsMsg && <p role="status" className="text-[13px] font-bold text-cyan-200">{ttsMsg}</p>}
+            </div>
+            <h3 className="tf-tts-h mt-5 text-[16px] font-black">{L("طابور القراءة", "Reading queue")} ({queue.length})</h3>
+            <div className="mt-2 space-y-2">
+              {queue.length === 0 ? (
+                <p className="rounded-2xl border border-dashed border-cyan-300/30 bg-cyan-500/[0.07] p-4 text-center text-[13px] text-zinc-300">
+                  {L("الطابور فارغ — التعليقات المقروءة تظهر هنا.", "Queue is empty — spoken comments appear here.")}
+                </p>
+              ) : queue.map((q, i) => (
+                <div key={q.id} className={`tf-tts-row flex items-center gap-3 rounded-2xl px-3.5 py-2.5 ${i === 0 ? "tf-tts-row-live" : ""}`}>
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-cyan-400 to-emerald-400 text-[13px] font-black text-black" aria-hidden="true">{i + 1}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[13.5px] font-bold">{q.text}</p>
+                    <p className="text-[11px] font-bold text-zinc-400">{q.by} • {q.platform === "kick" ? "Kick" : "TikTok"}</p>
+                  </div>
+                  <button type="button" aria-label={`${L("حذف", "Remove")} ${q.text}`}
+                    onClick={() => saveQueue(queue.filter((x) => x.id !== q.id))}
+                    className="shrink-0 rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-black text-zinc-300">{L("حذف", "Remove")}</button>
+                </div>
+              ))}
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" disabled={queue.length === 0}
+                onClick={() => { const q = queue[0]!; speak(renderTemplate(q.by, q.text, q.platform)); saveQueue(queue.slice(1)); }}
+                className="rounded-xl bg-cyan-500/20 px-4 py-2.5 text-[13px] font-black text-cyan-100 disabled:opacity-40">{L("قراءة التالي", "Speak next")}</button>
+              <button type="button" onClick={() => { try { speechSynthesis.cancel(); } catch { /* noop */ } }}
+                className="rounded-xl bg-white/10 px-4 py-2.5 text-[13px] font-black text-zinc-100">{L("إيقاف النطق", "Stop speaking")}</button>
+              <button type="button" disabled={queue.length === 0} onClick={() => saveQueue(queue.slice(1))}
+                className="rounded-xl bg-white/10 px-4 py-2.5 text-[13px] font-black text-zinc-100 disabled:opacity-40">{L("تخطي", "Skip")}</button>
+              <button type="button" disabled={queue.length === 0} onClick={() => saveQueue([])}
+                className="rounded-xl bg-rose-500/20 px-4 py-2.5 text-[13px] font-black text-rose-100 disabled:opacity-40">{L("مسح الطابور", "Clear queue")}</button>
+            </div>
+          </section>
+        </div>
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          <section className="tf-tts-card rounded-[26px] p-5" aria-label={L("الصلاحيات ونوع التعليق", "Permissions and comment type")}>
+            <h2 className="tf-tts-h text-[19px] font-black">{L("الصلاحيات ونوع التعليق", "Permissions & comment type")}</h2>
+            <div className="mt-3 space-y-2">
+              {toggle(L("الكل يقدر يخلي البوت يقرأ", "Everyone can trigger TTS"), cfg.permEveryone, () => setCfg({ permEveryone: !cfg.permEveryone }))}
+              {toggle(L("المتابعون", "Followers"), cfg.permFollowers, () => setCfg({ permFollowers: !cfg.permFollowers }))}
+              {toggle(L("المشتركون", "Subscribers"), cfg.permSubs, () => setCfg({ permSubs: !cfg.permSubs }))}
+              {toggle(L("المشرفون", "Moderators"), cfg.permMods, () => setCfg({ permMods: !cfg.permMods }))}
+            </div>
+            <label className="mt-4 block text-[13px] font-bold">
+              <span className="mb-1.5 block">{L("نوع التعليق المقروء", "Comment type read")}</span>
+              <TfSelect value={cfg.commentType} ariaLabel={L("نوع التعليق", "Comment type")} onChange={(v) => setCfg({ commentType: v })}
+                options={[["any", L("أي تعليق", "Any comment")], ["prefix", L("يبدأ ببادئة", "Starts with a prefix")], ["command", L("أمر مخصص", "Custom command")]] as [string, string][]} />
+            </label>
+            {cfg.commentType === "prefix" && (
+              <label className="mt-3 block text-[13px] font-bold">
+                <span className="mb-1.5 block">{L("البادئة", "Prefix")}</span>
+                <input value={cfg.prefix} onChange={(e) => setCfg({ prefix: e.target.value })} dir="ltr"
+                  aria-label={L("بادئة التعليق", "Comment prefix")} className={`${inputCls} w-full`} />
+              </label>
+            )}
+            {cfg.commentType === "command" && (
+              <label className="mt-3 block text-[13px] font-bold">
+                <span className="mb-1.5 block">{L("الأمر المخصص", "Custom command")}</span>
+                <input value={cfg.command} onChange={(e) => setCfg({ command: e.target.value })} dir="ltr"
+                  aria-label={L("أمر النطق المخصص", "Custom TTS command")} className={`${inputCls} w-full`} />
+              </label>
+            )}
+            <h3 className="tf-tts-h mt-5 text-[16px] font-black">{L("أحداث تُقرأ بصوت عالٍ", "Events read aloud")}</h3>
+            <div className="mt-2 space-y-2">
+              {toggle(L("الهدايا", "Gifts"), cfg.evGift, () => setCfg({ evGift: !cfg.evGift }))}
+              {toggle(L("متابع جديد", "New follower"), cfg.evFollow, () => setCfg({ evFollow: !cfg.evFollow }))}
+              {toggle(L("المشاركات", "Shares"), cfg.evShare, () => setCfg({ evShare: !cfg.evShare }))}
+              {toggle(L("الإعجاب (تكبيس)", "Likes (taps)"), cfg.evLike, () => setCfg({ evLike: !cfg.evLike }))}
+            </div>
+            <p className="mt-3 text-[12px] leading-relaxed text-zinc-400">
+              {L("قراءة شات وأحداث TikTok وKick تلقائياً تتفعل مع الربط الرسمي للشات؛ التجربة والطابور شغالين هلق فعلياً.",
+                "Automatic TikTok/Kick chat and event reading activates with official chat linking; testing and the queue work for real now.")}
+            </p>
+          </section>
+
+          <section className="tf-tts-card rounded-[26px] p-5" aria-label={L("الحدود والقالب والحظر", "Limits, template and blocks")}>
+            <h2 className="tf-tts-h text-[19px] font-black">{L("الحدود وقالب الرسالة", "Limits & message template")}</h2>
+            <div className="mt-3 space-y-3">
+              {slider(L("أقصى أحرف للتعليق", "Max characters per comment"), cfg.maxChars, 20, 500, (v) => setCfg({ maxChars: v }))}
+              {slider(L("تهدئة بين القراءات (ثواني)", "Cooldown between reads (seconds)"), cfg.cooldown, 0, 60, (v) => setCfg({ cooldown: v }))}
+              {toggle(L("منع تكرار نفس النص", "Block repeated text"), cfg.antiRepeat, () => setCfg({ antiRepeat: !cfg.antiRepeat }))}
+              <label className="block text-[13px] font-bold">
+                <span className="mb-1.5 block">{L("قالب الرسالة — المتغيرات: {name} {text} {platform}", "Message template — variables: {name} {text} {platform}")}</span>
+                <input value={cfg.template} onChange={(e) => setCfg({ template: e.target.value })}
+                  aria-label={L("قالب رسالة النطق", "TTS message template")} className={`${inputCls} w-full`} />
+              </label>
+              <div className="tf-tts-row rounded-2xl px-4 py-3">
+                <p className="text-[11px] font-black text-cyan-300">{L("معاينة حية", "Live preview")}</p>
+                <p className="mt-1 text-[14px] font-bold">{renderTemplate(ttsName.trim() || L("مشاهد", "Viewer"), ttsTest.trim() || L("أهلاً بالجميع", "Hello everyone"), ttsPlatform)}</p>
+              </div>
+            </div>
+            <h3 className="tf-tts-h mt-5 text-[16px] font-black">{L("كلمات محظورة", "Blocked words")}</h3>
+            <div className="mt-2 flex gap-2">
+              <input value={ttsWordDraft} onChange={(e) => setTtsWordDraft(e.target.value)}
+                placeholder={L("كلمة محظورة…", "Blocked word…")} aria-label={L("كلمة محظورة جديدة", "New blocked word")} className={inputCls} />
+              <button type="button" onClick={() => { const w = ttsWordDraft.trim(); if (w) { setList("tts-block-words", [...blockWords, w]); setTtsWordDraft(""); } }}
+                className="rounded-xl bg-rose-500 px-4 py-2.5 font-black text-white">{L("حظر", "Block")}</button>
+            </div>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {blockWords.length === 0 && <p className="text-[12px] text-zinc-500">{L("لا كلمات محظورة بعد.", "No blocked words yet.")}</p>}
+              {blockWords.map((w, i) => (
+                <button key={`${w}-${i}`} type="button" aria-label={`${L("إزالة", "Remove")} ${w}`}
+                  onClick={() => setList("tts-block-words", blockWords.filter((_, x) => x !== i))}
+                  className="rounded-full bg-rose-500/20 px-3 py-1.5 text-[12px] font-black text-rose-100">{w} ✕</button>
+              ))}
+            </div>
+            <h3 className="tf-tts-h mt-5 text-[16px] font-black">{L("مستخدمون محظورون من النطق", "Users blocked from TTS")}</h3>
+            <div className="mt-2 flex gap-2">
+              <input value={ttsUserDraft} onChange={(e) => setTtsUserDraft(e.target.value)}
+                placeholder={L("اسم مستخدم…", "Username…")} aria-label={L("مستخدم محظور جديد", "New blocked user")} className={inputCls} />
+              <button type="button" onClick={() => { const u = ttsUserDraft.trim(); if (u) { setList("tts-block-users", [...blockUsers, u]); setTtsUserDraft(""); } }}
+                className="rounded-xl bg-rose-500 px-4 py-2.5 font-black text-white">{L("حظر", "Block")}</button>
+            </div>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {blockUsers.length === 0 && <p className="text-[12px] text-zinc-500">{L("لا مستخدمين محظورين بعد.", "No blocked users yet.")}</p>}
+              {blockUsers.map((u, i) => (
+                <button key={`${u}-${i}`} type="button" aria-label={`${L("إزالة", "Remove")} ${u}`}
+                  onClick={() => setList("tts-block-users", blockUsers.filter((_, x) => x !== i))}
+                  className="rounded-full bg-rose-500/20 px-3 py-1.5 text-[12px] font-black text-rose-100">{u} ✕</button>
+              ))}
+            </div>
+          </section>
+        </div>
+      </main>
+    );
+  };
   const startAlertsPage = () => {
     const kickLinked = isLinked("kick");
     const tiktokLinked = isLinked("tiktok");
@@ -4204,7 +4576,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
               <p className="mt-1 text-[17px] font-black">{alertToast}</p>
             </div>
           )}
-          {page === "home" ? homePage() : page === "song-requests" ? songPage() : page === "live-start-alerts" ? startAlertsPage() : page === "live-summaries" ? summariesPage() : page === "live-room" ? roomPage() : page === "kick" ? kickPage() : page === "live-viewers" ? viewersPage() : page === "goals" ? goalsPage() : page === "leaderboards" ? leaderboardsPage() : page === "games" || page === "games-store" ? gamesPage(current) : toolPage(current)}
+          {page === "home" ? homePage() : page === "tts" ? ttsPage() : page === "song-requests" ? songPage() : page === "live-start-alerts" ? startAlertsPage() : page === "live-summaries" ? summariesPage() : page === "live-room" ? roomPage() : page === "kick" ? kickPage() : page === "live-viewers" ? viewersPage() : page === "goals" ? goalsPage() : page === "leaderboards" ? leaderboardsPage() : page === "games" || page === "games-store" ? gamesPage(current) : toolPage(current)}
           
         </div>
       </div>
