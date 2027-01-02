@@ -382,3 +382,27 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .tf-login-bg, .tf-login-aurora, .tf-float, .tf-login-card::before, .tf-logo-ring::before, .tf-logo-ring::after { animation: none; }
 }
+
+/* ===== Netflix-style welcome ===== */
+.tf-marquee { display: flex; gap: 14px; width: max-content; animation: tf-marquee 38s linear infinite; }
+.tf-marquee-rev { animation-direction: reverse; }
+@keyframes tf-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.tf-poster {
+  width: 118px; height: 164px; border-radius: 16px; flex-shrink: 0; position: relative; overflow: hidden;
+  border: 1px solid hsl(var(--h) 90% 70% / .45);
+  background: linear-gradient(160deg, hsl(var(--h) 85% 42% / .85), hsl(calc(var(--h) + 45) 85% 24% / .92) 60%, rgba(5,5,16,.95));
+  box-shadow: 0 22px 48px rgba(0,0,0,.6), 0 0 30px hsl(var(--h) 90% 55% / .35), inset 0 1px 0 rgba(255,255,255,.35);
+}
+.tf-poster::after {
+  content: ""; position: absolute; inset: 0;
+  background: radial-gradient(70% 45% at 50% 18%, rgba(255,255,255,.28), transparent 70%),
+    linear-gradient(to top, rgba(0,0,0,.72), transparent 55%);
+}
+.tf-welcome-title {
+  background: linear-gradient(94deg, #fff 12%, #c4b5fd 42%, #7dd3fc 68%, #f9a8d4 96%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 10px 34px rgba(124,58,237,.55));
+}
+.tf-profile-tile { transition: transform .25s cubic-bezier(.22,1,.36,1), box-shadow .25s; }
+.tf-profile-tile:hover, .tf-profile-tile:focus-visible { transform: translateY(-4px) scale(1.04); }
+@media (prefers-reduced-motion: reduce) { .tf-marquee { animation: none; } .tf-profile-tile { transition: none; } }

@@ -1305,11 +1305,6 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"
         className={`shrink-0 text-zinc-400 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
     );
-    const rowIcon = (path: string, hue = 199) => (
-      <span className="tf-icon" style={{ width: 38, height: 38, ["--h" as string]: hue }} aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={path} /></svg>
-      </span>
-    );
     const today = new Date().getDay();
     return (
       <main className="card-in space-y-4 pt-1">

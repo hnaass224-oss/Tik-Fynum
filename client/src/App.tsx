@@ -161,6 +161,23 @@ function loadSession(): Session | null {
   }
 }
 
+type SavedProfile = { name: string; email: string };
+function loadProfiles(): SavedProfile[] {
+  try {
+    const raw = localStorage.getItem("stream-tools-profiles");
+    const parsed = raw ? (JSON.parse(raw) as SavedProfile[]) : [];
+    return Array.isArray(parsed) ? parsed.filter((x) => x && x.name && x.email).slice(0, 5) : [];
+  } catch {
+    return [];
+  }
+}
+function saveProfile(profile: SavedProfile) {
+  try {
+    const rest = loadProfiles().filter((x) => x.email !== profile.email);
+    localStorage.setItem("stream-tools-profiles", JSON.stringify([profile, ...rest].slice(0, 5)));
+  } catch { /* storage unavailable */ }
+}
+
 /* ---------- small inline icons ---------- */
 function Icon({ children, className = "h-5 w-5" }: { children: ReactNode; className?: string }) {
   return (
@@ -291,6 +308,9 @@ function MainApp() {
     localStorage.getItem("stream-tools-lang") === "en" ? "en" : "ar",
   );
   const [mode, setMode] = useState<Mode>("login");
+  const [welcome, setWelcome] = useState(true);
+  const [profiles, setProfiles] = useState<SavedProfile[]>(loadProfiles);
+  const [welcomeEmail, setWelcomeEmail] = useState("");
   const [session, setSession] = useState<Session | null>(loadSession);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -354,6 +374,8 @@ function MainApp() {
       }
       const next = { name: res.account.name, email: res.account.email, token: res.sessionToken };
       localStorage.setItem("stream-tools-session", JSON.stringify(next));
+      saveProfile({ name: next.name, email: next.email });
+      setProfiles(loadProfiles());
       setSession(next);
       setError("");
       setNotice(mode === "forgot" ? t.resetDone : "");
@@ -378,6 +400,8 @@ function MainApp() {
       }
       const next = { name: res.account.name, email: res.account.email, token: res.sessionToken };
       localStorage.setItem("stream-tools-session", JSON.stringify(next));
+      saveProfile({ name: next.name, email: next.email });
+      setProfiles(loadProfiles());
       setSession(next);
       setError("");
       setGoogleError("");
@@ -489,6 +513,8 @@ function MainApp() {
     localStorage.removeItem("stream-tools-session");
     setSession(null);
     setMode("login");
+    setWelcome(true);
+    setProfiles(loadProfiles());
     setNotice("");
   }
 
@@ -517,6 +543,134 @@ function MainApp() {
           email={session.email}
         />
       </>
+    );
+  }
+
+  if (welcome) {
+    const posters: [string, string, number, string][] = [
+      ["أوفرلايز", "Overlays", 199, "M3 5a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM9 20h6M12 16v4"],
+      ["تنبيهات الهدايا", "Gift alerts", 330, "M3 8h18v4H3zM5 12v8h14v-8M12 8v12M12 8s-4.5.2-4.5-2.3C7.5 3.4 12 3.6 12 8Zm0 0s4.5.2 4.5-2.3C16.5 3.4 12 3.6 12 8Z"],
+      ["أهداف البث", "Stream goals", 160, "M4 19 10 12l4 3 6-8M15 7h5v5"],
+      ["قوائم الأوائل", "Leaderboards", 43, "m12 3 2.7 5.8 6.3.7-4.7 4.3 1.3 6.2-5.6-3.2-5.6 3.2 1.3-6.2L3 9.5l6.3-.7L12 3Z"],
+      ["معلّق ذكي", "AI commentator", 262, "M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"],
+      ["شجرة الداعمين", "Supporter tree", 130, "M12 22v-7M12 15c-4 0-7-3-7-7 4 0 7 3 7 7Zm0 0c4 0 7-3 7-7-4 0-7 3-7 7Z"],
+      ["قلوب متطايرة", "Flying hearts", 350, "M12 20.5S4 15.5 4 9.8A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8 2.8c0 5.7-8 10.7-8 10.7Z"],
+      ["صفحة بايو", "Bio page", 285, "M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.5 1.5M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7L12.5 18.5"],
+      ["تحديات", "Challenges", 18, "M13 2 4 14h6l-1 8 9-12h-6z"],
+      ["موسيقى البث", "Stream music", 215, "M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm12-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"],
+    ];
+    const posterRow = (list: typeof posters, rev: boolean) => (
+      <div className="overflow-hidden" aria-hidden="true">
+        <div className={`tf-marquee ${rev ? "tf-marquee-rev" : ""}`}>
+          {[...list, ...list].map(([arLabel, enLabel, hue, path], i) => (
+            <div key={i} className="tf-poster" style={{ ["--h" as string]: hue }}>
+              <span className="absolute inset-x-0 top-7 z-10 flex justify-center text-white drop-shadow-[0_6px_18px_rgba(0,0,0,.6)]">
+                <svg viewBox="0 0 24 24" width="46" height="46" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={path} /></svg>
+              </span>
+              <span className="absolute inset-x-2 bottom-3 z-10 text-center text-[13.5px] font-black leading-tight text-white">
+                {lang === "ar" ? arLabel : enLabel}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+    return (
+      <div dir="ltr" className="relative min-h-dvh overflow-hidden bg-[#05030f] text-white">
+        <img src={loginBg} alt="" className="tf-login-bg absolute inset-0 h-full w-full object-cover object-[78%_center] opacity-55 lg:object-center" />
+        <div className="tf-login-aurora absolute inset-0" aria-hidden="true" />
+        <div className="absolute inset-0 bg-[linear-gradient(to_bottom,rgba(5,3,15,.72),rgba(5,3,15,.25)_38%,rgba(5,3,15,.88)_78%,#05030f)]" aria-hidden="true" />
+
+        <div className="absolute right-4 top-4 z-20 pt-safe sm:right-6 sm:top-5">
+          <button type="button" onClick={() => setLang(lang === "ar" ? "en" : "ar")} aria-label={t.switchLang}
+            className="flex items-center gap-2 rounded-full border border-violet-300/40 bg-violet-950/40 px-4 py-2 text-sm font-bold text-white shadow-[0_10px_30px_rgba(0,0,0,.5),0_0_22px_rgba(124,58,237,.35),inset_0_1px_0_rgba(255,255,255,.2)] backdrop-blur-md transition hover:bg-violet-900/50">
+            {t.switchLang}
+            <GlobeIcon />
+          </button>
+        </div>
+
+        <main dir={dir} className="relative z-10 mx-auto flex min-h-dvh w-full max-w-[860px] flex-col items-center px-4 pb-32 pt-14 sm:pt-16">
+          <span className="tf-logo-ring inline-flex rounded-full">
+            <LogoMark />
+          </span>
+          <p className="tf-name mt-4 text-[30px] font-black leading-none tracking-tight sm:text-[36px]" dir="ltr">Tik Fynum</p>
+
+          <div className="mt-8 w-[110%] max-w-none -rotate-3 space-y-3.5 opacity-95 [mask-image:linear-gradient(to_right,transparent,black_12%,black_88%,transparent)]" aria-hidden="true">
+            {posterRow(posters.slice(0, 5), false)}
+            {posterRow(posters.slice(5), true)}
+          </div>
+
+          <h1 className="tf-welcome-title mt-10 text-center text-[34px] font-black leading-[1.25] sm:text-[52px]">
+            {lang === "ar" ? "بثّك يستاهل يكون أسطوري" : "Your stream deserves to be legendary"}
+          </h1>
+          <p className="mt-3 max-w-[520px] text-center text-[15.5px] font-medium leading-relaxed text-zinc-300 sm:text-[17px]">
+            {lang === "ar"
+              ? "أوفرلايز وتنبيهات وأهداف وقوائم أوائل لتيك توك وكيك — كل شي مجاني، جاهز خلال دقائق."
+              : "Overlays, alerts, goals and leaderboards for TikTok & Kick — everything free, ready in minutes."}
+          </p>
+
+          {profiles.length > 0 && (
+            <div className="mt-9 w-full">
+              <p className="text-center text-[17px] font-black text-zinc-100">
+                {lang === "ar" ? "مين عم يبث اليوم؟" : "Who's streaming today?"}
+              </p>
+              <div className="mt-4 flex flex-wrap items-start justify-center gap-4">
+                {profiles.map((profile, i) => (
+                  <button key={profile.email} type="button"
+                    aria-label={lang === "ar" ? `الدخول بحساب ${profile.name}` : `Sign in as ${profile.name}`}
+                    onClick={() => { setEmail(profile.email); setMode("login"); setWelcome(false); }}
+                    className="tf-profile-tile flex w-[86px] flex-col items-center gap-2">
+                    <span className="flex h-[74px] w-[74px] items-center justify-center rounded-[20px] text-[30px] font-black text-white shadow-[0_18px_42px_rgba(0,0,0,.6),inset_0_1px_0_rgba(255,255,255,.4)] ring-2 ring-white/25"
+                      style={{ background: `linear-gradient(145deg, hsl(${[262, 199, 330, 160, 43][i % 5] ?? 262} 85% 52%), hsl(${([262, 199, 330, 160, 43][i % 5] ?? 262) + 45} 85% 32%))` }}
+                      aria-hidden="true">
+                      {profile.name.trim().charAt(0).toUpperCase() || "T"}
+                    </span>
+                    <span className="w-full truncate text-center text-[13px] font-bold text-zinc-200">{profile.name}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <form className="mt-9 flex w-full max-w-[560px] flex-col gap-3 sm:flex-row"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setEmail(welcomeEmail.trim());
+              setMode("signup");
+              setWelcome(false);
+            }}>
+            <label className="sr-only" htmlFor="welcome-email">{t.email}</label>
+            <input {...FIELDS.signup.email} id="welcome-email" type="email" autoComplete="email" aria-label={t.email}
+              placeholder={lang === "ar" ? "بريدك الإلكتروني" : "Your email address"}
+              value={welcomeEmail} onChange={(e) => setWelcomeEmail(e.target.value)}
+              className="tf-login-input h-14 min-w-0 flex-1 rounded-2xl border border-white/25 bg-black/55 px-5 text-[15.5px] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,.12)] placeholder:font-medium placeholder:text-zinc-400 outline-none backdrop-blur-md"
+              style={{ unicodeBidi: "plaintext" }} />
+            <button type="submit"
+              className="tf-btn tf-login-submit flex h-14 shrink-0 items-center justify-center gap-2 rounded-2xl px-8 text-[16.5px] font-black text-white active:scale-[0.99]">
+              {lang === "ar" ? "ابدأ الآن" : "Get started"}
+              <span aria-hidden="true">{lang === "ar" ? "‹" : "›"}</span>
+            </button>
+          </form>
+
+          <button type="button" onClick={() => { setMode("login"); setWelcome(false); }}
+            className="mt-5 rounded-full border border-white/30 bg-white/[0.06] px-8 py-3 text-[15px] font-black text-white shadow-[0_14px_36px_rgba(0,0,0,.5),inset_0_1px_0_rgba(255,255,255,.2)] backdrop-blur-md transition hover:bg-white/[0.12] active:scale-[0.99]">
+            {t.loginTitle}
+          </button>
+
+          <div className="mt-7 flex flex-wrap items-center justify-center gap-2" aria-hidden="true">
+            {(lang === "ar"
+              ? ["أوفرلايز أسطورية", "تنبيهات فورية", "مجاني بالكامل"]
+              : ["Legendary overlays", "Instant alerts", "100% free"]
+            ).map((chip) => (
+              <span key={chip} className="rounded-full border border-violet-300/25 bg-violet-400/10 px-3 py-1.5 text-[12px] font-bold text-violet-200 shadow-[inset_0_1px_0_rgba(255,255,255,.14)]">
+                {chip}
+              </span>
+            ))}
+          </div>
+        </main>
+
+        <SupportChat open={supportOpen} onToggle={() => setSupportOpen(!supportOpen)} lang={lang} email={email} />
+      </div>
     );
   }
 
