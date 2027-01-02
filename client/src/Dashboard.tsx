@@ -1,5 +1,6 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api } from "./api";
 function TfSelect({ value, onChange, options, ariaLabel, className }: {
@@ -7,21 +8,34 @@ function TfSelect({ value, onChange, options, ariaLabel, className }: {
   options: [string, string][]; ariaLabel: string; className?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [popPos, setPopPos] = useState<{ top: number; left: number; width: number } | null>(null);
+  const btnRef = useRef<HTMLButtonElement | null>(null);
   const current = options.find(([v]) => v === value)?.[1] ?? value;
+  const toggleOpen = () => {
+    if (!open && btnRef.current) {
+      const r = btnRef.current.getBoundingClientRect();
+      const estH = Math.min(264, options.length * 46 + 12);
+      const top = r.bottom + 6 + estH > window.innerHeight && r.top - estH - 6 > 0
+        ? r.top - estH - 6 : r.bottom + 6;
+      setPopPos({ top, left: r.left, width: r.width });
+    }
+    setOpen(!open);
+  };
   return (
     <span className="relative block min-w-[118px] flex-1" data-tf-select={className ? "1" : undefined}>
-      <button type="button" aria-label={ariaLabel} aria-haspopup="listbox" aria-expanded={open}
-        onClick={() => setOpen(!open)}
+      <button ref={btnRef} type="button" aria-label={ariaLabel} aria-haspopup="listbox" aria-expanded={open}
+        onClick={toggleOpen}
         className="tf-select-btn flex w-full items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-start text-[14px] font-bold text-white">
         <span className="truncate">{current}</span>
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
           className={`shrink-0 text-violet-300 transition-transform ${open ? "rotate-180" : ""}`}><path d="m6 9 6 6 6-6" /></svg>
       </button>
-      {open && (
+      {open && createPortal(
         <>
-          <span className="fixed inset-0 z-40" onClick={() => setOpen(false)} aria-hidden="true" />
+          <span className="fixed inset-0" style={{ zIndex: 9998 }} onClick={() => setOpen(false)} aria-hidden="true" />
           <span role="listbox" aria-label={ariaLabel}
-            className="tf-select-pop absolute inset-x-0 top-[calc(100%+6px)] z-50 block max-h-[264px] overflow-y-auto rounded-2xl p-1.5">
+            className="tf-select-pop fixed block max-h-[264px] overflow-y-auto rounded-2xl p-1.5"
+            style={{ zIndex: 9999, top: popPos?.top ?? 0, left: popPos?.left ?? 0, width: popPos?.width ?? 200 }}>
             {options.map(([v, label]) => (
               <button key={v} type="button" role="option" aria-selected={v === value}
                 onClick={() => { onChange(v); setOpen(false); }}
@@ -33,8 +47,7 @@ function TfSelect({ value, onChange, options, ariaLabel, className }: {
               </button>
             ))}
           </span>
-        </>
-      )}
+        </>, document.body)}
     </span>
   );
 }
