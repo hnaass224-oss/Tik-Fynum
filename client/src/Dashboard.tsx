@@ -184,6 +184,11 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
   };
   const setList = (id: string, list: string[]) =>
     patch({ ...data, toolTexts: { ...(data.toolTexts ?? {}), [`sec:ov-${id}-list`]: JSON.stringify(list.slice(0, 30)) } });
+  const setLists = (entries: [string, string[]][]) => {
+    const toolTexts = { ...(data.toolTexts ?? {}) };
+    for (const [id, list] of entries) toolTexts[`sec:ov-${id}-list`] = JSON.stringify(list.slice(0, 30));
+    patch({ ...data, toolTexts });
+  };
   const [draft, setDraft] = useState("");
   const [collapsed, setCollapsed] = useState(false);
   const [light, setLight] = useState(false);
@@ -1331,13 +1336,19 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
   const [chatPlatform, setChatPlatform] = useState("kick");
   const [noteDraft, setNoteDraft] = useState("");
   const [notePriority, setNotePriority] = useState("normal");
-  const [testCoins, setTestCoins] = useState(0);
   const [testTaps, setTestTaps] = useState(0);
   const [heartBurst, setHeartBurst] = useState(0);
   const [cameraOn, setCameraOn] = useState(false);
   const [cameraError, setCameraError] = useState("");
   const [summaryCopied, setSummaryCopied] = useState(false);
   const [treasureOpen, setTreasureOpen] = useState(false);
+  const [alertToast, setAlertToast] = useState("");
+  const [alertCopied, setAlertCopied] = useState(false);
+  const [smartDraft, setSmartDraft] = useState("");
+  const [smartEvery, setSmartEvery] = useState(15);
+  const [smartPlatform, setSmartPlatform] = useState("kick");
+  const prevKickLiveRef = useRef<boolean | null>(null);
+  const smartFiredRef = useRef<Record<number, number>>({});
   const [summaryResetArm, setSummaryResetArm] = useState(false);
   const thanksCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const [roomStartedAt, setRoomStartedAt] = useState(0);
@@ -1498,12 +1509,50 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
   }, [page, data.toolTexts, session.name]);
   // Kick section: refresh real channel state every 60s while open.
   useEffect(() => {
-    if ((page !== "kick" && page !== "live-viewers" && page !== "live-room" && page !== "live-summaries") || !isLinked("kick") || !data.kickUsername.trim()) return;
+    if (!isLinked("kick") || !data.kickUsername.trim()) return;
     void refreshKick();
     const t = window.setInterval(() => void refreshKick(), 60000);
     return () => window.clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page]);
+
+  // Live-start alerts: log real Kick live-start transitions + fire smart periodic alerts.
+  useEffect(() => {
+    const liveNow = Boolean(conn.kickLive);
+    let cfg: { kickOn?: boolean; msg?: string; inApp?: boolean } = {};
+    try { cfg = JSON.parse(listOf("start-alert-settings")[0] ?? "{}"); } catch { cfg = {}; }
+    if (prevKickLiveRef.current === false && liveNow && cfg.kickOn !== false) {
+      const text = (cfg.msg || "بدأ بث {name} الآن على {platform}!")
+        .replaceAll("{name}", session.name).replaceAll("{platform}", "Kick")
+        .replaceAll("{title}", conn.kickInfo?.title || "بث مباشر جديد")
+        .replaceAll("{viewers}", String(conn.kickInfo?.viewers ?? 0));
+      if (cfg.inApp !== false) { setAlertToast(text); window.setTimeout(() => setAlertToast(""), 8000); }
+      const prev = listOf("start-log");
+      setList("start-log", [JSON.stringify({ text, platform: "kick", kind: "live", at: Date.now() }), ...prev].slice(0, 30));
+    }
+    prevKickLiveRef.current = liveNow;
+    const tick = () => {
+      if (!conn.kickLive) return;
+      const entries = listOf("start-smart")
+        .map((x) => { try { return JSON.parse(x); } catch { return null; } })
+        .filter((x) => x && x.on && (x.platform === "kick" || x.platform === "both"));
+      for (const e of entries) {
+        const last = smartFiredRef.current[e.id] ?? 0;
+        if (Date.now() - last >= Math.max(1, e.every) * 60000) {
+          smartFiredRef.current[e.id] = Date.now();
+          if (last > 0) {
+            setAlertToast(e.text);
+            window.setTimeout(() => setAlertToast(""), 8000);
+            const prev = listOf("start-log");
+            setList("start-log", [JSON.stringify({ text: e.text, platform: "kick", kind: "smart", at: Date.now() }), ...prev].slice(0, 30));
+          }
+        }
+      }
+    };
+    const t = window.setInterval(tick, 30000);
+    return () => window.clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conn.kickLive]);
 
   // ===== Kick section (rebuilt) =====
   type KickCfg = { chat: boolean; follows: boolean; subs: boolean; gifts: boolean; minKicks: number;
@@ -1571,6 +1620,271 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
     </div>
   );
 
+  const startAlertsPage = () => {
+    const kickLinked = isLinked("kick");
+    const tiktokLinked = isLinked("tiktok");
+    const live = Boolean(conn.kickLive);
+    type AlertCfg = { tiktokOn: boolean; kickOn: boolean; msg: string; inApp: boolean;
+      scene: string; sceneDesign: number; sceneColor: string; sceneFont: number; testAt: number };
+    const cfg0: AlertCfg = { tiktokOn: true, kickOn: true,
+      msg: L("بدأ بث {name} الآن على {platform}! {title}", "{name} just went live on {platform}! {title}"),
+      inApp: true, scene: "start", sceneDesign: 0, sceneColor: "#F59E0B", sceneFont: 22, testAt: 0 };
+    let cfg = cfg0;
+    try { cfg = { ...cfg0, ...JSON.parse(listOf("start-alert-settings")[0] ?? "{}") }; } catch { /* defaults */ }
+    const setCfg = (part: Partial<AlertCfg>) =>
+      setList("start-alert-settings", [JSON.stringify({ ...cfg, ...part })]);
+    type LogEntry = { text: string; platform: string; kind: string; at: number };
+    const log: LogEntry[] = listOf("start-log")
+      .map((x) => { try { return JSON.parse(x) as LogEntry; } catch { return null; } })
+      .filter((x): x is LogEntry => !!x && typeof x.text === "string");
+    type SmartEntry = { id: number; text: string; every: number; platform: string; on: boolean };
+    const smart: SmartEntry[] = listOf("start-smart")
+      .map((x) => { try { return JSON.parse(x) as SmartEntry; } catch { return null; } })
+      .filter((x): x is SmartEntry => !!x && typeof x.text === "string");
+    const saveSmart = (entries: SmartEntry[]) =>
+      setList("start-smart", entries.slice(0, 30).map((e) => JSON.stringify(e)));
+    const renderMsg = (platform: string) => cfg.msg
+      .replaceAll("{name}", session.name)
+      .replaceAll("{platform}", platform)
+      .replaceAll("{title}", conn.kickInfo?.title || L("بث مباشر جديد", "New live stream"))
+      .replaceAll("{viewers}", String(live && typeof conn.kickInfo?.viewers === "number" ? conn.kickInfo.viewers : 0));
+    const fireTest = () => {
+      const text = renderMsg("Kick");
+      if (cfg.inApp) setAlertToast(text);
+      setLists([
+        ["start-alert-settings", [JSON.stringify({ ...cfg, testAt: Date.now() })]],
+        ["start-log", [{ text, platform: "kick", kind: "test", at: Date.now() }, ...log].slice(0, 30).map((e) => JSON.stringify(e))],
+      ]);
+      window.setTimeout(() => setAlertToast(""), 6000);
+    };
+    const copyText = async () => {
+      try { await navigator.clipboard.writeText(renderMsg("Kick")); setAlertCopied(true); }
+      catch { setAlertCopied(false); }
+      window.setTimeout(() => setAlertCopied(false), 2500);
+    };
+    const scenes = [
+      { id: "start", label: L("فقرة البداية", "Starting soon"), sub: L("البث يبدأ بعد قليل", "Stream starting soon"), hue: 150 },
+      { id: "break", label: L("استراحة", "Break"), sub: L("راجعين بعد لحظات", "Back in a moment"), hue: 200 },
+      { id: "end", label: L("الختام", "Ending"), sub: L("شكراً لحضوركم", "Thanks for watching"), hue: 335 },
+    ];
+    const toggle = (label: string, on: boolean, flip: () => void) => (
+      <button type="button" onClick={flip} aria-pressed={on}
+        className="flex w-full items-center justify-between gap-3 rounded-2xl border border-white/10 bg-black/25 px-4 py-3 text-start">
+        <span className="text-[14px] font-bold">{label}</span>
+        <span className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${on ? "bg-gradient-to-l from-amber-400 to-rose-500" : "bg-white/15"}`} aria-hidden="true">
+          <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${on ? "start-6" : "start-1"}`} />
+        </span>
+      </button>
+    );
+    return (
+      <main className="tf-stagger space-y-4 pt-1">
+        {alertToast && (
+          <div role="status" className="tf-alert-toast rounded-[22px] border border-amber-300/50 bg-gradient-to-l from-amber-500/25 to-rose-500/20 px-5 py-4 text-center shadow-[0_20px_50px_rgba(0,0,0,.5),0_0_40px_rgba(245,158,11,.3)]">
+            <p className="text-[12px] font-black text-amber-200">{L("تنبيه داخل التطبيق", "In-app alert")}</p>
+            <p className="mt-1 text-[17px] font-black">{alertToast}</p>
+          </div>
+        )}
+        <section className="tf-alerts-hero rounded-[28px] border border-amber-300/35 p-6" aria-label={L("تنبيهات بدء بث", "Stream-start alerts")}>
+          <div className="flex flex-wrap items-center gap-4">
+            <span className="tf-icon" style={{ width: 68, height: 68, ["--h" as string]: 38 }} aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 3h-15zM10 21a2 2 0 0 0 4 0" /></svg>
+            </span>
+            <div className="min-w-[220px] flex-1">
+              <h1 className="text-[30px] font-black italic tracking-tight sm:text-[36px]">{L("تنبيهات بدء بث", "Stream-start alerts")}</h1>
+              <p className="mt-1 text-[14px] leading-relaxed text-zinc-300">
+                {L("تنبيه فوري عند بدء بثك على TikTok وKick، مع فقرات بداية واستراحة وختام وتنبيهات ذكية دورية — كل شي مجاني ومحفوظ.",
+                  "Instant alerts when you go live on TikTok and Kick, with start/break/end scenes and smart periodic alerts — all free and saved.")}
+              </p>
+            </div>
+            <span className="rounded-full bg-amber-400 px-3.5 py-1.5 text-[11.5px] font-black text-black shadow-[0_0_26px_rgba(245,158,11,.55)]">{L("مجاني بالكامل", "Fully free")}</span>
+          </div>
+          <div className="mt-5 grid gap-3 lg:grid-cols-2">
+            <div className="rounded-[24px] border border-pink-400/30 bg-black/30 p-5">
+              <div className="flex items-center gap-3">
+                <span className="tf-disc-tt flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-[18px] font-black text-white" aria-hidden="true">♪</span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-black" dir="ltr">TikTok</p>
+                  <p className="text-[12px] font-bold text-zinc-400">{tiktokLinked ? `@${data.tiktokUsername}` : L("غير مربوط", "Not linked")} • {L("كشف بدء البث بانتظار الربط الرسمي", "Live detection awaits official linking")}</p>
+                </div>
+                <span className={`rounded-full px-3 py-1 text-[11px] font-black ${cfg.tiktokOn ? "bg-emerald-500/25 text-emerald-200" : "bg-white/10 text-zinc-400"}`}>{cfg.tiktokOn ? L("مفعّل", "On") : L("مطفأ", "Off")}</span>
+              </div>
+              <div className="mt-3">{toggle(L("تنبيه بدء بث TikTok", "TikTok live-start alert"), cfg.tiktokOn, () => setCfg({ tiktokOn: !cfg.tiktokOn }))}</div>
+            </div>
+            <div className="rounded-[24px] border border-emerald-400/30 bg-black/30 p-5">
+              <div className="flex items-center gap-3">
+                <span className="tf-disc-kick flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-[18px] font-black text-[#53FC18]" aria-hidden="true">K</span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-black" dir="ltr">Kick</p>
+                  <p className="text-[12px] font-bold text-zinc-400">
+                    {live ? <span className="text-[#a7f97e]">{L("مباشر الآن", "Live now")}{conn.kickInfo?.title ? ` • ${conn.kickInfo.title}` : ""}</span>
+                      : kickLinked ? `@${data.kickUsername} • ${L("غير مباشر — الكشف الحقيقي يعمل من API Kick", "Offline — real detection runs via Kick API")}`
+                      : L("غير مربوط", "Not linked")}
+                  </p>
+                </div>
+                <span className={`rounded-full px-3 py-1 text-[11px] font-black ${cfg.kickOn ? "bg-emerald-500/25 text-emerald-200" : "bg-white/10 text-zinc-400"}`}>{cfg.kickOn ? L("مفعّل", "On") : L("مطفأ", "Off")}</span>
+              </div>
+              <div className="mt-3 flex gap-2">
+                <div className="flex-1">{toggle(L("تنبيه بدء بث Kick", "Kick live-start alert"), cfg.kickOn, () => setCfg({ kickOn: !cfg.kickOn }))}</div>
+                <button type="button" onClick={() => void checkConn("kick")} className="shrink-0 rounded-2xl bg-white/10 px-4 font-black text-zinc-100">{L("فحص الآن", "Check now")}</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          <section className="rounded-[26px] border border-white/10 bg-white/[0.03] p-5" aria-label={L("رسالة التنبيه وقنوات الإرسال", "Alert message and channels")}>
+            <h2 className="text-[19px] font-black">{L("رسالة التنبيه", "Alert message")}</h2>
+            <textarea value={cfg.msg} onChange={(e) => setCfg({ msg: e.target.value.slice(0, 240) })} rows={3}
+              aria-label={L("رسالة التنبيه", "Alert message")}
+              className="mt-3 w-full rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-[15px] leading-relaxed outline-none" />
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {["{name}", "{platform}", "{title}", "{viewers}"].map((v) => (
+                <button key={v} type="button" dir="ltr" onClick={() => setCfg({ msg: `${cfg.msg} ${v}`.slice(0, 240) })}
+                  className="rounded-full bg-amber-500/15 px-3 py-1.5 text-[12px] font-black text-amber-200">{v}</button>
+              ))}
+            </div>
+            <div className="mt-3 rounded-2xl border border-amber-300/30 bg-gradient-to-l from-amber-500/15 to-rose-500/10 p-4">
+              <p className="text-[11px] font-black text-amber-200">{L("معاينة حية", "Live preview")}</p>
+              <p className="mt-1 text-[16px] font-black leading-relaxed">{renderMsg("Kick")}</p>
+            </div>
+            <h3 className="mt-5 text-[16px] font-black">{L("قنوات الإرسال", "Delivery channels")}</h3>
+            <div className="mt-2 space-y-2">
+              {toggle(L("تنبيه داخل التطبيق", "In-app alert"), cfg.inApp, () => setCfg({ inApp: !cfg.inApp }))}
+            </div>
+            <p className="mt-3 text-[13px] font-bold text-zinc-300">{L("رابط ودجت التنبيه الشفاف", "Transparent alert widget link")}</p>
+            {linkRow("start-alert")}
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" onClick={fireTest} className="tf-btn rounded-2xl bg-gradient-to-l from-amber-500 to-rose-500 px-5 py-3 font-black text-white">{L("تجربة تنبيه فورية", "Test alert now")}</button>
+              <button type="button" onClick={() => void copyText()} className="rounded-2xl bg-white/10 px-5 py-3 font-black text-zinc-100">{alertCopied ? L("تم النسخ ✓", "Copied ✓") : L("نسخ نص التنبيه", "Copy alert text")}</button>
+            </div>
+          </section>
+
+          <section className="rounded-[26px] border border-white/10 bg-white/[0.03] p-5" aria-label={L("فقرات البث", "Stream scenes")}>
+            <h2 className="text-[19px] font-black">{L("فقرات بداية / بريك / ختام", "Start / break / end scenes")}</h2>
+            <p className="mt-1 text-[12px] text-zinc-400">{L("رابط واحد للفقرات الثلاث — بدّل الفقرة من هنا ويتحدث الودجت فوراً.", "One link for all three scenes — switch here and the widget updates instantly.")}</p>
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              {scenes.map((s) => (
+                <button key={s.id} type="button" aria-pressed={cfg.scene === s.id}
+                  onClick={() => setLists([
+                    ["start-alert-settings", [JSON.stringify({ ...cfg, scene: s.id })]],
+                    ["start-log", [{ text: `${L("تشغيل فقرة", "Scene started")}: ${s.label}`, platform: "scene", kind: "scene", at: Date.now() }, ...log].slice(0, 30).map((e) => JSON.stringify(e))],
+                  ])}
+                  className={`rounded-[20px] border px-3 py-4 text-center ${cfg.scene === s.id ? "border-amber-300/70 bg-amber-500/15" : "border-white/10 bg-black/25"}`}>
+                  <span className="tf-icon mx-auto" style={{ width: 38, height: 38, ["--h" as string]: s.hue }} aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                      {s.id === "start" ? <path d="M7 5v14l12-7z" /> : s.id === "break" ? <path d="M8 5v14M16 5v14" /> : <path d="M6 6h12v12H6z" />}
+                    </svg>
+                  </span>
+                  <p className="mt-2 text-[13px] font-black">{s.label}</p>
+                  <p className="text-[11px] font-bold text-zinc-400">{s.sub}</p>
+                  {cfg.scene === s.id && <p className="mt-1 text-[11px] font-black text-amber-200">{L("تعمل الآن", "Now showing")}</p>}
+                </button>
+              ))}
+            </div>
+            {linkRow("scene")}
+            <h3 className="mt-5 text-[16px] font-black">{L("تخصيص المظهر", "Appearance")}</h3>
+            <p className="mt-2 text-[13px] font-bold text-zinc-300">{L("التصميم", "Design")}</p>
+            <div className="mt-1.5 grid grid-cols-4 gap-2">
+              {[0, 1, 2, 3].map((d) => (
+                <button key={d} type="button" aria-pressed={cfg.sceneDesign === d} aria-label={`${L("تصميم", "Design")} ${d + 1}`}
+                  onClick={() => setCfg({ sceneDesign: d })}
+                  className={`h-12 border-2 ${cfg.sceneDesign === d ? "border-white" : "border-white/15"}`}
+                  style={{ borderRadius: [16, 999, 6, 26][d], background: d === 1 ? `linear-gradient(135deg, ${cfg.sceneColor}55, rgba(0,0,0,.6))` : d === 3 ? `linear-gradient(160deg, rgba(255,255,255,.16), ${cfg.sceneColor}33)` : "rgba(0,0,0,.45)", borderColor: cfg.sceneDesign === d ? "#fff" : cfg.sceneColor }} />
+              ))}
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              <label className="flex items-center gap-2 text-[13px] font-bold">
+                {L("اللون", "Color")}
+                <input type="color" value={cfg.sceneColor} aria-label={L("لون الفقرة", "Scene color")}
+                  onChange={(e) => setCfg({ sceneColor: e.target.value })} className="h-10 w-14 cursor-pointer rounded-xl bg-transparent" />
+              </label>
+              <label className="min-w-[180px] flex-1 text-[13px] font-bold">
+                {L("حجم الخط", "Font size")}: {cfg.sceneFont}
+                <input type="range" min={14} max={36} value={cfg.sceneFont} aria-label={L("حجم خط الفقرة", "Scene font size")}
+                  onChange={(e) => setCfg({ sceneFont: Number(e.target.value) })} className="mt-1 w-full accent-amber-400" />
+              </label>
+            </div>
+          </section>
+        </div>
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          <section className="rounded-[26px] border border-white/10 bg-white/[0.03] p-5" aria-label={L("تنبيهات ذكية دورية", "Smart periodic alerts")}>
+            <h2 className="text-[19px] font-black">{L("تنبيهات ذكية أثناء البث", "Smart alerts during stream")}</h2>
+            <p className="mt-1 text-[12px] leading-relaxed text-zinc-400">{L("تتكرر كل عدد دقائق تختاره أثناء البث المباشر على Kick والتطبيق مفتوح، وتُسجل في السجل.", "Repeat every chosen minutes while live on Kick with the app open, and are recorded in the log.")}</p>
+            <form className="mt-3 flex flex-wrap gap-2" onSubmit={(e) => {
+              e.preventDefault();
+              if (!smartDraft.trim()) return;
+              saveSmart([{ id: Date.now(), text: smartDraft.trim().slice(0, 160), every: Math.max(1, Math.min(120, smartEvery || 15)), platform: smartPlatform, on: true }, ...smart]);
+              setSmartDraft("");
+            }}>
+              <input value={smartDraft} onChange={(e) => setSmartDraft(e.target.value)} placeholder={L("مثال: ذكّرهم بالمتابعة والمشاركة", "e.g. Remind them to follow and share")} aria-label={L("نص التنبيه الذكي", "Smart alert text")}
+                className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/30 px-3 py-2.5 text-[14px] outline-none" />
+              <label className="flex items-center gap-1.5 text-[12px] font-bold">
+                {L("كل", "Every")}
+                <input type="number" min={1} max={120} value={smartEvery} aria-label={L("كل كم دقيقة", "Every how many minutes")}
+                  onChange={(e) => setSmartEvery(Number(e.target.value))}
+                  className="w-[72px] rounded-xl border border-white/10 bg-black/30 px-2 py-2.5 text-center text-[14px] outline-none" />
+                {L("دقيقة", "min")}
+              </label>
+              <select value={smartPlatform} onChange={(e) => setSmartPlatform(e.target.value)} aria-label={L("المنصة", "Platform")}
+                className="rounded-xl border border-white/10 bg-black/30 px-3 py-2.5 text-[14px] font-bold">
+                <option value="kick">Kick</option>
+                <option value="tiktok">TikTok</option>
+                <option value="both">{L("المنصتان", "Both")}</option>
+              </select>
+              <button type="submit" className="rounded-xl bg-gradient-to-l from-amber-500 to-rose-500 px-4 py-2.5 font-black text-white">{L("إنشاء", "Create")}</button>
+            </form>
+            <div className="mt-3 space-y-2">
+              {smart.length === 0 ? (
+                <p className="rounded-2xl border border-dashed border-white/15 bg-black/20 p-4 text-center text-[13px] text-zinc-400">{L("لا تنبيهات ذكية بعد — أنشئ أول تنبيه دوري.", "No smart alerts yet — create your first periodic alert.")}</p>
+              ) : smart.map((s) => (
+                <div key={s.id} className="flex items-center gap-2 rounded-2xl border border-white/10 bg-black/25 p-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[14px] font-bold">{s.text}</p>
+                    <p className="text-[11px] font-bold text-zinc-400">{L("كل", "Every")} {s.every} {L("دقيقة", "min")} • {s.platform === "both" ? L("المنصتان", "Both") : s.platform === "kick" ? "Kick" : "TikTok"}</p>
+                  </div>
+                  <button type="button" aria-pressed={s.on} aria-label={`${L("تفعيل", "Toggle")} ${s.text}`}
+                    onClick={() => saveSmart(smart.map((x) => x.id === s.id ? { ...x, on: !x.on } : x))}
+                    className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-black ${s.on ? "bg-emerald-500/25 text-emerald-200" : "bg-white/10 text-zinc-400"}`}>{s.on ? L("مفعّل", "On") : L("مطفأ", "Off")}</button>
+                  <button type="button" aria-label={`${L("حذف", "Delete")} ${s.text}`}
+                    onClick={() => saveSmart(smart.filter((x) => x.id !== s.id))}
+                    className="shrink-0 rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-black text-zinc-300">{L("حذف", "Delete")}</button>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="rounded-[26px] border border-white/10 bg-white/[0.03] p-5" aria-label={L("سجل التنبيهات", "Alert log")}>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-[19px] font-black">{L("سجل التنبيهات", "Alert log")}</h2>
+              {log.length > 0 && (
+                <button type="button" onClick={() => setList("start-log", [])} className="rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-black text-zinc-300">{L("مسح السجل", "Clear log")}</button>
+              )}
+            </div>
+            <div className="mt-3 space-y-2 overflow-y-auto pe-1" style={{ maxHeight: 420 }}>
+              {log.length === 0 ? (
+                <p className="rounded-2xl border border-dashed border-white/15 bg-black/20 p-4 text-center text-[13px] text-zinc-400">{L("لا تنبيهات مسجلة بعد — جرّب تنبيهاً فورياً أو ابدأ بث Kick.", "No alerts logged yet — try a test alert or go live on Kick.")}</p>
+              ) : log.map((e, i) => (
+                <div key={`${e.at}-${i}`} className="rounded-2xl border border-white/10 bg-black/25 p-3">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-black ${e.platform === "kick" ? "bg-emerald-500/20 text-emerald-200" : e.platform === "tiktok" ? "bg-pink-500/20 text-pink-200" : "bg-amber-500/20 text-amber-200"}`}>
+                      {e.platform === "kick" ? "Kick" : e.platform === "tiktok" ? "TikTok" : L("فقرة", "Scene")}
+                    </span>
+                    <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-black text-zinc-300">
+                      {e.kind === "test" ? L("تجريبي", "Test") : e.kind === "smart" ? L("ذكي دوري", "Smart") : e.kind === "scene" ? L("فقرة", "Scene") : L("بدء بث", "Live start")}
+                    </span>
+                    <span className="ms-auto text-[11px] font-bold text-zinc-500">{new Date(e.at).toLocaleString()}</span>
+                  </div>
+                  <p className="mt-1.5 text-[14px] leading-relaxed text-zinc-200">{e.text}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+      </main>
+    );
+  };
+
   const summariesPage = () => {
     const kickLinked = isLinked("kick");
     const tiktokLinked = isLinked("tiktok");
@@ -1637,7 +1951,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
     const resetSummary = () => {
       setList("room-chat", []);
       setList("viewers-peak", ["0"]);
-      setTestCoins(0); setTestTaps(0);
+      setTestTaps(0);
       setSummaryResetArm(false);
     };
     const downloadThanks = () => {
@@ -3515,7 +3829,13 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
               <span className="flex h-10 w-10 items-center justify-center rounded-full bg-sky-400/20 text-[15px] font-black text-sky-300" title={session.email}>{session.name.slice(0, 1)}</span>
             </div>
           </div>
-          {page === "home" ? homePage() : page === "live-summaries" ? summariesPage() : page === "live-room" ? roomPage() : page === "kick" ? kickPage() : page === "live-viewers" ? viewersPage() : page === "goals" ? goalsPage() : page === "leaderboards" ? leaderboardsPage() : page === "games" || page === "games-store" ? gamesPage(current) : toolPage(current)}
+          {alertToast && page !== "live-start-alerts" && (
+            <div role="status" className="tf-alert-toast mb-4 rounded-[22px] border border-amber-300/50 bg-gradient-to-l from-amber-500/25 to-rose-500/20 px-5 py-4 text-center shadow-[0_20px_50px_rgba(0,0,0,.5),0_0_40px_rgba(245,158,11,.3)]">
+              <p className="text-[12px] font-black text-amber-200">{L("تنبيه بدء بث", "Live-start alert")}</p>
+              <p className="mt-1 text-[17px] font-black">{alertToast}</p>
+            </div>
+          )}
+          {page === "home" ? homePage() : page === "live-start-alerts" ? startAlertsPage() : page === "live-summaries" ? summariesPage() : page === "live-room" ? roomPage() : page === "kick" ? kickPage() : page === "live-viewers" ? viewersPage() : page === "goals" ? goalsPage() : page === "leaderboards" ? leaderboardsPage() : page === "games" || page === "games-store" ? gamesPage(current) : toolPage(current)}
           
         </div>
       </div>
@@ -3537,6 +3857,58 @@ export function OverlayPage({ token, tool }: { token: string; tool: string }) {
     document.documentElement.style.background = "transparent";
     document.body.style.background = "transparent";
   }, []);
+  if (tool === "start-alert" || tool === "scene") {
+    const st = q.data?.state;
+    const parseList = (k: string): string[] => { try { const v = JSON.parse(st?.sectionSettings?.[k] ?? "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
+    let acfg = { msg: "بدأ بث {name} الآن على {platform}!", scene: "start", sceneDesign: 0, sceneColor: "#F59E0B", sceneFont: 22, testAt: 0 };
+    try { acfg = { ...acfg, ...JSON.parse(parseList("sec:ov-start-alert-settings-list")[0] ?? "{}") }; } catch { /* defaults */ }
+    const live = st?.kickLive;
+    if (tool === "scene") {
+      const labels: Record<string, [string, string]> = {
+        start: ["البث يبدأ بعد قليل", "جهّزوا حالكم…"],
+        break: ["استراحة قصيرة", "راجعين بعد لحظات"],
+        end: ["انتهى بث اليوم", "شكراً لحضوركم ودعمكم"],
+      };
+      const [title, sub] = labels[acfg.scene] ?? labels.start!;
+      return (
+        <div dir="rtl" className="flex min-h-dvh items-center justify-center bg-transparent p-6">
+          <div className="tf-alert-toast w-full max-w-[420px] border px-6 py-6 text-center"
+            style={{ borderColor: acfg.sceneColor, fontSize: acfg.sceneFont,
+              borderRadius: [26, 999, 10, 34][acfg.sceneDesign % 4],
+              background: acfg.sceneDesign % 4 === 1 ? `linear-gradient(135deg, ${acfg.sceneColor}44, rgba(10,8,4,.92))`
+                : acfg.sceneDesign % 4 === 3 ? `linear-gradient(160deg, rgba(255,255,255,.16), ${acfg.sceneColor}33)`
+                : "rgba(10,8,4,.92)",
+              boxShadow: `0 0 44px ${acfg.sceneColor}66, inset 0 1px 0 rgba(255,255,255,.25)` }}>
+            <p className="font-black text-white" style={{ fontSize: acfg.sceneFont + 8 }}>{title}</p>
+            <p className="mt-1 font-bold" style={{ color: acfg.sceneColor }}>{sub}</p>
+            <p className="mt-3 text-[12px] font-black tracking-wide text-zinc-400">Tik Fynum</p>
+          </div>
+        </div>
+      );
+    }
+    const isTest = acfg.testAt > 0 && Date.now() - acfg.testAt < 10 * 60000;
+    const text = acfg.msg
+      .replaceAll("{name}", st?.displayName || "Tik Fynum")
+      .replaceAll("{platform}", "Kick")
+      .replaceAll("{title}", live?.title || "بث مباشر جديد")
+      .replaceAll("{viewers}", String(live?.viewers ?? 0));
+    return (
+      <div dir="rtl" className="flex min-h-dvh items-center justify-center bg-transparent p-6">
+        <div className="tf-alert-toast w-full max-w-[420px] rounded-[26px] border border-amber-300/60 px-6 py-5 text-center"
+          style={{ background: "linear-gradient(150deg, rgba(245,158,11,.28), rgba(10,8,4,.94) 60%)",
+            boxShadow: "0 0 44px rgba(245,158,11,.5), inset 0 1px 0 rgba(255,255,255,.3)" }}>
+          <p className="flex items-center justify-center gap-2 text-[13px] font-black text-amber-200">
+            <span className={`tf-pulse-dot h-2.5 w-2.5 rounded-full ${live?.live ? "bg-rose-500 text-rose-500" : "bg-amber-400 text-amber-400"}`} aria-hidden="true" />
+            {live?.live ? "مباشر الآن على Kick" : isTest ? "تنبيه تجريبي" : "بانتظار بدء البث"}
+          </p>
+          <p className="mt-2 text-[20px] font-black leading-relaxed text-white">{text}</p>
+          {live?.live && typeof live.viewers === "number" && (
+            <p className="mt-1 text-[13px] font-bold text-amber-200">{live.viewers.toLocaleString("en-US")} مشاهد الآن</p>
+          )}
+        </div>
+      </div>
+    );
+  }
   if (tool === "viewers-tiktok") {
     const st = q.data?.state;
     let vcfg = { font: 20, opacity: 90, design: 0 };
