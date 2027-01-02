@@ -619,3 +619,46 @@ body {
   color: #fff;
 }
 @media (prefers-reduced-motion: reduce) { .tf-select-pop { animation: none; } }
+
+/* ===== Song page legendary uplift ===== */
+.tf-song-card {
+  position: relative;
+  background: linear-gradient(155deg, rgba(167,139,250,.13), rgba(255,255,255,.025) 48%, rgba(232,121,249,.09));
+  border: 1px solid rgba(167,139,250,.32);
+  box-shadow: 0 28px 68px rgba(0,0,0,.55), 0 0 44px rgba(167,139,250,.16), inset 0 1px 0 rgba(255,255,255,.14);
+  backdrop-filter: blur(14px);
+}
+.tf-song-h {
+  background: linear-gradient(92deg, #fff 10%, #c4b5fd 55%, #f0abfc);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 4px 16px rgba(167,139,250,.4));
+}
+.tf-song-row {
+  background: linear-gradient(135deg, rgba(167,139,250,.14), rgba(255,255,255,.03) 55%, rgba(232,121,249,.10));
+  border: 1px solid rgba(167,139,250,.30);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 14px 34px rgba(0,0,0,.4), 0 0 24px rgba(167,139,250,.12);
+  transition: transform .25s cubic-bezier(.22,1,.36,1), border-color .25s, box-shadow .25s;
+}
+.tf-song-row:hover { transform: translateY(-1px); border-color: rgba(232,121,249,.55); box-shadow: inset 0 1px 0 rgba(255,255,255,.16), 0 18px 40px rgba(0,0,0,.45), 0 0 34px rgba(232,121,249,.25); }
+.tf-eq { display: inline-flex; align-items: flex-end; gap: 3px; height: 22px; padding: 4px 8px; border-radius: 999px;
+  background: rgba(124,58,237,.18); border: 1px solid rgba(167,139,250,.4); box-shadow: 0 0 22px rgba(167,139,250,.35); }
+.tf-eq i { width: 4px; border-radius: 99px; background: linear-gradient(180deg,#f0abfc,#a78bfa,#38bdf8);
+  animation: tf-eq-bounce 1s ease-in-out infinite; height: 40%; }
+.tf-eq i:nth-child(2){ animation-delay:.15s } .tf-eq i:nth-child(3){ animation-delay:.3s }
+.tf-eq i:nth-child(4){ animation-delay:.45s } .tf-eq i:nth-child(5){ animation-delay:.6s }
+.tf-eq i:nth-child(6){ animation-delay:.75s } .tf-eq i:nth-child(7){ animation-delay:.9s }
+.tf-eq-lg { height: 40px; padding: 8px 14px; }
+.tf-eq-lg i { width: 6px; }
+@keyframes tf-eq-bounce { 0%,100% { height: 25%; } 50% { height: 100%; } }
+.tf-vinyl { position: relative; flex-shrink: 0; width: 58px; height: 58px; border-radius: 999px;
+  background: radial-gradient(circle, #f0abfc 0 18%, #2e1065 19% 30%, #0b0618 31% 62%, #1e1b4b 63% 72%, #0b0618 73%);
+  box-shadow: 0 16px 38px rgba(0,0,0,.6), 0 0 34px rgba(232,121,249,.45), inset 0 1px 0 rgba(255,255,255,.4); }
+.tf-vinyl i { position: absolute; inset: 0; border-radius: 999px;
+  background: conic-gradient(from 20deg, transparent 0 40%, rgba(255,255,255,.28) 50%, transparent 60% 100%); }
+.tf-vinyl-spin { animation: tf-vinyl-rot 2.6s linear infinite; }
+@keyframes tf-vinyl-rot { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .tf-eq i, .tf-vinyl-spin { animation: none; }
+  .tf-song-row { transition: none; }
+}
+.tf-song-row-live { border-color: rgba(240,171,252,.65); box-shadow: inset 0 1px 0 rgba(255,255,255,.2), 0 18px 44px rgba(0,0,0,.5), 0 0 40px rgba(232,121,249,.35); }

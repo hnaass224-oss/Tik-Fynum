@@ -3,6 +3,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api } from "./api";
+import type { Actions } from "../../server/src/actions";
+
 function TfSelect({ value, onChange, options, ariaLabel, className }: {
   value: string; onChange: (v: string) => void;
   options: [string, string][]; ariaLabel: string; className?: string;
@@ -1802,7 +1804,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
     };
     const toggle = (label: string, on: boolean, flip: () => void) => (
       <button type="button" onClick={flip} aria-pressed={on}
-        className="flex w-full items-center justify-between gap-3 rounded-2xl border border-white/10 bg-black/25 px-4 py-3 text-start">
+        className="tf-song-row flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-start">
         <span className="text-[14px] font-bold">{label}</span>
         <span className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${on ? "bg-gradient-to-l from-violet-500 to-fuchsia-500" : "bg-white/15"}`} aria-hidden="true">
           <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${on ? "start-6" : "start-1"}`} />
@@ -1831,11 +1833,17 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
             </div>
             <span className="rounded-full bg-violet-400 px-3.5 py-1.5 text-[11.5px] font-black text-black shadow-[0_0_26px_rgba(167,139,250,.55)]">{L("مجاني بالكامل", "Fully free")}</span>
           </div>
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <span className="tf-eq" aria-hidden="true"><i /><i /><i /><i /><i /></span>
+            <span className="rounded-full border border-violet-300/40 bg-violet-500/15 px-3 py-1 text-xs font-black text-violet-100">{L("بالقائمة", "In queue")}: {queue.length}</span>
+            <span className="rounded-full border border-fuchsia-300/40 bg-fuchsia-500/15 px-3 py-1 text-xs font-black text-fuchsia-100">{current ? L("عم تشتغل أغنية", "Now playing") : L("المشغل جاهز", "Player ready")}</span>
+            <span className="rounded-full border border-sky-300/40 bg-sky-500/15 px-3 py-1 text-xs font-black text-sky-100">{L("طلب لكل مستخدم", "Per user")}: {cfg.perUser}</span>
+          </div>
         </section>
 
         <div className="grid gap-4 lg:grid-cols-2">
-          <section className="rounded-[26px] border border-white/10 bg-white/[0.03] p-5" aria-label={L("المشغل الحالي", "Now playing")}>
-            <h2 className="text-[19px] font-black">{L("التشغيل الحالي", "Now playing")}</h2>
+          <section className="tf-song-card rounded-[26px] p-5" aria-label={L("المشغل الحالي", "Now playing")}>
+            <h2 className="tf-song-h text-[19px] font-black">{L("التشغيل الحالي", "Now playing")}</h2>
             {current ? (
               <>
                 <div className="mt-3 overflow-hidden rounded-[20px] border border-violet-300/30 bg-black shadow-[0_20px_50px_rgba(0,0,0,.5),0_0_36px_rgba(167,139,250,.25)]">
@@ -1844,7 +1852,10 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
                     src={`https://www.youtube.com/embed/${current.videoId}?enablejsapi=1&autoplay=1&rel=0`}
                     className="aspect-video w-full" allow="autoplay; encrypted-media" allowFullScreen />
                 </div>
-                <p className="mt-3 text-[16px] font-black leading-relaxed">{current.title}</p>
+                <div className="mt-3 flex items-center gap-3">
+                  <span className={`tf-vinyl ${songPlaying ? "tf-vinyl-spin" : ""}`} aria-hidden="true"><i /></span>
+                  <p className="min-w-0 flex-1 text-[16px] font-black leading-relaxed">{current.title}</p>
+                </div>
                 <p className="mt-1 text-[12px] font-bold text-zinc-400">
                   {L("طلبها", "Requested by")} {current.by} • {current.platform === "kick" ? "Kick" : "TikTok"} • {L("أصوات التخطي", "Skip votes")} {current.votes}/{cfg.skipVotes}
                 </p>
@@ -1858,9 +1869,10 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
                 </div>
               </>
             ) : (
-              <p className="mt-3 rounded-2xl border border-dashed border-white/15 bg-black/20 p-5 text-center text-[14px] text-zinc-400">
-                {L("لا أغنية تعمل الآن — أضف أول طلب من الأسفل وسيبدأ التشغيل فوراً.", "Nothing playing — add the first request below and playback starts instantly.")}
-              </p>
+              <div className="mt-3 flex flex-col items-center gap-3 rounded-2xl border border-dashed border-violet-300/30 bg-violet-500/[0.07] p-6 text-center">
+                <span className="tf-eq tf-eq-lg" aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /></span>
+                <p className="text-[14px] text-zinc-300">{L("لا أغنية تعمل الآن — أضف أول طلب من الأسفل وسيبدأ التشغيل فوراً.", "Nothing playing — add the first request below and playback starts instantly.")}</p>
+              </div>
             )}
             <label className="mt-4 block text-[13px] font-bold">
               {L("الصوت", "Volume")}: {cfg.volume}
@@ -1886,7 +1898,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
               {songResults.length > 0 && (
                 <div className="space-y-1.5">
                   {songResults.map((r) => (
-                    <div key={r.videoId} className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2">
+                    <div key={r.videoId} className="tf-song-row flex items-center gap-2 rounded-xl px-3 py-2">
                       <p className="min-w-0 flex-1 truncate text-[13px] font-bold">{r.title}</p>
                       <button type="button" aria-label={`${L("إضافة", "Add")} ${r.title}`}
                         onClick={() => { if (addEntry(r.videoId, r.title)) setSongResults([]); }}
@@ -1898,19 +1910,19 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
             </form>
           </section>
 
-          <section className="rounded-[26px] border border-white/10 bg-white/[0.03] p-5" aria-label={L("قائمة الانتظار", "Queue")}>
+          <section className="tf-song-card rounded-[26px] p-5" aria-label={L("قائمة الانتظار", "Queue")}>
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-[19px] font-black">{L("قائمة الانتظار", "Queue")} ({queue.length})</h2>
+              <h2 className="tf-song-h text-[19px] font-black">{L("قائمة الانتظار", "Queue")} ({queue.length})</h2>
               {queue.length > 0 && (
                 <button type="button" onClick={() => saveQueue([])} className="rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-black text-zinc-300">{L("مسح القائمة", "Clear queue")}</button>
               )}
             </div>
             <div className="mt-3 space-y-2 overflow-y-auto pe-1" style={{ maxHeight: 460 }}>
               {queue.length === 0 ? (
-                <p className="rounded-2xl border border-dashed border-white/15 bg-black/20 p-4 text-center text-[13px] text-zinc-400">{L("القائمة فارغة — طلبات الجمهور تظهر هنا.", "Queue is empty — audience requests appear here.")}</p>
+                <p className="rounded-2xl border border-dashed border-violet-300/30 bg-violet-500/[0.07] p-5 text-center text-[13px] text-zinc-300">{L("القائمة فارغة — طلبات الجمهور تظهر هنا.", "Queue is empty — audience requests appear here.")}</p>
               ) : queue.map((q, i) => (
-                <div key={q.id} className={`flex items-center gap-3 rounded-2xl border p-3 ${i === 0 ? "border-violet-300/50 bg-violet-500/12" : "border-white/10 bg-black/25"}`}>
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 text-[14px] font-black text-white" aria-hidden="true">{i + 1}</span>
+                <div key={q.id} className={`tf-song-row flex items-center gap-3 rounded-2xl p-3 ${i === 0 ? "tf-song-row-live" : ""}`}>
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 text-[14px] font-black text-white shadow-[0_10px_26px_rgba(192,38,211,.55),inset_0_1px_0_rgba(255,255,255,.4)]" aria-hidden="true">{i + 1}</span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[14px] font-bold">{q.title}</p>
                     <p className="text-[11px] font-bold text-zinc-400">{q.by} • {q.platform === "kick" ? "Kick" : "TikTok"}{i === 0 ? ` • ${L("تعمل الآن", "Now playing")}` : ""}</p>
@@ -1921,7 +1933,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
                 </div>
               ))}
             </div>
-            <h3 className="mt-5 text-[16px] font-black">{L("ودجت المشغل الشفاف", "Transparent player widget")}</h3>
+            <h3 className="tf-song-h mt-5 text-[16px] font-black">{L("ودجت المشغل الشفاف", "Transparent player widget")}</h3>
             {linkRow("song-player")}
             <p className="mt-3 text-[13px] font-bold text-zinc-300">{L("مكتبة التصاميم", "Design library")}</p>
             <div className="mt-1.5 grid grid-cols-4 gap-2">
@@ -1944,8 +1956,8 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
         </div>
 
         <div className="grid gap-4 lg:grid-cols-2">
-          <section className="rounded-[26px] border border-white/10 bg-white/[0.03] p-5" aria-label={L("الحدود والصلاحيات والحظر", "Limits, permissions and blocklist")}>
-            <h2 className="text-[19px] font-black">{L("الحدود والصلاحيات", "Limits & permissions")}</h2>
+          <section className="tf-song-card rounded-[26px] p-5" aria-label={L("الحدود والصلاحيات والحظر", "Limits, permissions and blocklist")}>
+            <h2 className="tf-song-h text-[19px] font-black">{L("الحدود والصلاحيات", "Limits & permissions")}</h2>
             <div className="mt-3 grid grid-cols-2 gap-2">
               <label className="text-[13px] font-bold">
                 {L("حد الطلبات لكل مستخدم", "Requests per user")}
@@ -1966,7 +1978,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
               {toggle(L("المشتركون يطلبون", "Subscribers can request"), cfg.permSubs, () => setCfg({ permSubs: !cfg.permSubs }))}
               {toggle(L("المشرفون يطلبون ويتخطون", "Moderators can request & skip"), cfg.permMods, () => setCfg({ permMods: !cfg.permMods }))}
             </div>
-            <h3 className="mt-5 text-[16px] font-black">{L("قائمة الحظر", "Blocklist")}</h3>
+            <h3 className="tf-song-h mt-5 text-[16px] font-black">{L("قائمة الحظر", "Blocklist")}</h3>
             <form className="mt-2 flex gap-2" onSubmit={(e) => {
               e.preventDefault();
               const name = songBlockDraft.trim().slice(0, 60);
@@ -1992,8 +2004,8 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
             </div>
           </section>
 
-          <section className="rounded-[26px] border border-white/10 bg-white/[0.03] p-5" aria-label={L("أوامر الشات", "Chat commands")}>
-            <h2 className="text-[19px] font-black">{L("أوامر تعليقات الشات", "Chat comment commands")}</h2>
+          <section className="tf-song-card rounded-[26px] p-5" aria-label={L("أوامر الشات", "Chat commands")}>
+            <h2 className="tf-song-h text-[19px] font-black">{L("أوامر تعليقات الشات", "Chat comment commands")}</h2>
             <p className="mt-1 text-[12px] leading-relaxed text-zinc-400">{L("فعّل أو عطّل كل أمر؛ الأوامر تعمل مع ربط الشات الرسمي، وتُدار الطلبات من هنا الآن.", "Enable or disable each command; commands activate with official chat linking, and requests are managed here now.")}</p>
             <div className="mt-3 space-y-2">
               {commands.map(([cmd, ar, en, on, flip]) => (
