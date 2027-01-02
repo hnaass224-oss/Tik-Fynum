@@ -1320,9 +1320,22 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
       }
     } catch { /* keep last known state */ }
   };
+  const [viewerSamples, setViewerSamples] = useState<{ at: number; viewers: number }[]>([]);
+  const [viewerSearch, setViewerSearch] = useState("");
+  const [viewerFilter, setViewerFilter] = useState("all");
+  const [viewerPlatform, setViewerPlatform] = useState("all");
+  const [viewerEntryPlatform, setViewerEntryPlatform] = useState("kick");
+  const [viewerSort, setViewerSort] = useState("newest");
+  const [viewerDraft, setViewerDraft] = useState("");
+  const [viewerTag, setViewerTag] = useState("viewer");
+  useEffect(() => {
+    if (page !== "live-viewers" || !conn.kickLive || typeof conn.kickInfo?.viewers !== "number" || !kickCheckedAt) return;
+    setViewerSamples((prev) => prev.some((s) => s.at === kickCheckedAt)
+      ? prev : [...prev.slice(-119), { at: kickCheckedAt, viewers: conn.kickInfo!.viewers! }]);
+  }, [page, kickCheckedAt, conn.kickLive, conn.kickInfo?.viewers]);
   // Kick section: refresh real channel state every 60s while open.
   useEffect(() => {
-    if (page !== "kick" || !isLinked("kick") || !data.kickUsername.trim()) return;
+    if ((page !== "kick" && page !== "live-viewers") || !isLinked("kick") || !data.kickUsername.trim()) return;
     void refreshKick();
     const t = window.setInterval(() => void refreshKick(), 60000);
     return () => window.clearInterval(t);
@@ -1932,6 +1945,448 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
     );
   };
 
+  // ===== Live viewers section (rebuilt) =====
+  type ViewerEntry = { name: string; tag: string; at: number; platform?: string };
+  const viewersPage = () => {
+    const linked = isLinked("kick");
+    const live = Boolean(conn.kickLive);
+    const viewersNow = live && typeof conn.kickInfo?.viewers === "number" ? conn.kickInfo.viewers : 0;
+    const fmt = (n: number) => n.toLocaleString("en-US");
+    const savedPeak = Math.max(0, Number(listOf("viewers-peak")[0]) || 0);
+    const peak = Math.max(savedPeak, viewersNow, ...viewerSamples.map((s) => s.viewers));
+    const average = viewerSamples.length
+      ? Math.round(viewerSamples.reduce((a, s) => a + s.viewers, 0) / viewerSamples.length) : viewersNow;
+    const newViewers = viewerSamples.length > 1
+      ? Math.max(0, viewersNow - (viewerSamples[0]?.viewers ?? viewersNow)) : 0;
+    if (peak > savedPeak) {
+      // Persist the real peak once it grows (debounced save via patch).
+      queueMicrotask(() => setList("viewers-peak", [String(peak)]));
+    }
+    const entries: ViewerEntry[] = listOf("viewers-list")
+      .map((x) => { try { return JSON.parse(x) as ViewerEntry; } catch { return null; } })
+      .filter((x): x is ViewerEntry => !!x && typeof x.name === "string");
+    const shown = entries
+      .filter((e) => viewerPlatform === "all" || (e.platform ?? "kick") === viewerPlatform)
+      .filter((e) => viewerFilter === "all" || e.tag === viewerFilter)
+      .filter((e) => !viewerSearch.trim() || e.name.toLowerCase().includes(viewerSearch.trim().toLowerCase()))
+      .sort((a, b) => viewerSort === "name" ? a.name.localeCompare(b.name) : b.at - a.at);
+    const lastViewer = [...entries].sort((a, b) => b.at - a.at)[0];
+    const tagLabel = (tag: string) => tag === "follower" ? L("متابع", "Follower")
+      : tag === "mod" ? L("مشرف", "Moderator") : tag === "vip" ? "VIP" : L("مشاهد", "Viewer");
+    type ViewersCfg = { font: number; opacity: number; color: string; showTitle: boolean; design: number };
+    const vcfg0: ViewersCfg = { font: 20, opacity: 90, color: "#38BDF8", showTitle: true, design: 0 };
+    let vcfg = vcfg0;
+    try { vcfg = { ...vcfg0, ...JSON.parse(listOf("viewers-settings")[0] ?? "{}") }; } catch { /* defaults */ }
+    const setVcfg = (part: Partial<ViewersCfg>) =>
+      setList("viewers-settings", [JSON.stringify({ ...vcfg, ...part })]);
+    const statCard = (label: string, value: string, sub: string, hue: number, path: string) => (
+      <div className="rounded-[22px] border border-sky-400/20 bg-black/25 px-3 py-4 text-center">
+        <span className="tf-icon mx-auto" style={{ width: 38, height: 38, ["--h" as string]: hue }} aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={path} /></svg>
+        </span>
+        <p className="tf-viewers-num mt-2 whitespace-nowrap text-[26px] font-black leading-none" dir="ltr">{value}</p>
+        <p className="mt-1.5 text-[12px] font-black text-zinc-200">{label}</p>
+        <p className="mt-0.5 text-[11px] font-bold leading-tight text-zinc-500">{sub}</p>
+      </div>
+    );
+    return (
+      <main className="tf-stagger space-y-4 pt-1">
+        <section className="tf-viewers-hero rounded-[28px] border border-sky-400/35 p-6" aria-label={L("مشاهدون مباشر", "Live viewers")}>
+          <div className="flex flex-wrap items-center gap-4">
+            <span className="tf-icon" style={{ width: 68, height: 68, ["--h" as string]: 199 }} aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z" /><circle cx="12" cy="12" r="3" />
+              </svg>
+            </span>
+            <div className="min-w-[220px] flex-1">
+              <h1 className="text-[30px] font-black italic tracking-tight sm:text-[36px]">{L("مشاهدون مباشر", "Live viewers")}</h1>
+              <p className="mt-1 text-[14px] leading-relaxed text-zinc-300">
+                {L("عداد مشاهدين بثك على TikTok وKick لحظة بلحظة، وقائمة مشاهدين وإحصاءات جلسة — كل شي مجاني.",
+                  "Your TikTok and Kick viewer counts moment by moment, plus a viewer list and session stats — everything free.")}
+              </p>
+            </div>
+            <div className="flex flex-col items-end gap-2">
+              <span className="rounded-full bg-sky-400 px-3.5 py-1.5 text-[11.5px] font-black text-black shadow-[0_0_26px_rgba(56,189,248,.55)]">{L("مجاني بالكامل", "Fully free")}</span>
+              <span className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-black ${live ? "border-[#53FC18]/50 bg-[#53FC18]/15 text-[#a7f97e]" : "border-white/20 bg-white/[0.06] text-zinc-300"}`}>
+                <span className="tf-pulse-dot h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
+                {live ? L("مباشر الآن على Kick", "Live now on Kick") : linked ? L("غير مباشر هلق", "Offline right now") : L("اربط قناة Kick", "Link your Kick channel")}
+              </span>
+            </div>
+          </div>
+          <div className="mt-6 grid gap-3.5 lg:grid-cols-2">
+            <div className="rounded-[24px] border border-[#53FC18]/30 bg-black/35 px-5 py-5 text-center"
+              style={{ boxShadow: "0 0 40px rgba(83,252,24,.14), inset 0 1px 0 rgba(255,255,255,.1)" }}>
+              <div className="flex items-center justify-center gap-2.5">
+                <span className="tf-disc-kick flex h-10 w-10 items-center justify-center rounded-full text-[18px] font-black text-[#53FC18]" aria-hidden="true">K</span>
+                <p className="text-[16px] font-black" dir="ltr">Kick</p>
+                <span className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-black ${live ? "border-[#53FC18]/50 bg-[#53FC18]/15 text-[#a7f97e]" : linked ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-300" : "border-rose-400/40 bg-rose-400/10 text-rose-300"}`}>
+                  <span className="tf-pulse-dot h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
+                  {live ? L("مباشر الآن", "Live now") : linked ? L("متصل • غير مباشر", "Connected • Offline") : L("غير متصل", "Not connected")}
+                </span>
+              </div>
+              <p className="mt-3 text-[12.5px] font-black text-zinc-300">
+                {L("المشاهدون الآن", "Viewers now")}
+                {conn.kickInfo?.username ? <span dir="ltr" className="text-[#a7f97e]"> • {conn.kickInfo.username}</span> : null}
+              </p>
+              <p className="tf-kick-num mt-1 text-[64px] font-black leading-none" dir="ltr">{fmt(viewersNow)}</p>
+              <p className="mx-auto mt-2 max-w-[380px] text-[12px] leading-relaxed text-zinc-400">
+                {live
+                  ? (conn.kickInfo?.title || L("بث مباشر — العدد حقيقي من Kick وبيتحدث كل دقيقة.", "Live — real count from Kick, refreshed every minute."))
+                  : linked
+                    ? L("قناتك غير مباشرة هلق، فالعدد صفر صادق — أول ما تبدأ البث بيظهر العدد الحقيقي.",
+                        "Your channel is offline, so the count is an honest zero — the real number appears once you go live.")
+                    : L("اربط قناة Kick ليظهر عدد مشاهديك الحقيقي عند البث.",
+                        "Link your Kick channel to see your real viewer count when live.")}
+              </p>
+              <div className="mt-4 flex flex-wrap justify-center gap-2">
+                <button type="button" onClick={() => void refreshKick()} disabled={!data.kickUsername.trim()}
+                  className="h-11 rounded-2xl bg-[#53FC18] px-5 text-[13px] font-black text-black shadow-[0_14px_34px_rgba(83,252,24,.45)] disabled:opacity-40">
+                  {L("تحديث العدد", "Refresh count")}
+                </button>
+                <button type="button" onClick={() => go("kick")}
+                  className="h-11 rounded-2xl border border-[#53FC18]/45 bg-[#53FC18]/12 px-5 text-[13px] font-black text-[#a7f97e]">
+                  {linked ? L("قسم Kick", "Kick section") : L("اربط Kick", "Link Kick")}
+                </button>
+              </div>
+            </div>
+
+            <div className="rounded-[24px] border border-pink-400/30 bg-black/35 px-5 py-5 text-center"
+              style={{ boxShadow: "0 0 40px rgba(236,72,153,.14), inset 0 1px 0 rgba(255,255,255,.1)" }}>
+              <div className="flex items-center justify-center gap-2.5">
+                <span className="tf-disc-tt flex h-10 w-10 items-center justify-center rounded-full text-white" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor"><path d="M16.6 3c.4 2.2 1.8 3.6 4.1 3.8v3c-1.6 0-3-.5-4.1-1.3v6.3c0 3.4-2.4 5.7-5.6 5.7A5.5 5.5 0 0 1 5.4 15c0-3.2 2.6-5.6 6-5.4v3.1c-1.6-.3-2.9.8-2.9 2.3 0 1.4 1.1 2.4 2.5 2.4 1.5 0 2.6-1.1 2.6-2.8V3h3z" /></svg>
+                </span>
+                <p className="text-[16px] font-black" dir="ltr">TikTok</p>
+                <span className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-black ${conn.tiktok === "ok" ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-300" : conn.tiktok === "not_found" || conn.tiktok === "invalid" ? "border-rose-400/40 bg-rose-400/10 text-rose-300" : "border-white/20 bg-white/[0.06] text-zinc-300"}`}>
+                  <span className="tf-pulse-dot h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
+                  {conn.tiktok === "ok" ? L("القناة موجودة", "Channel found")
+                    : conn.tiktok === "not_found" ? L("غير موجود", "Not found")
+                    : conn.tiktok === "invalid" ? L("اسم غير صالح", "Invalid name")
+                    : isLinked("tiktok") ? L("محفوظ — افحص القناة", "Saved — check channel")
+                    : L("غير متصل", "Not connected")}
+                </span>
+              </div>
+              <p className="mt-3 text-[12.5px] font-black text-zinc-300">
+                {L("المشاهدون الآن", "Viewers now")}
+                {data.tiktokUsername.trim() ? <span dir="ltr" className="text-pink-300"> • @{data.tiktokUsername.trim().replace(/^@/, "")}</span> : null}
+              </p>
+              <p className="mt-1 bg-gradient-to-b from-white via-pink-200 to-pink-500 bg-clip-text text-[64px] font-black leading-none text-transparent" dir="ltr"
+                style={{ filter: "drop-shadow(0 6px 22px rgba(236,72,153,.45))" }}>0</p>
+              <p className="mx-auto mt-2 max-w-[380px] text-[12px] leading-relaxed text-zinc-400">
+                {L("عدد مشاهدي TikTok وقائمتهم بأسمائهم بانتظار الربط الرسمي مع TikTok — وجود قناتك بينفحص حقيقياً هلق، والعداد صفر صادق لوقتها.",
+                  "TikTok viewer count and named list await official TikTok linking — your channel's existence is checked for real now, and the counter is an honest zero until then.")}
+              </p>
+              <div className="mt-4 flex items-center justify-center gap-2">
+                <button type="button" disabled={connecting === "tiktok" || connecting === "both"} aria-pressed={isLinked("tiktok")}
+                  onClick={() => (isLinked("tiktok") ? disconnect("tiktok") : void checkConn("tiktok"))}
+                  aria-label={isLinked("tiktok") ? L("فصل اتصال TikTok", "Disconnect TikTok") : L("اتصال TikTok", "Connect TikTok")}
+                  className={`tf-btn flex h-11 w-[112px] shrink-0 items-center justify-center rounded-2xl text-[13px] font-black text-white disabled:opacity-60 ${isLinked("tiktok") ? "bg-gradient-to-l from-rose-700 via-rose-500 to-pink-500 shadow-[0_14px_34px_rgba(225,29,72,.5)]" : "bg-gradient-to-l from-pink-600 via-fuchsia-600 to-cyan-500 shadow-[0_14px_34px_rgba(219,39,119,.5)]"}`}>
+                  {connecting === "tiktok" ? "…" : isLinked("tiktok") ? L("فصل الاتصال", "Disconnect") : L("اتصال", "Connect")}
+                </button>
+                <span className="relative min-w-0 max-w-[220px] flex-1">
+                  <span className="pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 text-[15px] font-black text-zinc-400" aria-hidden="true">@</span>
+                  <input value={data.tiktokUsername} aria-label={L("اسم مستخدم TikTok", "TikTok username")}
+                    placeholder={L("اسم مستخدم TikTok", "TikTok username")} maxLength={60} dir="ltr"
+                    onChange={(e) => {
+                      patch({ ...data, tiktokUsername: e.target.value.replace(/^@/, ""),
+                        toolTexts: { ...(data.toolTexts ?? {}), "conn:tiktok": "0" } });
+                      setConn((prev) => ({ ...prev, tiktok: undefined }));
+                    }}
+                    onKeyDown={(e) => { if (e.key === "Enter" && !isLinked("tiktok")) void checkConn("tiktok"); }}
+                    className="tf-input-tt h-11 w-full rounded-2xl border border-white/20 bg-black/25 ps-9 pe-3 text-[14px] font-bold text-white placeholder:font-medium placeholder:text-zinc-400 outline-none" />
+                </span>
+              </div>
+            </div>
+          </div>
+          {connError && <p role="alert" className="mt-3 text-center text-[12.5px] font-bold text-rose-300">{connError}</p>}
+          {kickCheckedAt > 0 && (
+            <p className="mt-3 text-center text-[11.5px] font-bold text-zinc-500" role="status">
+              {L("آخر تحديث لعدد Kick", "Kick count last updated")} • {new Date(kickCheckedAt).toLocaleTimeString(ar ? "ar-EG" : "en-US", { hour: "2-digit", minute: "2-digit" })}
+            </p>
+          )}
+        </section>
+
+        <section className="rounded-[26px] border border-sky-400/20 p-5"
+          style={{ background: "linear-gradient(155deg, rgba(56,189,248,.07), rgba(255,255,255,.02) 55%)" }}
+          aria-label={L("إحصاءات جلسة المشاهدين", "Viewer session stats")}>
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="flex-1 text-[19px] font-black italic">{L("إحصاءات جلسة Kick", "Kick session stats")}</h2>
+            <button type="button" onClick={() => { setViewerSamples([]); setList("viewers-peak", ["0"]); }}
+              className="h-9 rounded-full border border-white/20 px-4 text-[12px] font-black">
+              {L("تصفير الجلسة", "Reset session")}
+            </button>
+          </div>
+          <div className="mt-4 grid grid-cols-3 gap-2.5">
+            {statCard(L("الذروة", "Peak"), fmt(peak), L("أعلى عدد مشاهدين انرصد", "Highest viewers recorded"), 43,
+              "M4 18h16M6 18v-5M11 18V8M16 18v-8M21 18H3")}
+            {statCard(L("المتوسط", "Average"), fmt(average),
+              viewerSamples.length ? L(`من ${viewerSamples.length} قياس حقيقي`, `From ${viewerSamples.length} real samples`) : L("بيتكون أثناء البث", "Builds while live"), 199,
+              "M3 17l5-6 4 3 6-8M15 6h3v3")}
+            {statCard(L("مشاهدون جدد", "New viewers"), fmt(newViewers), L("منذ فتح هذا القسم", "Since opening this section"), 160,
+              "M12 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM5 20c.7-3.4 3.6-5 7-5s6.3 1.6 7 5M18.5 4.5v5M16 7h5")}
+          </div>
+          {viewerSamples.length > 1 && (
+            <div className="mt-4">
+              <p className="text-[12.5px] font-black text-zinc-300">{L("منحنى المشاهدين بالجلسة", "Session viewer curve")}</p>
+              <div className="mt-2 flex h-[70px] items-end gap-1" dir="ltr" role="img"
+                aria-label={L("منحنى عدد المشاهدين خلال الجلسة", "Viewer count curve during the session")}>
+                {viewerSamples.map((s) => (
+                  <div key={s.at} className="flex-1 rounded-t-md transition-all" title={String(s.viewers)}
+                    style={{ height: `${Math.max(6, (s.viewers / Math.max(1, peak)) * 64)}px`,
+                      background: "linear-gradient(180deg,#bae6fd,#38BDF8 55%,#0369a1)",
+                      boxShadow: "0 0 12px rgba(56,189,248,.45)" }} />
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+
+        <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
+          <section className="rounded-[26px] border border-sky-400/20 p-5"
+            style={{ background: "linear-gradient(155deg, rgba(56,189,248,.06), rgba(255,255,255,.02) 55%)" }}
+            aria-label={L("قائمة المشاهدين", "Viewers list")}>
+            <div className="flex flex-wrap items-center gap-3">
+              <h2 className="flex-1 text-[19px] font-black italic">{L("قائمة المشاهدين", "Viewers list")}</h2>
+              <span className="rounded-full bg-sky-400/15 px-3 py-1 text-[11.5px] font-black text-sky-300" dir="ltr">{entries.length}</span>
+            </div>
+            <div className="mt-4 grid gap-2.5 sm:grid-cols-[1fr_auto_auto_auto]">
+              <input value={viewerSearch} onChange={(e) => setViewerSearch(e.target.value)}
+                aria-label={L("بحث بالمشاهدين", "Search viewers")} placeholder={L("ابحث باسم مشاهد…", "Search by viewer name…")}
+                className="min-w-0 rounded-xl border border-white/15 bg-black/40 px-3.5 py-2.5 text-[14px] text-white placeholder:text-zinc-500" />
+              <select value={viewerPlatform} aria-label={L("فلترة بالمنصة", "Filter by platform")}
+                onChange={(e) => setViewerPlatform(e.target.value)}
+                className="rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white">
+                <option value="all">{L("كل المنصات", "All platforms")}</option>
+                <option value="kick">Kick</option>
+                <option value="tiktok">TikTok</option>
+              </select>
+              <select value={viewerFilter} aria-label={L("فلترة المشاهدين", "Filter viewers")}
+                onChange={(e) => setViewerFilter(e.target.value)}
+                className="rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white">
+                <option value="all">{L("الكل", "All")}</option>
+                <option value="viewer">{L("مشاهدون", "Viewers")}</option>
+                <option value="follower">{L("متابعون", "Followers")}</option>
+                <option value="mod">{L("مشرفون", "Moderators")}</option>
+                <option value="vip">VIP</option>
+              </select>
+              <select value={viewerSort} aria-label={L("ترتيب المشاهدين", "Sort viewers")}
+                onChange={(e) => setViewerSort(e.target.value)}
+                className="rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white">
+                <option value="newest">{L("الأحدث أولاً", "Newest first")}</option>
+                <option value="name">{L("أبجدي", "Alphabetical")}</option>
+              </select>
+            </div>
+            <div className="mt-3 grid gap-2.5 sm:grid-cols-[1fr_auto_auto_auto]">
+              <input value={viewerDraft} onChange={(e) => setViewerDraft(e.target.value)}
+                aria-label={L("اسم مشاهد جديد", "New viewer name")} placeholder={L("أضف مشاهداً يدوياً…", "Add a viewer manually…")}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && viewerDraft.trim()) {
+                    setList("viewers-list", [...listOf("viewers-list"),
+                      JSON.stringify({ name: viewerDraft.trim(), tag: viewerTag, at: Date.now(), platform: viewerEntryPlatform })]);
+                    setViewerDraft("");
+                  }
+                }}
+                className="min-w-0 rounded-xl border border-white/15 bg-black/40 px-3.5 py-2.5 text-[14px] text-white placeholder:text-zinc-500" />
+              <select value={viewerEntryPlatform} aria-label={L("منصة المشاهد", "Viewer platform")}
+                onChange={(e) => setViewerEntryPlatform(e.target.value)}
+                className="rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white">
+                <option value="kick">Kick</option>
+                <option value="tiktok">TikTok</option>
+              </select>
+              <select value={viewerTag} aria-label={L("نوع المشاهد", "Viewer type")}
+                onChange={(e) => setViewerTag(e.target.value)}
+                className="rounded-xl border border-white/15 bg-black/60 px-3 py-2.5 text-white">
+                <option value="viewer">{L("مشاهد", "Viewer")}</option>
+                <option value="follower">{L("متابع", "Follower")}</option>
+                <option value="mod">{L("مشرف", "Moderator")}</option>
+                <option value="vip">VIP</option>
+              </select>
+              <button type="button" disabled={!viewerDraft.trim()}
+                onClick={() => {
+                  setList("viewers-list", [...listOf("viewers-list"),
+                    JSON.stringify({ name: viewerDraft.trim(), tag: viewerTag, at: Date.now(), platform: viewerEntryPlatform })]);
+                  setViewerDraft("");
+                }}
+                className="h-11 rounded-xl bg-sky-400 px-5 text-[13px] font-black text-black disabled:opacity-40">
+                + {L("إضافة", "Add")}
+              </button>
+            </div>
+            {shown.length === 0 ? (
+              <div className="mt-4 flex min-h-[190px] flex-col items-center justify-center rounded-2xl border border-dashed border-sky-400/30 bg-black/25 px-5 text-center">
+                <span className="tf-icon" style={{ width: 56, height: 56, ["--h" as string]: 199 }} aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20c.6-3.2 3-5 6-5s5.4 1.8 6 5M16 5.2a3.5 3.5 0 0 1 0 6.6M17.5 15.4c2 .7 3.2 2.2 3.5 4.6" />
+                  </svg>
+                </span>
+                <p className="mt-3 text-[15px] font-black">{entries.length ? L("ما في نتائج مطابقة", "No matching results") : L("لسا ما في مشاهدين بالقائمة", "No viewers in the list yet")}</p>
+                <p className="mt-1 max-w-[380px] text-[12.5px] leading-relaxed text-zinc-400">
+                  {entries.length
+                    ? L("جرّب كلمة بحث أو فلترة مختلفة.", "Try a different search or filter.")
+                    : L("قائمة المشاهدين الحية بأسمائهم بتظهر بعد الربط الرسمي مع المنصات — فيك تضيف أسماء يدوياً من هلق وبتنحفظ عندك.",
+                        "The live viewer list with names appears after official platform linking — you can add names manually now and they save to your account.")}
+                </p>
+              </div>
+            ) : (
+              <ul className="mt-4 space-y-2">
+                {shown.map((e, i) => (
+                  <li key={`${e.at}-${i}`} className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[15px] font-black text-black"
+                      style={{ background: "radial-gradient(circle at 32% 28%, #e0f2fe, #38BDF8 60%, #0369a1)", boxShadow: "0 0 18px rgba(56,189,248,.5)" }} aria-hidden="true">
+                      {e.name.slice(0, 1).toUpperCase()}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[14.5px] font-black text-white">{e.name}</span>
+                      <span className="block text-[11.5px] font-bold text-zinc-500">
+                        {new Date(e.at).toLocaleString(ar ? "ar-EG" : "en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                      </span>
+                    </span>
+                    <span className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-black ${(e.platform ?? "kick") === "tiktok" ? "border-pink-400/40 bg-pink-400/12 text-pink-300" : "border-[#53FC18]/40 bg-[#53FC18]/12 text-[#a7f97e]"}`} dir="ltr">
+                      {(e.platform ?? "kick") === "tiktok" ? "TikTok" : "Kick"}
+                    </span>
+                    <span className="shrink-0 rounded-full border border-sky-400/40 bg-sky-400/12 px-2.5 py-1 text-[11px] font-black text-sky-300">{tagLabel(e.tag)}</span>
+                    <button type="button" aria-label={`${L("حذف", "Delete")} ${e.name}`}
+                      onClick={() => setList("viewers-list", listOf("viewers-list").filter((x) => {
+                        try { const v = JSON.parse(x) as ViewerEntry; return !(v.name === e.name && v.at === e.at); }
+                        catch { return true; }
+                      }))}
+                      className="shrink-0 rounded-lg bg-red-500/15 px-2.5 py-1.5 text-[11.5px] font-black text-red-300">
+                      {L("حذف", "Delete")}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="mt-4 rounded-2xl border border-amber-400/25 bg-amber-400/[0.07] px-4 py-3 text-[12.5px] leading-relaxed text-amber-200">
+              {L("قائمة مشاهدي TikTok بأسمائهم بانتظار الربط الرسمي مع TikTok — عدد مشاهدي Kick الحقيقي شغال هلق من فوق.",
+                "The TikTok viewer list with names awaits official TikTok linking — the real Kick viewer count works above right now.")}
+            </p>
+          </section>
+
+          <div className="space-y-4">
+            <section className="rounded-[26px] border border-sky-400/25 p-5 text-center"
+              style={{ background: "linear-gradient(160deg, rgba(56,189,248,.12), rgba(255,255,255,.02) 55%, rgba(124,58,237,.10))" }}
+              aria-label={L("آخر مشاهد", "Latest viewer")}>
+              <h2 className="text-[17px] font-black italic">{L("آخر مشاهد", "Latest viewer")}</h2>
+              {lastViewer ? (<>
+                <span className="mx-auto mt-4 flex h-[74px] w-[74px] items-center justify-center rounded-full text-[30px] font-black text-black"
+                  style={{ background: "radial-gradient(circle at 32% 28%, #e0f2fe, #38BDF8 58%, #0369a1)",
+                    boxShadow: "0 0 0 3px rgba(125,211,252,.6), 0 0 40px rgba(56,189,248,.65)" }} aria-hidden="true">
+                  {lastViewer.name.slice(0, 1).toUpperCase()}
+                </span>
+                <p className="mt-3 truncate text-[19px] font-black text-white">{lastViewer.name}</p>
+                <p className="mt-1 text-[12.5px] font-bold text-sky-300">{tagLabel(lastViewer.tag)}</p>
+                <p className="mt-0.5 text-[11.5px] font-bold text-zinc-500">
+                  {new Date(lastViewer.at).toLocaleString(ar ? "ar-EG" : "en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                </p>
+              </>) : (<>
+                <span className="tf-icon mx-auto mt-4" style={{ width: 64, height: 64, ["--h" as string]: 265 }} aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
+                    <circle cx="12" cy="8" r="3.6" /><path d="M5 20c.8-3.4 3.6-5 7-5s6.2 1.6 7 5" />
+                  </svg>
+                </span>
+                <p className="mt-3 text-[14px] font-black">{L("بانتظار أول مشاهد", "Waiting for the first viewer")}</p>
+                <p className="mx-auto mt-1 max-w-[260px] text-[12px] leading-relaxed text-zinc-400">
+                  {L("أحدث مشاهد بينعرض هون — أضف اسماً من القائمة أو انتظر الربط الرسمي.",
+                    "The newest viewer shows here — add a name from the list or wait for official linking.")}
+                </p>
+              </>)}
+            </section>
+
+            <section className="rounded-[26px] border border-sky-400/20 p-5"
+              style={{ background: "linear-gradient(155deg, rgba(56,189,248,.07), rgba(255,255,255,.02) 55%)" }}
+              aria-label={L("ودجت عدد المشاهدين", "Viewer count widget")}>
+              <div className="flex items-center gap-2">
+                <h2 className="flex-1 text-[17px] font-black italic">{L("ودجت عدد المشاهدين", "Viewer count widget")}</h2>
+                <span className="rounded-full bg-sky-400/15 px-3 py-1 text-[11px] font-black text-sky-300">{L("مجاني", "Free")}</span>
+              </div>
+              <p className="mt-1.5 text-[12.5px] leading-relaxed text-zinc-400">
+                {L("رابط شفاف لبرنامج بثك — العدد الحقيقي من Kick وبيتحدث لحاله.",
+                  "Transparent link for your stream software — the real Kick count, updating itself.")}
+              </p>
+              <div className="mt-3 rounded-2xl px-3 py-5"
+                style={{ background: "repeating-conic-gradient(#101c2a 0% 25%,#0a1420 0% 50%)", backgroundSize: "24px 24px" }}>
+                <div className="mx-auto max-w-[260px] border px-4 py-4 text-center"
+                  style={{ borderColor: vcfg.color, borderRadius: [22, 999, 10, 30][vcfg.design % 4],
+                    background: `rgba(4,18,32,${vcfg.opacity / 100})`, fontSize: vcfg.font,
+                    boxShadow: `0 0 30px ${vcfg.color}55` }}>
+                  <p className="flex items-center justify-center gap-2 text-[13px] font-black text-white">
+                    <span className={`tf-pulse-dot h-2.5 w-2.5 rounded-full ${live ? "bg-[#53FC18] text-[#53FC18]" : "bg-zinc-500 text-zinc-500"}`} aria-hidden="true" />
+                    {live ? L("مباشر على Kick", "Live on Kick") : L("غير مباشر", "Offline")}
+                  </p>
+                  <p className="tf-viewers-num mt-1 text-[40px] font-black leading-none" dir="ltr">{fmt(viewersNow)}</p>
+                  <p className="mt-1 text-[11.5px] font-bold text-zinc-300">{L("مشاهد الآن", "watching now")}</p>
+                  {vcfg.showTitle && live && conn.kickInfo?.title && (
+                    <p className="mt-1.5 truncate text-[12px] font-bold" style={{ color: vcfg.color }}>{conn.kickInfo.title}</p>
+                  )}
+                </div>
+              </div>
+              {linkRow("viewers-count")}
+              <h3 className="mt-5 text-[15px] font-black italic">{L("ودجت مشاهدي TikTok", "TikTok viewers widget")}</h3>
+              <div className="mt-3 rounded-2xl px-3 py-5"
+                style={{ background: "repeating-conic-gradient(#2a101c 0% 25%,#1c0a13 0% 50%)", backgroundSize: "24px 24px" }}>
+                <div className="mx-auto max-w-[260px] border px-4 py-4 text-center"
+                  style={{ borderColor: "#EC4899", borderRadius: [22, 999, 10, 30][vcfg.design % 4],
+                    background: `rgba(32,4,20,${vcfg.opacity / 100})`, fontSize: vcfg.font,
+                    boxShadow: "0 0 30px rgba(236,72,153,.4)" }}>
+                  <p className="flex items-center justify-center gap-2 text-[13px] font-black text-white">
+                    <span className="tf-pulse-dot h-2.5 w-2.5 rounded-full bg-zinc-500 text-zinc-500" aria-hidden="true" />
+                    {L("TikTok — بانتظار الربط الرسمي", "TikTok — awaiting official linking")}
+                  </p>
+                  <p className="mt-1 bg-gradient-to-b from-white via-pink-200 to-pink-500 bg-clip-text text-[40px] font-black leading-none text-transparent" dir="ltr">0</p>
+                  <p className="mt-1 text-[11.5px] font-bold text-zinc-300">{L("مشاهد الآن — صفر صادق لوقت الربط", "watching now — honest zero until linking")}</p>
+                </div>
+              </div>
+              {linkRow("viewers-tiktok")}
+              <div className="mt-4 space-y-3.5">
+                <div>
+                  <p className="mb-1.5 text-[13px] font-bold text-zinc-300">{L("التصميم", "Design")}</p>
+                  <div className="grid grid-cols-4 gap-2">
+                    {[L("زجاجي", "Glass"), L("كبسولة", "Capsule"), L("حاد", "Sharp"), L("مستدير", "Round")].map((label, i) => (
+                      <button key={label} type="button" aria-pressed={vcfg.design === i}
+                        onClick={() => setVcfg({ design: i })}
+                        className={`h-10 rounded-xl border text-[12px] font-black ${vcfg.design === i ? "border-sky-400 bg-sky-400/15 text-white" : "border-white/12 bg-white/[0.03] text-zinc-400"}`}>
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <p className="mb-1.5 text-[13px] font-bold text-zinc-300">{L("اللون", "Color")}</p>
+                  <div className="flex flex-wrap gap-2">
+                    {["#38BDF8", "#53FC18", "#A78BFA", "#FB7185", "#F59E0B", "#34D399", "#FFFFFF"].map((c) => (
+                      <button key={c} type="button" aria-label={`${L("لون", "Color")} ${c}`} aria-pressed={vcfg.color === c}
+                        onClick={() => setVcfg({ color: c })}
+                        className={`h-9 w-9 rounded-full border-2 ${vcfg.color === c ? "border-white" : "border-transparent"}`}
+                        style={{ background: c, boxShadow: vcfg.color === c ? `0 0 18px ${c}` : undefined }} />
+                    ))}
+                  </div>
+                </div>
+                <label className="block">
+                  <span className="mb-1.5 block text-[13px] font-bold text-zinc-300">{L("حجم الخط", "Font size")}: {vcfg.font}</span>
+                  <input type="range" min={12} max={36} value={vcfg.font} aria-label={L("حجم خط الودجت", "Widget font size")}
+                    onChange={(e) => setVcfg({ font: Number(e.target.value) })} className="w-full accent-sky-400" />
+                </label>
+                <label className="block">
+                  <span className="mb-1.5 block text-[13px] font-bold text-zinc-300">{L("شفافية الخلفية", "Background opacity")}: {vcfg.opacity}%</span>
+                  <input type="range" min={0} max={100} value={vcfg.opacity} aria-label={L("شفافية خلفية الودجت", "Widget background opacity")}
+                    onChange={(e) => setVcfg({ opacity: Number(e.target.value) })} className="w-full accent-sky-400" />
+                </label>
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5">
+                  <span className="text-[13.5px] font-bold">{L("إظهار عنوان البث", "Show stream title")}</span>
+                  <Toggle label={L("إظهار عنوان البث", "Show stream title")} on={vcfg.showTitle}
+                    onChange={(v) => setVcfg({ showTitle: v })} />
+                </div>
+                <p className="text-[12px] font-bold text-zinc-500" role="status">
+                  {saveM.isPending ? L("عم ينحفظ…", "Saving…") : L("الإعدادات بتنحفظ تلقائياً ✓ وبتتطبق على رابط الودجت", "Settings save automatically ✓ and apply to the widget link")}
+                </p>
+              </div>
+            </section>
+          </div>
+        </div>
+      </main>
+    );
+  };
+
   const homePage = () => {
     const counters: { label: string; path: string; hue: number }[] = [
       { hue: 43, label: L("هدايا الجلسة", "Session gifts"), path: "M4 10h16v4H4zM6 14v7h12v-7M12 10v11M12 10s-4 0-4-2.5S12 4 12 10zM12 10s4 0 4-2.5S12 4 12 10z" },
@@ -2193,7 +2648,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
               <span className="flex h-10 w-10 items-center justify-center rounded-full bg-sky-400/20 text-[15px] font-black text-sky-300" title={session.email}>{session.name.slice(0, 1)}</span>
             </div>
           </div>
-          {page === "home" ? homePage() : page === "kick" ? kickPage() : page === "goals" ? goalsPage() : page === "leaderboards" ? leaderboardsPage() : page === "games" || page === "games-store" ? gamesPage(current) : toolPage(current)}
+          {page === "home" ? homePage() : page === "kick" ? kickPage() : page === "live-viewers" ? viewersPage() : page === "goals" ? goalsPage() : page === "leaderboards" ? leaderboardsPage() : page === "games" || page === "games-store" ? gamesPage(current) : toolPage(current)}
           
         </div>
       </div>
@@ -2215,6 +2670,61 @@ export function OverlayPage({ token, tool }: { token: string; tool: string }) {
     document.documentElement.style.background = "transparent";
     document.body.style.background = "transparent";
   }, []);
+  if (tool === "viewers-tiktok") {
+    const st = q.data?.state;
+    let vcfg = { font: 20, opacity: 90, design: 0 };
+    try {
+      const rawList = JSON.parse(st?.sectionSettings?.["sec:ov-viewers-settings-list"] ?? "[]") as string[];
+      vcfg = { ...vcfg, ...JSON.parse(rawList[0] ?? "{}") };
+    } catch { /* defaults */ }
+    return (
+      <div dir="rtl" className="flex min-h-dvh items-center justify-center bg-transparent p-6">
+        <div className="w-full max-w-[340px] border px-5 py-4 text-center"
+          style={{ borderColor: "#EC4899", borderRadius: [22, 999, 10, 30][vcfg.design % 4],
+            background: `rgba(32,4,20,${vcfg.opacity / 100})`, fontSize: vcfg.font,
+            boxShadow: "0 0 34px rgba(236,72,153,.45), inset 0 1px 0 rgba(255,255,255,.2)" }}>
+          <p className="flex items-center justify-center gap-2 text-[13px] font-black text-white">
+            <span className="tf-pulse-dot h-2.5 w-2.5 rounded-full bg-zinc-500 text-zinc-500" aria-hidden="true" />
+            TikTok — بانتظار الربط الرسمي
+          </p>
+          <p className="mt-1 bg-gradient-to-b from-white via-pink-200 to-pink-500 bg-clip-text text-[46px] font-black leading-none text-transparent" dir="ltr">0</p>
+          <p className="mt-1 text-[12px] font-bold text-zinc-200">مشاهد الآن</p>
+          {st?.tiktokUsername ? (
+            <p className="mt-2 truncate text-[13px] font-bold text-pink-300" dir="ltr">@{st.tiktokUsername}</p>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
+  if (tool === "viewers-count") {
+    const st = q.data?.state;
+    let vcfg = { font: 20, opacity: 90, color: "#38BDF8", showTitle: true, design: 0 };
+    try {
+      const rawList = JSON.parse(st?.sectionSettings?.["sec:ov-viewers-settings-list"] ?? "[]") as string[];
+      vcfg = { ...vcfg, ...JSON.parse(rawList[0] ?? "{}") };
+    } catch { /* defaults */ }
+    const live = st?.kickLive;
+    return (
+      <div dir="rtl" className="flex min-h-dvh items-center justify-center bg-transparent p-6">
+        <div className="w-full max-w-[340px] border px-5 py-4 text-center"
+          style={{ borderColor: vcfg.color, borderRadius: [22, 999, 10, 30][vcfg.design % 4],
+            background: `rgba(4,18,32,${vcfg.opacity / 100})`, fontSize: vcfg.font,
+            boxShadow: `0 0 34px ${vcfg.color}66, inset 0 1px 0 rgba(255,255,255,.2)` }}>
+          <p className="flex items-center justify-center gap-2 text-[13px] font-black text-white">
+            <span className={`tf-pulse-dot h-2.5 w-2.5 rounded-full ${live?.live ? "bg-[#53FC18] text-[#53FC18]" : "bg-zinc-500 text-zinc-500"}`} aria-hidden="true" />
+            {live?.live ? "مباشر على Kick" : "غير مباشر"}
+          </p>
+          <p className="tf-viewers-num mt-1 text-[46px] font-black leading-none" dir="ltr">
+            {live?.live && typeof live.viewers === "number" ? live.viewers.toLocaleString("en-US") : "0"}
+          </p>
+          <p className="mt-1 text-[12px] font-bold text-zinc-200">مشاهد الآن</p>
+          {vcfg.showTitle && live?.live && live.title && (
+            <p className="mt-2 truncate text-[13px] font-bold" style={{ color: vcfg.color }}>{live.title}</p>
+          )}
+        </div>
+      </div>
+    );
+  }
   if (tool.startsWith("kick-")) {
     const st = q.data?.state;
     const parseList = (k: string): string[] => { try { const v = JSON.parse(st?.sectionSettings?.[k] ?? "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
