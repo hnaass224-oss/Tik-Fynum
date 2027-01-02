@@ -507,6 +507,38 @@ const actions = {
       recentEvents,
     };
   },
+  async platformActivity({ sessionToken }) {
+    const email = await resolveSession(sessionToken);
+    if (!email) return { error: "unauthorized", accounts: 0, kickLinked: 0, signupsToday: 0, eventsLastHour: 0, dailySignups: [] };
+    const accountRows = await query("SELECT created_at FROM accounts");
+    const dashboardRows = await query("SELECT data FROM dashboard_settings");
+    const supportRows = await query("SELECT created_at FROM support_messages");
+    const now = Date.now();
+    const ts = (v) => (typeof v === "number" ? v : new Date(v).getTime());
+    const dayKey = (t) => new Date(t).toISOString().slice(0, 10);
+    const dailySignups = [];
+    for (let i = 6; i >= 0; i--) {
+      const key = dayKey(now - i * 24 * 60 * 60 * 1000);
+      dailySignups.push({ day: key, count: accountRows.filter((a) => dayKey(ts(a.created_at)) === key).length });
+    }
+    let kickLinked = 0;
+    for (const row of dashboardRows) {
+      try {
+        const d = JSON.parse(row.data);
+        if (String(d.kickUsername ?? "").trim()) kickLinked++;
+      } catch { /* ignore malformed settings */ }
+    }
+    return {
+      error: null,
+      accounts: accountRows.length,
+      kickLinked,
+      signupsToday: accountRows.filter((a) => dayKey(ts(a.created_at)) === dayKey(now)).length,
+      eventsLastHour:
+        accountRows.filter((a) => now - ts(a.created_at) < 3600000).length +
+        supportRows.filter((r) => now - ts(r.created_at) < 3600000).length,
+      dailySignups,
+    };
+  },
   async sendSupportMessage({ email, message }) {
     await run(
       "INSERT INTO support_messages (email, message, created_at) VALUES (?, ?, ?)",

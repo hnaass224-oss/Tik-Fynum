@@ -155,6 +155,12 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
     queryKey: ["ov-token", session.email],
     queryFn: () => api.getOverlayToken({ sessionToken: session.token }),
   });
+  const statsQ = useQuery({
+    queryKey: ["platform-stats", session.email],
+    queryFn: () => api.platformActivity({ sessionToken: session.token }),
+    enabled: page === "kick",
+    refetchInterval: page === "kick" ? 60000 : false,
+  });
   const saveM = useMutation({
     mutationFn: (data: Data) => api.saveDashboardSettings({ sessionToken: session.token, data: data as never }),
   });
@@ -1535,6 +1541,122 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
                     "Enter your Kick username and press Connect — live status, viewers and followers appear here with real data.")}
             </p>
           )}
+        </section>
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          <section className="tf-kick-card relative overflow-hidden rounded-[26px] border border-[#53FC18]/35 p-5"
+            aria-label={L("خطة Kick المجانية بلا حدود", "Kick free unlimited plan")}>
+            <div className="flex items-center gap-3">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-[24px] font-black text-black"
+                style={{ background: "linear-gradient(145deg,#d9ffb8,#53FC18 60%,#15803d)", boxShadow: "0 0 30px rgba(83,252,24,.6)" }} aria-hidden="true">∞</span>
+              <div className="min-w-0 flex-1">
+                <h2 className="text-[19px] font-black italic">{L("خطة مجانية بلا حدود", "Free unlimited plan")}</h2>
+                <p className="text-[12.5px] font-bold text-zinc-400">{L("كل مزايا Kick مفتوحة — بدون اشتراك وبدون بطاقة دفع.", "Every Kick feature open — no subscription, no payment card.")}</p>
+              </div>
+              <span className="shrink-0 rounded-full bg-[#53FC18] px-3 py-1.5 text-[11.5px] font-black text-black shadow-[0_0_24px_rgba(83,252,24,.55)]" dir="ltr">$0</span>
+            </div>
+            <ul className="mt-4 space-y-2.5">
+              {[
+                L("كل الودجت والتنبيهات وبطاقات الأحداث", "All widgets, alerts and event cards"),
+                L("روابط شفافة بلا حدود لبرنامج بثك", "Unlimited transparent links for your stream software"),
+                L("إعدادات كاملة: تصميم وألوان وحجم وصوت", "Full settings: design, colors, size and sound"),
+                L("ربط قناة Kick وبيانات بث حقيقية", "Kick channel linking with real stream data"),
+              ].map((t) => (
+                <li key={t} className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5 text-[13.5px] font-bold">
+                  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#53FC18" strokeWidth="2.6"
+                    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
+                    style={{ filter: "drop-shadow(0 0 6px rgba(83,252,24,.8))" }}><path d="m4.5 12.5 5 5 10-11" /></svg>
+                  {t}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-4 text-[12px] font-bold text-zinc-500">
+              {L("خطتك الحالية: مجانية بلا حدود — ما في شي تدفعه.", "Your current plan: free unlimited — nothing to pay.")}
+            </p>
+          </section>
+
+          <section className="rounded-[26px] border border-[#53FC18]/20 p-5"
+            style={{ background: "linear-gradient(155deg, rgba(83,252,24,.06), rgba(255,255,255,.02) 55%)" }}
+            aria-label={L("نشاط المنصة المباشر", "Live platform activity")}>
+            <div className="flex items-center gap-3">
+              <span className="tf-icon" style={{ width: 44, height: 44, ["--h" as string]: 120 }} aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12h4l2.5-6 4 12L16 12h5" /></svg>
+              </span>
+              <div className="min-w-0 flex-1">
+                <h2 className="text-[19px] font-black italic">{L("نشاط مباشر", "Live activity")}</h2>
+                <p className="text-[12.5px] font-bold text-zinc-400">{L("أرقام حقيقية من قاعدة بيانات Tik Fynum — بتتحدث كل دقيقة.", "Real numbers from the Tik Fynum database — refreshed every minute.")}</p>
+              </div>
+              <span className="flex shrink-0 items-center gap-1.5 rounded-full border border-[#53FC18]/45 bg-[#53FC18]/12 px-3 py-1.5 text-[11.5px] font-black text-[#a7f97e]">
+                <span className="tf-pulse-dot h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />{L("مباشر", "Live")}
+              </span>
+            </div>
+            {statsQ.data && !statsQ.data.error ? (() => {
+              const st = statsQ.data;
+              const kickLinked = st.kickLinked;
+              const maxDay = Math.max(1, ...st.dailySignups.map((d) => d.count));
+              return (<>
+                <div className="mt-4 grid grid-cols-2 gap-2.5 text-center sm:grid-cols-4">
+                  {([
+                    [L("حسابات المنصة", "Platform accounts"), st.accounts],
+                    [L("قنوات Kick مربوطة", "Kick channels linked"), kickLinked],
+                    [L("تسجيلات اليوم", "Signups today"), st.signupsToday],
+                    [L("أحداث آخر ساعة", "Events last hour"), st.eventsLastHour],
+                  ] as [string, number][]).map(([label, value]) => (
+                    <div key={label} className="rounded-2xl border border-white/10 bg-black/30 px-2 py-3">
+                      <p className="tf-kick-num whitespace-nowrap text-[22px] font-black leading-none" dir="ltr">{value.toLocaleString("en-US")}</p>
+                      <p className="mt-1.5 text-[11px] font-bold leading-tight text-zinc-400">{label}</p>
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-4">
+                  <p className="text-[12.5px] font-black text-zinc-300">{L("تسجيلات آخر 7 أيام", "Signups, last 7 days")}</p>
+                  <div className="mt-2 flex h-[64px] items-end gap-1.5" dir="ltr" role="img"
+                    aria-label={L("رسم تسجيلات آخر سبعة أيام", "Chart of signups over the last seven days")}>
+                    {st.dailySignups.map((d) => (
+                      <div key={d.day} className="flex flex-1 flex-col items-center gap-1">
+                        <span className="text-[10px] font-black text-[#a7f97e]">{d.count}</span>
+                        <div className="w-full rounded-t-md transition-all"
+                          style={{ height: `${Math.max(6, (d.count / maxDay) * 44)}px`,
+                            background: "linear-gradient(180deg,#d9ffb8,#53FC18 55%,#15803d)",
+                            boxShadow: "0 0 14px rgba(83,252,24,.45)" }} />
+                        <span className="text-[9px] font-bold text-zinc-500">{d.day.slice(5)}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </>);
+            })() : (
+              <p className="mt-4 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3.5 text-[13px] font-bold text-zinc-400" role="status">
+                {statsQ.isLoading ? L("عم نجيب أرقام المنصة…", "Loading platform numbers…") : L("تعذّر جلب أرقام المنصة هلق — جرّب بعد شوي.", "Could not load platform numbers right now — try again shortly.")}
+              </p>
+            )}
+          </section>
+        </div>
+
+        <section className="rounded-[26px] border border-[#53FC18]/20 p-5"
+          style={{ background: "linear-gradient(155deg, rgba(83,252,24,.06), rgba(255,255,255,.02) 55%)" }}
+          aria-label={L("أدوات Kick السريعة", "Quick Kick tools")}>
+          <h2 className="text-[19px] font-black italic">{L("أدوات Kick السريعة", "Quick Kick tools")}</h2>
+          <p className="mt-1 text-[13px] text-zinc-400">{L("اختصر الطريق — كل أداة بتفتح قسمها مباشرة.", "Shortcuts — each tool opens its section directly.")}</p>
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {([
+              ["alerts", L("تنبيهات Kick", "Kick alerts")],
+              ["leaderboards", L("قوائم الأوائل", "Leaderboards")],
+              ["goals", L("أهداف البث", "Stream goals")],
+              ["widgets", L("ودجت", "Widgets")],
+              ["comments", L("شاشة التعليقات", "Comments screen")],
+              ["live-viewers", L("مشاهدون مباشر", "Live viewers")],
+              ["chatbot", L("بوت شات", "Chat bot")],
+              ["tts", L("القارئ الصوتي", "Voice reader")],
+            ] as [string, string][]).map(([id, label]) => (
+              <button key={id} type="button" onClick={() => go(id)}
+                className="tf-quickrow flex flex-col items-center gap-2.5 rounded-2xl border border-white/10 bg-black/25 px-3 py-4 text-center">
+                <PageIcon id={id} size={46} />
+                <span className="text-[13.5px] font-black leading-tight">{label}</span>
+                <span className="rounded-full bg-[#53FC18]/15 px-2.5 py-0.5 text-[10px] font-black text-[#a7f97e]">{L("مجاني", "Free")}</span>
+              </button>
+            ))}
+          </div>
         </section>
 
         <div className="grid gap-4 lg:grid-cols-2">
