@@ -1336,6 +1336,9 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
   const [heartBurst, setHeartBurst] = useState(0);
   const [cameraOn, setCameraOn] = useState(false);
   const [cameraError, setCameraError] = useState("");
+  const [summaryCopied, setSummaryCopied] = useState(false);
+  const [summaryResetArm, setSummaryResetArm] = useState(false);
+  const thanksCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const [roomStartedAt, setRoomStartedAt] = useState(0);
   const [roomNow, setRoomNow] = useState(0);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -1370,9 +1373,131 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
     setViewerSamples((prev) => prev.some((s) => s.at === kickCheckedAt)
       ? prev : [...prev.slice(-119), { at: kickCheckedAt, viewers: conn.kickInfo!.viewers! }]);
   }, [page, kickCheckedAt, conn.kickLive, conn.kickInfo?.viewers]);
+  // Thank-you image (9:16) drawn on canvas with our own gradient backgrounds.
+  useEffect(() => {
+    if (page !== "live-summaries") return;
+    const canvas = thanksCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    type Cfg = { bg: number; msg: string; showSupporters: boolean; showLikes: boolean;
+      showShares: boolean; topN: number; showViews: boolean; hideCoins: boolean };
+    let cfg: Cfg = { bg: 0, msg: "", showSupporters: true, showLikes: true, showShares: true, topN: 5, showViews: true, hideCoins: false };
+    try { cfg = { ...cfg, ...JSON.parse(listOf("summary-settings")[0] ?? "{}") }; } catch { /* defaults */ }
+    const palettes: [string, string, string][] = [
+      ["#7c3aed", "#db2777", "#f59e0b"],
+      ["#0ea5e9", "#6366f1", "#22d3ee"],
+      ["#059669", "#84cc16", "#facc15"],
+      ["#f59e0b", "#ef4444", "#ec4899"],
+    ];
+    const [c1, c2, c3] = palettes[cfg.bg % palettes.length] ?? palettes[0]!;
+    const W = 540, H = 960;
+    const grad = ctx.createLinearGradient(0, 0, W, H);
+    grad.addColorStop(0, c1); grad.addColorStop(0.55, "#0b0b1e"); grad.addColorStop(1, c2);
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+    // Decorative glowing orbs + stars (our own artwork).
+    const orb = (x: number, y: number, r: number, color: string) => {
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, color); g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    };
+    orb(90, 130, 190, c3 + "66"); orb(470, 300, 220, c2 + "55"); orb(270, 880, 260, c1 + "66");
+    ctx.fillStyle = "rgba(255,255,255,.85)";
+    for (let i = 0; i < 70; i++) {
+      const x = (i * 137) % W, y = (i * 211) % H, r = (i % 3) * 0.7 + 0.8;
+      ctx.globalAlpha = 0.25 + ((i * 29) % 70) / 100;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "900 54px 'IBM Plex Sans Arabic', sans-serif";
+    ctx.fillText("شكراً لكم", W / 2, 120);
+    ctx.font = "700 25px 'IBM Plex Sans Arabic', sans-serif";
+    ctx.fillStyle = "rgba(255,255,255,.92)";
+    const words = (cfg.msg || "شكراً من القلب لكل من حضر ودعم البث").split(" ");
+    const lines: string[] = [];
+    let line = "";
+    words.forEach((w) => {
+      if ((line + " " + w).trim().length > 30) { lines.push(line.trim()); line = w; }
+      else line += " " + w;
+    });
+    if (line.trim()) lines.push(line.trim());
+    lines.slice(0, 3).forEach((l, i) => ctx.fillText(l, W / 2, 172 + i * 36));
+    const peak = Math.max(0, Number(listOf("viewers-peak")[0]) || 0);
+    type ChatEntry = { name: string; kind: string };
+    const chat: ChatEntry[] = listOf("room-chat")
+      .map((x) => { try { return JSON.parse(x) as ChatEntry; } catch { return null; } })
+      .filter((x): x is ChatEntry => !!x && typeof x.name === "string");
+    const giftNames = chat.filter((e) => e.kind === "gift").map((e) => e.name);
+    const counts = new Map<string, number>();
+    giftNames.forEach((n) => counts.set(n, (counts.get(n) ?? 0) + 1));
+    const realTop = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([n]) => n);
+    const demo = realTop.length === 0;
+    const top = (demo
+      ? ["داعم توضيحي ١", "داعم توضيحي ٢", "داعم توضيحي ٣", "داعم توضيحي ٤", "داعم توضيحي ٥",
+         "داعم توضيحي ٦", "داعم توضيحي ٧", "داعم توضيحي ٨", "داعم توضيحي ٩", "داعم توضيحي ١٠"]
+      : realTop).slice(0, Math.max(3, Math.min(10, cfg.topN)));
+    const totalLines = (cfg.showSupporters ? 1 + top.length : 0)
+      + (cfg.showLikes ? 4 : 0) + (cfg.showShares ? 4 : 0)
+      + (cfg.showViews ? 1 : 0) + (!cfg.hideCoins ? 1 : 0);
+    const unit = Math.max(24, Math.min(40, Math.floor(500 / Math.max(1, totalLines))));
+    const nameFont = Math.max(17, Math.min(26, unit - 10));
+    let y = 292;
+    const sectionTitle = (t: string) => {
+      ctx.font = `900 ${Math.max(20, Math.min(30, unit))}px 'IBM Plex Sans Arabic', sans-serif`;
+      ctx.fillStyle = c3;
+      ctx.fillText(t, W / 2, y); y += unit + 6;
+    };
+    if (cfg.showSupporters) {
+      sectionTitle("أفضل الداعمين");
+      const lh = unit;
+      ctx.font = `700 ${nameFont}px 'IBM Plex Sans Arabic', sans-serif`;
+      ctx.fillStyle = "#ffffff";
+      top.forEach((n, i) => { ctx.fillText(`${i + 1}. ${n}`, W / 2, y); y += lh; });
+      y += 8;
+    }
+    const commentCounts = new Map<string, number>();
+    chat.filter((e) => e.kind === "comment" || e.kind === "question")
+      .forEach((e) => commentCounts.set(e.name, (commentCounts.get(e.name) ?? 0) + 1));
+    const likeTop = [...commentCounts.entries()].sort((a, b) => b[1] - a[1]).map(([n]) => n).slice(0, 3);
+    if (cfg.showLikes) {
+      sectionTitle("نجوم الإعجاب");
+      ctx.font = `700 ${nameFont}px 'IBM Plex Sans Arabic', sans-serif`;
+      ctx.fillStyle = "#ffffff";
+      (likeTop.length ? likeTop : ["نجم إعجاب توضيحي ١", "نجم إعجاب توضيحي ٢", "نجم إعجاب توضيحي ٣"])
+        .forEach((n, i) => { ctx.fillText(`${i + 1}. ${n}`, W / 2, y); y += unit; });
+      y += 8;
+    }
+    if (cfg.showShares) {
+      sectionTitle("أبطال المشاركات");
+      ctx.font = `700 ${nameFont}px 'IBM Plex Sans Arabic', sans-serif`;
+      ctx.fillStyle = "#ffffff";
+      (demo
+        ? ["بطل مشاركات توضيحي ١", "بطل مشاركات توضيحي ٢", "بطل مشاركات توضيحي ٣"]
+        : ["تظهر بعد الربط الرسمي للمنصات"])
+        .forEach((n, i) => { ctx.fillText(demo ? `${i + 1}. ${n}` : n, W / 2, y); y += unit; });
+      y += 8;
+    }
+    ctx.font = `800 ${Math.max(19, nameFont + 1)}px 'IBM Plex Sans Arabic', sans-serif`;
+    ctx.fillStyle = "#ffffff";
+    if (cfg.showViews) { ctx.fillText(`المشاهدات: ${demo ? "—" : peak}`, W / 2, y); y += unit + 4; }
+    if (!cfg.hideCoins) { ctx.fillText(`العملات: ${demo ? "—" : giftNames.length * 100}`, W / 2, y); y += unit + 4; }
+    if (demo) {
+      ctx.font = "700 20px 'IBM Plex Sans Arabic', sans-serif";
+      ctx.fillStyle = "rgba(255,255,255,.75)";
+      ctx.fillText("(بيانات توضيحية)", W / 2, H - 96);
+    }
+    ctx.font = "900 30px 'IBM Plex Sans Arabic', sans-serif";
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(session.name, W / 2, H - 52);
+    ctx.font = "700 20px sans-serif";
+    ctx.fillStyle = "rgba(255,255,255,.8)";
+    ctx.fillText("Tik Fynum", W / 2, H - 20);
+  }, [page, data.toolTexts, session.name]);
   // Kick section: refresh real channel state every 60s while open.
   useEffect(() => {
-    if ((page !== "kick" && page !== "live-viewers" && page !== "live-room") || !isLinked("kick") || !data.kickUsername.trim()) return;
+    if ((page !== "kick" && page !== "live-viewers" && page !== "live-room" && page !== "live-summaries") || !isLinked("kick") || !data.kickUsername.trim()) return;
     void refreshKick();
     const t = window.setInterval(() => void refreshKick(), 60000);
     return () => window.clearInterval(t);
@@ -1444,6 +1569,275 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
         style={{ filter: `drop-shadow(0 0 8px ${cfg.color})` }}><path d={ev.path} /></svg>
     </div>
   );
+
+  const summariesPage = () => {
+    const kickLinked = isLinked("kick");
+    const tiktokLinked = isLinked("tiktok");
+    const live = Boolean(conn.kickLive);
+    const peak = Math.max(0, Number(listOf("viewers-peak")[0]) || 0,
+      live && typeof conn.kickInfo?.viewers === "number" ? conn.kickInfo.viewers : 0);
+    type ChatEntry = { name: string; text: string; kind: string; platform: string; at: number };
+    const chatEntries: ChatEntry[] = listOf("room-chat")
+      .map((x) => { try { return JSON.parse(x) as ChatEntry; } catch { return null; } })
+      .filter((x): x is ChatEntry => !!x && typeof x.text === "string");
+    const gifts = chatEntries.filter((e) => e.kind === "gift");
+    const comments = chatEntries.filter((e) => e.kind === "comment");
+    const questions = chatEntries.filter((e) => e.kind === "question");
+    const supporterMap = new Map<string, number>();
+    gifts.forEach((g) => supporterMap.set(g.name, (supporterMap.get(g.name) ?? 0) + 1));
+    const supporters = [...supporterMap.entries()].map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count);
+    const totalInteractions = comments.length + gifts.length + questions.length;
+    const health = Math.min(100, Math.round(
+      (kickLinked ? 20 : 0) + (tiktokLinked ? 20 : 0) + (peak > 0 ? 20 : 0)
+      + Math.min(20, totalInteractions * 2) + (supporters.length > 0 ? 20 : 0)));
+    type SummaryCfg = { bg: number; msg: string; showSupporters: boolean; showLikes: boolean;
+      showShares: boolean; topN: number; showViews: boolean; hideCoins: boolean };
+    const cfg0: SummaryCfg = { bg: 0, msg: L("شكراً من القلب لكل من حضر ودعم البث", "Thank you from the heart to everyone who joined and supported"),
+      showSupporters: true, showLikes: true, showShares: true, topN: 5, showViews: true, hideCoins: false };
+    let cfg = cfg0;
+    try { cfg = { ...cfg0, ...JSON.parse(listOf("summary-settings")[0] ?? "{}") }; } catch { /* defaults */ }
+    const setCfg = (part: Partial<SummaryCfg>) =>
+      setList("summary-settings", [JSON.stringify({ ...cfg, ...part })]);
+    const sessionCards = [
+      { label: L("الأرباح", "Earnings"), value: "0", sub: L("لا بيانات أرباح حقيقية بعد", "No real earnings data yet"), hue: 42, path: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 4v10M15 8.5c-.6-1-1.7-1.5-3-1.5-1.7 0-3 .9-3 2.2 0 3 6 1.8 6 4.6 0 1.3-1.3 2.2-3 2.2-1.3 0-2.4-.5-3-1.5" },
+      { label: L("مدة الجلسة", "Session duration"), value: roomStartedAt ? `${String(Math.floor(Math.max(0, Math.floor((roomNow - roomStartedAt) / 1000)) / 3600)).padStart(2, "0")}:${String(Math.floor(Math.max(0, Math.floor((roomNow - roomStartedAt) / 1000)) % 3600 / 60)).padStart(2, "0")}:${String(Math.max(0, Math.floor((roomNow - roomStartedAt) / 1000)) % 60).padStart(2, "0")}` : "00:00:00", sub: roomStartedAt ? L("منذ فتح غرفة المباشر", "Since opening the live room") : L("تبدأ من غرفة المباشر", "Starts in the live room"), hue: 190, path: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-13v5l3.5 2" },
+      { label: L("ذروة مشاهدين Kick", "Kick peak viewers"), value: peak.toLocaleString("en-US"), sub: peak > 0 ? L("رقم حقيقي مسجل", "Real recorded number") : L("تُسجل أثناء البث", "Recorded while live"), hue: 110, path: "M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7Zm9.5 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" },
+      { label: L("هدايا الجلسة", "Session gifts"), value: gifts.length.toLocaleString("en-US"), sub: L("من شات غرفة المباشر", "From live-room chat"), hue: 335, path: "M4 11h16v9H4zM12 11v9M4 7h16v4H4zM12 7a3 3 0 1 1 3-3c0 2-3 3-3 3Zm0 0a3 3 0 1 0-3-3c0 2 3 3 3 3Z" },
+      { label: L("تكبيس (تجريبي)", "Taps (test)"), value: testTaps.toLocaleString("en-US"), sub: L("الحقيقي بانتظار ربط TikTok", "Real taps await TikTok linking"), hue: 200, path: "M12 20.5S4 15.5 4 9.8A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8 2.8c0 5.7-8 10.7-8 10.7Z" },
+      { label: L("متابعون جدد", "New followers"), value: "0", sub: L("يظهرون بعد الربط الرسمي", "Shown after official linking"), hue: 265, path: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm10 10v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8" },
+      { label: L("رسائل الشات", "Chat messages"), value: chatEntries.length.toLocaleString("en-US"), sub: L("تعليقات وهدايا وأسئلة", "Comments, gifts, questions"), hue: 160, path: "M4 5h16v11H9l-5 4V5Zm4 4h8M8 12h5" },
+    ];
+    const donut = [
+      { label: L("تعليقات", "Comments"), value: comments.length, color: "#38bdf8" },
+      { label: L("هدايا", "Gifts"), value: gifts.length, color: "#f59e0b" },
+      { label: L("أسئلة", "Questions"), value: questions.length, color: "#f472b6" },
+    ];
+    let donutAcc = 0;
+    const donutSegs = donut.map((d) => {
+      const frac = totalInteractions ? d.value / totalInteractions : 0;
+      const seg = { ...d, dash: `${frac * 264} 264`, offset: -donutAcc * 264 };
+      donutAcc += frac;
+      return seg;
+    });
+    const summaryText = [
+      `Tik Fynum — ${L("ملخص البث", "Stream summary")}`,
+      `${L("ذروة مشاهدين Kick", "Kick peak viewers")}: ${peak}`,
+      `${L("هدايا الجلسة", "Session gifts")}: ${gifts.length}`,
+      `${L("رسائل الشات", "Chat messages")}: ${chatEntries.length}`,
+      supporters.length ? `${L("أكبر داعم", "Top supporter")}: ${supporters[0]?.name}` : "",
+      cfg.msg,
+    ].filter(Boolean).join("\n");
+    const copySummary = async () => {
+      try { await navigator.clipboard.writeText(summaryText); setSummaryCopied(true); }
+      catch { setSummaryCopied(false); }
+      window.setTimeout(() => setSummaryCopied(false), 2500);
+    };
+    const resetSummary = () => {
+      setList("room-chat", []);
+      setList("viewers-peak", ["0"]);
+      setTestCoins(0); setTestTaps(0);
+      setSummaryResetArm(false);
+    };
+    const downloadThanks = () => {
+      const canvas = thanksCanvasRef.current;
+      if (!canvas) return;
+      const a = document.createElement("a");
+      a.href = canvas.toDataURL("image/png");
+      a.download = "tik-fynum-thank-you.png";
+      a.click();
+    };
+    const toggleRow = (label: string, on: boolean, flip: () => void) => (
+      <button type="button" onClick={flip} aria-pressed={on}
+        className="flex w-full items-center justify-between gap-3 rounded-2xl border border-white/10 bg-black/25 px-4 py-3 text-start">
+        <span className="text-[14px] font-bold">{label}</span>
+        <span className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${on ? "bg-gradient-to-l from-amber-400 to-rose-500" : "bg-white/15"}`} aria-hidden="true">
+          <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${on ? "start-6" : "start-1"}`} />
+        </span>
+      </button>
+    );
+    return (
+      <main className="tf-stagger space-y-4 pt-1">
+        <section className="tf-summary-hero rounded-[28px] border border-amber-300/35 p-6" aria-label={L("ملخصات بث", "Stream summaries")}>
+          <div className="flex flex-wrap items-center gap-4">
+            <span className="tf-icon" style={{ width: 68, height: 68, ["--h" as string]: 42 }} aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h4" /></svg>
+            </span>
+            <div className="min-w-[220px] flex-1">
+              <h1 className="text-[30px] font-black italic tracking-tight sm:text-[36px]">{L("ملخصات بث", "Stream summaries")}</h1>
+              <p className="mt-1 text-[14px] leading-relaxed text-zinc-300">
+                {L("ملخص جلستك على TikTok وKick بأرقام حقيقية أو صفر صادق، وصورة شكر جاهزة للمشاركة — كل شي مجاني.",
+                  "Your TikTok and Kick session summary with real numbers or an honest zero, plus a ready-to-share thank-you image — all free.")}
+              </p>
+            </div>
+            <div className="flex flex-col items-end gap-2">
+              <span className="rounded-full bg-amber-400 px-3.5 py-1.5 text-[11.5px] font-black text-black shadow-[0_0_26px_rgba(245,158,11,.55)]">{L("مجاني بالكامل", "Fully free")}</span>
+              <span className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-black ${live ? "border-[#53FC18]/50 bg-[#53FC18]/15 text-[#a7f97e]" : "border-white/20 bg-white/[0.06] text-zinc-300"}`}>
+                <span className="tf-pulse-dot h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
+                {live ? L("مباشر الآن على Kick", "Live now on Kick") : L("غير مباشر هلق", "Offline right now")}
+              </span>
+            </div>
+          </div>
+          <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {sessionCards.map((c) => (
+              <div key={c.label} className="rounded-[22px] border border-white/10 bg-black/30 px-3 py-4 text-center">
+                <span className="tf-icon mx-auto" style={{ width: 40, height: 40, ["--h" as string]: c.hue }} aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={c.path} /></svg>
+                </span>
+                <p className="tf-summary-num mt-2 text-[30px] font-black leading-none tabular-nums" dir="ltr">{c.value}</p>
+                <p className="mt-1.5 text-[12px] font-black text-zinc-200">{c.label}</p>
+                <p className="mt-0.5 text-[11px] font-bold text-zinc-500">{c.sub}</p>
+              </div>
+            ))}
+          </div>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button type="button" onClick={() => void copySummary()}
+              className="tf-btn rounded-2xl bg-gradient-to-l from-amber-500 to-rose-500 px-5 py-3 font-black text-white">
+              {summaryCopied ? L("تم النسخ ✓", "Copied ✓") : L("مشاركة: نسخ الملخص", "Share: copy summary")}
+            </button>
+            {summaryResetArm ? (
+              <>
+                <button type="button" onClick={resetSummary} className="rounded-2xl bg-red-500 px-5 py-3 font-black text-white">{L("تأكيد إعادة الضبط", "Confirm reset")}</button>
+                <button type="button" onClick={() => setSummaryResetArm(false)} className="rounded-2xl bg-white/10 px-5 py-3 font-black text-zinc-200">{L("إلغاء", "Cancel")}</button>
+              </>
+            ) : (
+              <button type="button" onClick={() => setSummaryResetArm(true)} className="rounded-2xl bg-white/10 px-5 py-3 font-black text-zinc-200">{L("إعادة ضبط الجلسة", "Reset session")}</button>
+            )}
+          </div>
+        </section>
+
+        <div className="grid gap-4 lg:grid-cols-3">
+          <section className="rounded-[26px] border border-white/10 bg-white/[0.03] p-5" aria-label={L("كبار الداعمين", "Top supporters")}>
+            <h2 className="text-[18px] font-black">{L("كبار الداعمين", "Top supporters")}</h2>
+            <div className="mt-3 space-y-2">
+              {supporters.length === 0 ? (
+                <p className="rounded-2xl border border-dashed border-white/15 bg-black/20 p-4 text-center text-[13px] leading-relaxed text-zinc-400">
+                  {L("لا داعمين بعد في هذه الجلسة. الهدايا الحقيقية تظهر هنا بعد الربط الرسمي، وتجربة الهدية من غرفة المباشر تظهر أيضاً.",
+                    "No supporters yet this session. Real gifts appear here after official linking; test gifts from the live room appear too.")}
+                </p>
+              ) : supporters.slice(0, 10).map((s, i) => (
+                <div key={s.name} className="flex items-center gap-3 rounded-2xl border border-white/10 bg-black/25 px-3 py-2.5">
+                  <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-black ${i === 0 ? "bg-gradient-to-br from-amber-300 to-amber-600 text-black" : i === 1 ? "bg-gradient-to-br from-zinc-200 to-zinc-500 text-black" : i === 2 ? "bg-gradient-to-br from-orange-300 to-orange-700 text-black" : "bg-white/10 text-zinc-300"}`}>{i + 1}</span>
+                  <p className="min-w-0 flex-1 truncate text-[14px] font-black">{s.name}</p>
+                  <span className="shrink-0 rounded-full bg-amber-500/20 px-2.5 py-1 text-[11px] font-black text-amber-200">{s.count} {L("هدية", "gifts")}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="rounded-[26px] border border-white/10 bg-white/[0.03] p-5" aria-label={L("توزيع التفاعلات", "Interaction distribution")}>
+            <h2 className="text-[18px] font-black">{L("توزيع التفاعلات", "Interaction distribution")}</h2>
+            <div className="mt-3 flex items-center gap-4">
+              <div className="relative h-32 w-32 shrink-0">
+                <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90" aria-hidden="true">
+                  <circle cx="50" cy="50" r="42" fill="none" stroke="rgba(255,255,255,.08)" strokeWidth="13" />
+                  {donutSegs.map((d) => (
+                    <circle key={d.label} cx="50" cy="50" r="42" fill="none" stroke={d.color} strokeWidth="13"
+                      strokeDasharray={d.dash} strokeDashoffset={d.offset} />
+                  ))}
+                </svg>
+                <p className="absolute inset-0 flex flex-col items-center justify-center">
+                  <span className="text-[24px] font-black leading-none">{totalInteractions}</span>
+                  <span className="text-[10px] font-bold text-zinc-400">{L("تفاعل", "interactions")}</span>
+                </p>
+              </div>
+              <div className="min-w-0 flex-1 space-y-2">
+                {donut.map((d) => (
+                  <div key={d.label} className="flex items-center gap-2 text-[13px] font-bold">
+                    <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: d.color }} aria-hidden="true" />
+                    <span className="flex-1">{d.label}</span>
+                    <span className="tabular-nums text-zinc-300">{d.value} ({totalInteractions ? Math.round((d.value / totalInteractions) * 100) : 0}٪)</span>
+                  </div>
+                ))}
+                {totalInteractions === 0 && <p className="text-[12px] leading-relaxed text-zinc-500">{L("لا تفاعلات مسجلة بعد في هذه الجلسة.", "No interactions recorded yet this session.")}</p>}
+              </div>
+            </div>
+          </section>
+
+          <section className="rounded-[26px] border border-white/10 bg-white/[0.03] p-5" aria-label={L("صحة التفاعل وتفاصيل الجلسة", "Engagement health and session details")}>
+            <div className="flex items-center gap-4">
+              <div className="relative h-24 w-24 shrink-0">
+                <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90" aria-hidden="true">
+                  <circle cx="50" cy="50" r="42" fill="none" stroke="rgba(255,255,255,.1)" strokeWidth="10" />
+                  <circle cx="50" cy="50" r="42" fill="none" stroke="url(#tfSummaryGrad)" strokeWidth="10" strokeLinecap="round" strokeDasharray={`${(health / 100) * 264} 264`} />
+                  <defs><linearGradient id="tfSummaryGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#f59e0b" /><stop offset="100%" stopColor="#fb7185" /></linearGradient></defs>
+                </svg>
+                <p className="absolute inset-0 flex items-center justify-center text-[22px] font-black">{health}٪</p>
+              </div>
+              <div>
+                <h2 className="text-[18px] font-black">{L("مؤشر صحة التفاعل", "Engagement health")}</h2>
+                <p className="mt-1 text-[12px] leading-relaxed text-zinc-400">{L("محسوب من ربط المنصتين والذروة والتفاعلات والداعمين الفعليين.", "Computed from platform linking, peak, interactions and real supporters.")}</p>
+              </div>
+            </div>
+            <div className="mt-4 space-y-2 text-[13px]">
+              {[
+                [L("TikTok", "TikTok"), tiktokLinked ? `@${data.tiktokUsername}` : L("غير مربوط", "Not linked")],
+                [L("Kick", "Kick"), kickLinked ? `@${data.kickUsername}${live ? ` • ${L("مباشر", "live")}` : ""}` : L("غير مربوط", "Not linked")],
+                [L("عنوان بث Kick", "Kick stream title"), conn.kickInfo?.title || L("يظهر عند البث", "Shows when live")],
+                [L("متابعو Kick", "Kick followers"), typeof conn.kickInfo?.followers === "number" ? conn.kickInfo.followers.toLocaleString("en-US") : "—"],
+                [L("أسئلة الشات", "Chat questions"), String(questions.length)],
+              ].map(([k, v]) => (
+                <div key={k} className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/25 px-3 py-2">
+                  <span className="font-bold text-zinc-400">{k}</span>
+                  <span className="min-w-0 truncate font-black">{v}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+
+        <section className="rounded-[26px] border border-white/10 bg-white/[0.03] p-5" aria-label={L("صورة الشكر", "Thank-you image")}>
+          <h2 className="text-[20px] font-black">{L("صورة شكر 9:16 للتنزيل", "Thank-you image 9:16")}</h2>
+          <p className="mt-1 text-[13px] text-zinc-400">{L("خلفيات من صنعنا وإعدادات محفوظة في حسابك ومفتوحة مجاناً. المعاينة ببيانات توضيحية موسومة عند غياب الداعمين الحقيقيين.",
+            "Our own backgrounds, settings saved to your account, free. Preview uses labeled demo data when there are no real supporters.")}</p>
+          <div className="mt-4 grid gap-5 md:grid-cols-[280px_1fr]">
+            <div>
+              <canvas ref={thanksCanvasRef} width={540} height={960}
+                className="w-full rounded-[24px] border border-white/15 shadow-[0_24px_60px_rgba(0,0,0,.55)]"
+                role="img" aria-label={L("معاينة صورة الشكر", "Thank-you image preview")} />
+              <button type="button" onClick={downloadThanks}
+                className="tf-btn mt-3 w-full rounded-2xl bg-gradient-to-l from-amber-500 to-rose-500 px-5 py-3.5 font-black text-white">
+                {L("تنزيل PNG", "Download PNG")}
+              </button>
+            </div>
+            <div className="space-y-3">
+              <div>
+                <p className="text-[13px] font-black">{L("الخلفية", "Background")}</p>
+                <div className="mt-2 grid grid-cols-4 gap-2">
+                  {[
+                    "linear-gradient(160deg,#7c3aed,#db2777)",
+                    "linear-gradient(160deg,#0ea5e9,#6366f1)",
+                    "linear-gradient(160deg,#059669,#84cc16)",
+                    "linear-gradient(160deg,#f59e0b,#ef4444)",
+                  ].map((g, i) => (
+                    <button key={g} type="button" aria-label={`${L("خلفية", "Background")} ${i + 1}`} aria-pressed={cfg.bg === i}
+                      onClick={() => setCfg({ bg: i })}
+                      className={`h-14 rounded-2xl border-2 ${cfg.bg === i ? "border-white" : "border-white/15"}`} style={{ background: g }} />
+                  ))}
+                </div>
+              </div>
+              <label className="block">
+                <span className="text-[13px] font-black">{L("رسالة الشكر", "Thank-you message")}</span>
+                <input value={cfg.msg} onChange={(e) => setCfg({ msg: e.target.value.slice(0, 120) })}
+                  aria-label={L("رسالة الشكر", "Thank-you message")}
+                  className="mt-2 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2.5 text-[14px] outline-none" />
+              </label>
+              <label className="block">
+                <span className="text-[13px] font-black">{L("عدد الأوائل في الصورة", "Top count in image")}: {cfg.topN}</span>
+                <input type="range" min={3} max={10} value={cfg.topN} aria-label={L("عدد الأوائل", "Top count")}
+                  onChange={(e) => setCfg({ topN: Number(e.target.value) })} className="mt-2 w-full accent-amber-400" />
+              </label>
+              {toggleRow(L("إظهار أفضل الداعمين", "Show top supporters"), cfg.showSupporters, () => setCfg({ showSupporters: !cfg.showSupporters }))}
+              {toggleRow(L("إظهار نجوم الإعجاب", "Show like stars"), cfg.showLikes, () => setCfg({ showLikes: !cfg.showLikes }))}
+              {toggleRow(L("إظهار أبطال المشاركات", "Show share heroes"), cfg.showShares, () => setCfg({ showShares: !cfg.showShares }))}
+              {toggleRow(L("إظهار المشاهدات", "Show views"), cfg.showViews, () => setCfg({ showViews: !cfg.showViews }))}
+              {toggleRow(L("إخفاء العملات", "Hide coins"), cfg.hideCoins, () => setCfg({ hideCoins: !cfg.hideCoins }))}
+            </div>
+          </div>
+        </section>
+      </main>
+    );
+  };
 
   const roomPage = () => {
     const kickLinked = isLinked("kick");
@@ -2974,7 +3368,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
               <span className="flex h-10 w-10 items-center justify-center rounded-full bg-sky-400/20 text-[15px] font-black text-sky-300" title={session.email}>{session.name.slice(0, 1)}</span>
             </div>
           </div>
-          {page === "home" ? homePage() : page === "live-room" ? roomPage() : page === "kick" ? kickPage() : page === "live-viewers" ? viewersPage() : page === "goals" ? goalsPage() : page === "leaderboards" ? leaderboardsPage() : page === "games" || page === "games-store" ? gamesPage(current) : toolPage(current)}
+          {page === "home" ? homePage() : page === "live-summaries" ? summariesPage() : page === "live-room" ? roomPage() : page === "kick" ? kickPage() : page === "live-viewers" ? viewersPage() : page === "goals" ? goalsPage() : page === "leaderboards" ? leaderboardsPage() : page === "games" || page === "games-store" ? gamesPage(current) : toolPage(current)}
           
         </div>
       </div>

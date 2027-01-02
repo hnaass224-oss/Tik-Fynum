@@ -503,3 +503,28 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .tf-room-hero::before, .tf-heart-float { animation: none; }
 }
+
+/* ===== Legendary stream summaries ===== */
+.tf-summary-hero {
+  position: relative; isolation: isolate; overflow: hidden;
+  background:
+    radial-gradient(46% 90% at 92% 0%, rgba(245,158,11,.30), transparent 70%),
+    radial-gradient(40% 80% at 4% 110%, rgba(251,113,133,.24), transparent 70%),
+    linear-gradient(155deg, rgba(245,158,11,.10), rgba(255,255,255,.02) 48%, rgba(69,26,3,.45));
+  box-shadow: 0 30px 70px rgba(0,0,0,.55), 0 0 54px rgba(245,158,11,.22), inset 0 1px 0 rgba(255,255,255,.14);
+  backdrop-filter: blur(14px);
+}
+.tf-summary-hero::before {
+  content: ""; position: absolute; inset: -2px; z-index: -1; border-radius: 30px; padding: 2px;
+  background: conic-gradient(from var(--tf-a, 0deg), #f59e0b, #fb7185, #facc15, #a78bfa, #f59e0b);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+  animation: tf-border-spin 8s linear infinite;
+  filter: drop-shadow(0 0 20px rgba(245,158,11,.5));
+}
+.tf-summary-num {
+  background: linear-gradient(180deg, #ffffff 20%, #fde68a 55%, #f59e0b);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 6px 22px rgba(245,158,11,.45));
+}
+@media (prefers-reduced-motion: reduce) { .tf-summary-hero::before { animation: none; } }
