@@ -1429,6 +1429,14 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
   const [ttsUserDraft, setTtsUserDraft] = useState("");
   const ttsCooldownRef = useRef<Record<string, number>>({});
   const ttsQueueRef = useRef<{ id: number; text: string; by: string; platform: string }[]>([]);
+  const [ttsDeviceVoices, setTtsDeviceVoices] = useState<SpeechSynthesisVoice[]>([]);
+  useEffect(() => {
+    const load = () => { try { setTtsDeviceVoices(speechSynthesis.getVoices()); } catch { /* no speech */ } };
+    load();
+    try { speechSynthesis.addEventListener("voiceschanged", load); } catch { /* noop */ }
+    const t = window.setTimeout(load, 600);
+    return () => { window.clearTimeout(t); try { speechSynthesis.removeEventListener("voiceschanged", load); } catch { /* noop */ } };
+  }, []);
   const prevKickLiveRef = useRef<boolean | null>(null);
   const smartFiredRef = useRef<Record<number, number>>({});
   const [summaryResetArm, setSummaryResetArm] = useState(false);
@@ -2065,22 +2073,48 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
     let cfg = cfg0;
     try { cfg = { ...cfg0, ...JSON.parse(listOf("tts-settings")[0] ?? "{}") }; } catch { /* defaults */ }
     const setCfg = (part: Partial<TtsCfg>) => setList("tts-settings", [JSON.stringify({ ...cfg, ...part })]);
-    type Voice = { id: string; name: string; lang: string; langLabel: [string, string]; gender: string; tier: string; pitch: number; rate: number; sample: string };
-    const voices: Voice[] = [
-      { id: "layla", name: "ليلى", lang: "ar-SA", langLabel: ["عربي", "Arabic"], gender: "female", tier: "legendary", pitch: 1.1, rate: 1, sample: "أهلاً فيكم ببث Tik Fynum، أنا ليلى وصوتي جاهز يقرأ تعليقاتكم" },
-      { id: "omar", name: "عمر", lang: "ar-SA", langLabel: ["عربي", "Arabic"], gender: "male", tier: "legendary", pitch: 0.85, rate: 0.98, sample: "أهلاً وسهلاً بالجميع، أنا عمر ورح أقرأ تعليقات الشات" },
-      { id: "nour", name: "نور", lang: "ar-EG", langLabel: ["عربي", "Arabic"], gender: "female", tier: "free", pitch: 1.2, rate: 1.02, sample: "يا هلا بالحبايب، أنا نور وجاهزة أقرأ كلامكم" },
-      { id: "karim", name: "كريم", lang: "ar-EG", langLabel: ["عربي", "Arabic"], gender: "male", tier: "free", pitch: 0.9, rate: 1, sample: "مساء الخير على أحلى جمهور، أنا كريم" },
-      { id: "ava", name: "Ava", lang: "en-US", langLabel: ["إنجليزي", "English"], gender: "female", tier: "legendary", pitch: 1.1, rate: 1, sample: "Welcome to the Tik Fynum stream, I am Ava and I will read your chat" },
-      { id: "liam", name: "Liam", lang: "en-US", langLabel: ["إنجليزي", "English"], gender: "male", tier: "legendary", pitch: 0.85, rate: 1, sample: "Hey everyone, Liam here, ready to read your messages out loud" },
-      { id: "mia", name: "Mia", lang: "en-GB", langLabel: ["إنجليزي", "English"], gender: "female", tier: "free", pitch: 1.15, rate: 1.02, sample: "Hello lovely people, Mia here for your song requests and chat" },
-      { id: "noah", name: "Noah", lang: "en-GB", langLabel: ["إنجليزي", "English"], gender: "male", tier: "free", pitch: 0.9, rate: 0.98, sample: "Good evening chat, Noah speaking, let us have a great stream" },
-      { id: "elif", name: "Elif", lang: "tr-TR", langLabel: ["تركي", "Turkish"], gender: "female", tier: "legendary", pitch: 1.1, rate: 1, sample: "Tik Fynum yayınına hoş geldiniz, ben Elif, sohbetinizi okuyacağım" },
-      { id: "emre", name: "Emre", lang: "tr-TR", langLabel: ["تركي", "Turkish"], gender: "male", tier: "free", pitch: 0.88, rate: 1, sample: "Herkese merhaba, ben Emre, mesajlarınızı sesli okumaya hazırım" },
-      { id: "lena", name: "Lena", lang: "de-DE", langLabel: ["ألماني", "German"], gender: "female", tier: "legendary", pitch: 1.08, rate: 1, sample: "Willkommen im Tik Fynum Stream, ich bin Lena und lese euren Chat vor" },
-      { id: "finn", name: "Finn", lang: "de-DE", langLabel: ["ألماني", "German"], gender: "male", tier: "free", pitch: 0.9, rate: 1, sample: "Hallo zusammen, hier ist Finn, bereit eure Nachrichten vorzulesen" },
-    ];
-    const voice = voices.find((v) => v.id === cfg.voiceId) ?? voices[0]!;
+    type Voice = { id: string; name: string; lang: string; langLabel: [string, string]; gender: string; tier: string; pitch: number; rate: number; sample: string; quality: number };
+    const qualityOf = (name: string) => {
+      const n = name.toLowerCase();
+      let q = 0;
+      if (/natural|neural/.test(n)) q += 50;
+      if (/premium|enhanced|wavenet|studio/.test(n)) q += 40;
+      if (/google/.test(n)) q += 30;
+      if (/microsoft/.test(n)) q += 25;
+      if (/siri|apple/.test(n)) q += 20;
+      if (/online/.test(n)) q += 15;
+      return q;
+    };
+    const femaleHints = /female|woman|zira|aria|jenny|samantha|karen|moira|fiona|veena|lekha|amira|salma|laila|layla|hoda|mariam|fatima|aisha|elif|zeynep|filiz|katja|petra|anna|helena|lucia|paulina|monica|alice|elsa|yuki|kyoko|mei|ting|xiaoxiao|huihui|yaoyao/i;
+    const maleHints = /male|man|david|daniel|alex|fred|jorge|diego|thomas|yannick|emre|ahmet|mustafa|hamid|tariq|maged|naayf|shakir|finn|conrad|stefan|otoya|ichiro|yunyang|kangkang/i;
+    const langNames: Record<string, [string, string]> = {
+      ar: ["عربي", "Arabic"], en: ["إنجليزي", "English"], tr: ["تركي", "Turkish"], de: ["ألماني", "German"],
+      fr: ["فرنسي", "French"], es: ["إسباني", "Spanish"], it: ["إيطالي", "Italian"], pt: ["برتغالي", "Portuguese"],
+      ru: ["روسي", "Russian"], ja: ["ياباني", "Japanese"], ko: ["كوري", "Korean"], zh: ["صيني", "Chinese"],
+      hi: ["هندي", "Hindi"], nl: ["هولندي", "Dutch"], pl: ["بولندي", "Polish"], sv: ["سويدي", "Swedish"],
+    };
+    const sampleFor = (lang: string) => lang.startsWith("ar") ? "أهلاً فيكم ببث Tik Fynum، هذا صوتي الحقيقي من جهازك"
+      : lang.startsWith("tr") ? "Tik Fynum yayınına hoş geldiniz, bu cihazınızdaki gerçek sesim"
+      : lang.startsWith("de") ? "Willkommen im Tik Fynum Stream, das ist meine echte Stimme von deinem Gerät"
+      : lang.startsWith("fr") ? "Bienvenue sur le stream Tik Fynum, voici ma vraie voix"
+      : lang.startsWith("es") ? "Bienvenidos al stream de Tik Fynum, esta es mi voz real"
+      : "Welcome to the Tik Fynum stream, this is my real voice from your device";
+    const voices: Voice[] = ttsDeviceVoices
+      .map((dv) => {
+        const q = qualityOf(dv.name);
+        const code = dv.lang.slice(0, 2).toLowerCase();
+        return {
+          id: dv.voiceURI, name: dv.name, lang: dv.lang,
+          langLabel: langNames[code] ?? [dv.lang, dv.lang],
+          gender: femaleHints.test(dv.name) ? "female" : maleHints.test(dv.name) ? "male" : "unknown",
+          tier: q >= 40 ? "legendary" : "free",
+          pitch: 1, rate: 1, sample: sampleFor(dv.lang), quality: q,
+        };
+      })
+      .sort((a, b) => b.quality - a.quality || a.lang.localeCompare(b.lang) || a.name.localeCompare(b.name));
+    const voice: Voice = voices.find((v) => v.id === cfg.voiceId) ?? voices[0]
+      ?? { id: "", name: L("صوت الجهاز الافتراضي", "Default device voice"), lang: ar ? "ar-SA" : "en-US",
+        langLabel: ["", ""], gender: "unknown", tier: "free", pitch: 1, rate: 1, sample: sampleFor(ar ? "ar" : "en"), quality: 0 };
     const moodMul: Record<string, { rate: number; pitch: number }> = {
       natural: { rate: 1, pitch: 1 }, excited: { rate: 1.15, pitch: 1.2 },
       calm: { rate: 0.85, pitch: 0.9 }, funny: { rate: 1.05, pitch: 1.45 },
@@ -2093,7 +2127,8 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
         u.rate = Math.min(2, Math.max(0.5, (cfg.rate / 100) * v.rate * m.rate));
         u.pitch = Math.min(2, Math.max(0, (cfg.pitch / 100) * v.pitch * m.pitch));
         u.volume = Math.min(1, Math.max(0, cfg.volume / 100));
-        const dev = speechSynthesis.getVoices().find((x) => x.lang.toLowerCase().startsWith(v.lang.slice(0, 2)));
+        const dev = speechSynthesis.getVoices().find((x) => x.voiceURI === v.id)
+          ?? speechSynthesis.getVoices().find((x) => x.lang.toLowerCase().startsWith(v.lang.slice(0, 2)));
         if (dev) u.voice = dev;
         if (onDone) { u.onend = onDone; u.onerror = onDone; }
         speechSynthesis.speak(u);
@@ -2200,14 +2235,27 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
         </section>
 
         <section className="tf-tts-card rounded-[26px] p-5" aria-label={L("مكتبة الأصوات", "Voice library")}>
-          <h2 className="tf-tts-h text-[19px] font-black">{L("مكتبة الأصوات", "Voice library")}</h2>
+          <h2 className="tf-tts-h text-[19px] font-black">{L("مكتبة الأصوات الحقيقية", "Real voice library")} ({voices.length})</h2>
+          <p className="mt-1 text-[12.5px] leading-relaxed text-zinc-400">
+            {L("هذه أصوات جهازك الفعلية بأسمائها الحقيقية، الأجود أولاً (Natural/Neural/Premium). الجودة والواقعية حسب أصوات جهازك — كل ما كان صوت الجهاز أجود، كان النطق أقرب للحقيقي.",
+              "These are your device's actual voices with their real names, best first (Natural/Neural/Premium). Quality and realism depend on your device voices — the better the device voice, the more human it sounds.")}
+          </p>
+          {voices.length === 0 && (
+            <div className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl border border-dashed border-cyan-300/30 bg-cyan-500/[0.07] p-4">
+              <p className="flex-1 text-[13px] text-zinc-300">{L("لسا ما تحمّلت أصوات الجهاز — اضغط تحديث، أو جرّب من متصفح ثاني.", "Device voices have not loaded yet — tap refresh, or try another browser.")}</p>
+              <button type="button" onClick={() => { try { setTtsDeviceVoices(speechSynthesis.getVoices()); } catch { /* noop */ } }}
+                className="rounded-xl bg-cyan-500/25 px-4 py-2.5 text-[13px] font-black text-cyan-100">{L("تحديث الأصوات", "Refresh voices")}</button>
+            </div>
+          )}
           <div className="mt-3 flex flex-wrap gap-2">
             <input value={ttsVoiceQuery} onChange={(e) => setTtsVoiceQuery(e.target.value)}
               placeholder={L("ابحث عن صوت…", "Search voices…")} aria-label={L("بحث الأصوات", "Search voices")} className={inputCls} />
             <TfSelect value={ttsLangFilter} ariaLabel={L("فلتر اللغة", "Language filter")} onChange={setTtsLangFilter}
-              options={[["all", L("كل اللغات", "All languages")], ["ar", L("عربي", "Arabic")], ["en", L("إنجليزي", "English")], ["tr", L("تركي", "Turkish")], ["de", L("ألماني", "German")]] as [string, string][]} />
+              options={[["all", L("كل اللغات", "All languages")],
+                ...Array.from(new Map(voices.map((v) => [v.lang.slice(0, 2).toLowerCase(), v.langLabel])).entries())
+                  .map(([code, label]) => [code, L(label[0], label[1])] as [string, string])]} />
             <TfSelect value={ttsGenderFilter} ariaLabel={L("فلتر الجنس", "Gender filter")} onChange={setTtsGenderFilter}
-              options={[["all", L("الكل", "All")], ["female", L("أنثى", "Female")], ["male", L("ذكر", "Male")]] as [string, string][]} />
+              options={[["all", L("الكل", "All")], ["female", L("أنثى", "Female")], ["male", L("ذكر", "Male")], ["unknown", L("غير معروف", "Unknown")]] as [string, string][]} />
             <TfSelect value={ttsTierFilter} ariaLabel={L("فلتر المستوى", "Tier filter")} onChange={setTtsTierFilter}
               options={[["all", L("كل المستويات", "All tiers")], ["legendary", L("أسطوري", "Legendary")], ["free", L("مجاني", "Free")]] as [string, string][]} />
           </div>
@@ -2221,7 +2269,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[15px] font-black">{v.name}</p>
                     <p className="text-[11px] font-bold text-zinc-400">
-                      {L(v.langLabel[0], v.langLabel[1])} • {v.gender === "female" ? L("أنثى", "Female") : L("ذكر", "Male")} • {v.tier === "legendary" ? L("أسطوري", "Legendary") : L("مجاني", "Free")}
+                      {L(v.langLabel[0], v.langLabel[1])} ({v.lang}) • {v.gender === "female" ? L("أنثى", "Female") : v.gender === "male" ? L("ذكر", "Male") : L("غير معروف", "Unknown")} • {v.tier === "legendary" ? L("جودة عالية", "High quality") : L("مجاني", "Free")}
                     </p>
                   </div>
                 </div>
