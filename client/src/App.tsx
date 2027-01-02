@@ -226,7 +226,7 @@ const SendIcon = () => (
 );
 
 function LogoMark() {
-  return <img src={logoImg} alt="Tik Fynum" className="h-16 w-16 rounded-full object-cover ring-2 ring-violet-400/70 shadow-[0_0_30px_rgba(168,85,247,0.6)] sm:h-20 sm:w-20" />;
+  return <img src={logoImg} alt="Tik Fynum" className="h-[84px] w-[84px] rounded-full object-cover shadow-[0_18px_44px_rgba(0,0,0,.6)] sm:h-24 sm:w-24" />;
 }
 
 function GoogleG() {
@@ -498,7 +498,7 @@ function MainApp() {
     mode === "login" ? t.continue : mode === "signup" ? t.createAccount : t.resetPassword;
 
   const inputClass =
-    "h-[52px] w-full rounded-xl border border-[#2c2c30] bg-[#131315] ps-11 text-[15px] text-white placeholder:text-[#8e8e93] outline-none transition focus:border-[#bfff3c]/70 focus:ring-2 focus:ring-[#bfff3c]/25";
+    "tf-login-input h-14 w-full rounded-2xl border border-white/15 bg-white/[0.045] ps-12 text-[15px] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,.08),inset_0_-12px_22px_rgba(0,0,0,.35)] placeholder:font-medium placeholder:text-zinc-500 outline-none";
 
   if (session) {
     return (
@@ -525,9 +525,17 @@ function MainApp() {
       <img
         src={loginBg}
         alt=""
-        className="absolute inset-0 h-full w-full object-cover object-[78%_center] lg:object-center"
+        className="tf-login-bg absolute inset-0 h-full w-full object-cover object-[78%_center] lg:object-center"
       />
-      <div className="absolute inset-0 bg-gradient-to-r from-black/25 via-transparent to-black/10" />
+      <div className="tf-login-aurora absolute inset-0" aria-hidden="true" />
+      <div className="absolute inset-0 bg-[radial-gradient(90%_75%_at_50%_42%,transparent_40%,rgba(2,0,12,.72)_100%)]" aria-hidden="true" />
+      <div className="absolute inset-0" aria-hidden="true">
+        <svg className="tf-float left-[7%] top-[14%] text-pink-400" style={{ animationDelay: "0s" }} width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.7-10-9.3C.4 8.6 2.3 5 5.7 5c2 0 3.4 1.1 4.3 2.4h4c.9-1.3 2.3-2.4 4.3-2.4 3.4 0 5.3 3.6 3.7 6.7C19.5 16.3 12 21 12 21Z" transform="scale(.92) translate(1 0)" /></svg>
+        <svg className="tf-float right-[9%] top-[20%] text-amber-300" style={{ animationDelay: "1.4s" }} width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="8" width="18" height="4" rx="1" /><path d="M5 12v8h14v-8M12 8v12M12 8s-4.5.2-4.5-2.3C7.5 3.4 12 3.6 12 8Zm0 0s4.5.2 4.5-2.3C16.5 3.4 12 3.6 12 8Z" /></svg>
+        <svg className="tf-float left-[12%] bottom-[18%] text-sky-300" style={{ animationDelay: "2.6s" }} width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="m12 2 2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.3 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8L12 2Z" /></svg>
+        <svg className="tf-float right-[14%] bottom-[26%] text-violet-300" style={{ animationDelay: ".8s" }} width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M16.6 3c.4 2.2 1.8 3.6 4.1 3.8v3c-1.6 0-3-.5-4.1-1.3v6.3c0 3.4-2.4 5.7-5.6 5.7A5.5 5.5 0 0 1 5.4 15c0-3.2 2.6-5.6 6-5.4v3.1c-1.6-.3-2.9.8-2.9 2.3 0 1.4 1.1 2.4 2.5 2.4 1.5 0 2.6-1.1 2.6-2.8V3h3z" /></svg>
+        <svg className="tf-float left-[46%] top-[7%] text-emerald-300" style={{ animationDelay: "3.4s" }} width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2Z" /></svg>
+      </div>
 
       {/* language pill — physical top-right, as in the reference */}
       <div className="absolute right-4 top-4 z-20 pt-safe sm:right-6 sm:top-5">
@@ -535,7 +543,7 @@ function MainApp() {
           type="button"
           onClick={() => setLang(lang === "ar" ? "en" : "ar")}
           aria-label={t.switchLang}
-          className="flex items-center gap-2 rounded-full border border-white/35 bg-black/25 px-4 py-2 text-sm font-medium text-white backdrop-blur-md transition hover:bg-black/40"
+          className="flex items-center gap-2 rounded-full border border-violet-300/40 bg-violet-950/40 px-4 py-2 text-sm font-bold text-white shadow-[0_10px_30px_rgba(0,0,0,.5),0_0_22px_rgba(124,58,237,.35),inset_0_1px_0_rgba(255,255,255,.2)] backdrop-blur-md transition hover:bg-violet-900/50"
         >
           {t.switchLang}
           <GlobeIcon />
@@ -543,28 +551,31 @@ function MainApp() {
       </div>
 
       {/* card column — physical left on desktop, centered on phone */}
-      <main className="relative z-10 flex min-h-dvh justify-center px-4 pb-28 pt-12 sm:py-16 lg:justify-start lg:px-0 lg:ps-[9%]">
+      <main className="relative z-10 flex min-h-dvh justify-center px-4 pb-40 pt-12 sm:py-16 lg:justify-start lg:px-0 lg:ps-[9%]">
         <section
           dir={dir}
-          className="card-in my-auto w-full max-w-[430px] rounded-[20px] bg-[#0a0a0c]/97 px-6 py-5 shadow-[0_30px_80px_rgba(0,0,0,0.55)] sm:px-9 sm:py-10"
+          className="card-in tf-login-card my-auto w-full max-w-[440px] rounded-[28px] border border-white/10 bg-[linear-gradient(160deg,rgba(24,16,48,.88),rgba(8,8,18,.92)_55%,rgba(10,20,44,.88))] px-6 py-6 shadow-[0_40px_110px_rgba(0,0,0,.75),inset_0_1px_0_rgba(255,255,255,.14)] backdrop-blur-xl sm:px-9 sm:py-10"
         >
           <>
               <div className="text-center">
-                <div className="flex justify-center">
-                  <LogoMark />
+                <div className="flex justify-center pt-1">
+                  <span className="tf-logo-ring inline-flex rounded-full">
+                    <LogoMark />
+                  </span>
                 </div>
-                <h1 className="mt-3 text-[24px] font-bold leading-snug sm:mt-5 sm:text-[26px]">{title}</h1>
-                <p className="mt-1.5 text-[15px] text-[#b8b8bc]">{subtitle}</p>
+                <p className="tf-name mt-4 text-[23px] font-black leading-none tracking-tight" dir="ltr">Tik Fynum</p>
+                <h1 className="mt-2.5 text-[24px] font-black leading-snug sm:text-[27px]">{title}</h1>
+                <p className="mx-auto mt-1.5 max-w-[320px] text-[14.5px] font-medium leading-relaxed text-zinc-400">{subtitle}</p>
               </div>
 
               <form onSubmit={onSubmit} noValidate className="mt-5 space-y-3.5 sm:mt-8 sm:space-y-5">
                 {mode === "signup" && (
                   <div>
-                    <label htmlFor="name" className="mb-2 block text-sm font-medium text-[#e8e8ea]">
+                    <label htmlFor="name" className="mb-2 block text-sm font-bold text-zinc-100">
                       {t.name}
                     </label>
                     <div className="relative">
-                      <span className="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 text-[#9a9aa0]">
+                      <span className="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 text-violet-300 drop-shadow-[0_0_8px_rgba(167,139,250,.8)]">
                         <UserIcon />
                       </span>
                       <input
@@ -583,11 +594,11 @@ function MainApp() {
                 )}
 
                 <div>
-                  <label htmlFor="email" className="mb-2 block text-sm font-medium text-[#e8e8ea]">
+                  <label htmlFor="email" className="mb-2 block text-sm font-bold text-zinc-100">
                     {t.email}
                   </label>
                   <div className="relative">
-                    <span className="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 text-[#9a9aa0]">
+                    <span className="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 text-violet-300 drop-shadow-[0_0_8px_rgba(167,139,250,.8)]">
                       <MailIcon />
                     </span>
                     <input
@@ -607,11 +618,11 @@ function MainApp() {
 
                 {mode === "forgot" && (
                   <div>
-                    <label htmlFor="current-password" className="mb-2 block text-sm font-medium text-[#e8e8ea]">
+                    <label htmlFor="current-password" className="mb-2 block text-sm font-bold text-zinc-100">
                       {t.currentPassword}
                     </label>
                     <div className="relative">
-                      <span className="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 text-[#9a9aa0]">
+                      <span className="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 text-violet-300 drop-shadow-[0_0_8px_rgba(167,139,250,.8)]">
                         <LockIcon />
                       </span>
                       <input
@@ -631,21 +642,21 @@ function MainApp() {
 
                 <div>
                   <div className="mb-2 flex items-center justify-between">
-                    <label htmlFor="password" className="text-sm font-medium text-[#e8e8ea]">
+                    <label htmlFor="password" className="text-sm font-bold text-zinc-100">
                       {mode === "forgot" ? t.newPassword : t.password}
                     </label>
                     {mode === "login" && (
                       <button
                         type="button"
                         onClick={() => switchMode("forgot")}
-                        className="text-[13px] text-[#c9c9cd] underline-offset-4 transition hover:text-white hover:underline"
+                        className="text-[13px] font-bold text-sky-300 underline-offset-4 transition hover:text-sky-200 hover:underline"
                       >
                         {t.forgotLink}
                       </button>
                     )}
                   </div>
                   <div className="relative">
-                    <span className="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 text-[#9a9aa0]">
+                    <span className="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 text-violet-300 drop-shadow-[0_0_8px_rgba(167,139,250,.8)]">
                       <LockIcon />
                     </span>
                     <input
@@ -663,7 +674,7 @@ function MainApp() {
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
                       aria-label={showPassword ? t.hidePassword : t.showPassword}
-                      className="absolute end-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-[#9a9aa0] transition hover:text-white"
+                      className="absolute end-2.5 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-xl text-zinc-400 transition hover:bg-white/10 hover:text-white"
                     >
                       <EyeIcon off={showPassword} />
                     </button>
@@ -684,16 +695,16 @@ function MainApp() {
                 <button
                   type="submit"
                   disabled={auth.isPending}
-                  className="h-[52px] w-full rounded-xl bg-white text-[16px] font-semibold text-black transition hover:bg-[#e8e8e8] active:scale-[0.99] disabled:opacity-60"
+                  className="tf-btn tf-login-submit h-14 w-full rounded-2xl text-[16.5px] font-black text-white active:scale-[0.99] disabled:opacity-60"
                 >
                   {auth.isPending ? t.working : submitLabel}
                 </button>
               </form>
 
               <div className="my-3 flex items-center gap-4 sm:my-6" aria-hidden="true">
-                <span className="h-px flex-1 bg-[#2c2c30]" />
-                <span className="text-sm text-[#9a9aa0]">{t.or}</span>
-                <span className="h-px flex-1 bg-[#2c2c30]" />
+                <span className="h-px flex-1 bg-gradient-to-l from-transparent via-violet-400/50 to-sky-400/50" />
+                <span className="rounded-full border border-white/12 bg-white/[0.05] px-3 py-1 text-[12.5px] font-bold text-zinc-300">{t.or}</span>
+                <span className="h-px flex-1 bg-gradient-to-r from-transparent via-violet-400/50 to-pink-400/50" />
               </div>
 
               {/* Custom Google button in the style of world-class apps:
@@ -704,7 +715,7 @@ function MainApp() {
                 onClick={() => void onGoogleClick()}
                 disabled={googleConfig.isPending || googleOpening || googleSignIn.isPending}
                 aria-label={t.google}
-                className="flex h-[54px] w-full items-center justify-center gap-3 rounded-xl bg-white text-[16px] font-semibold text-[#1f1f1f] shadow-[0_10px_30px_rgba(0,0,0,0.45)] transition duration-300 hover:bg-[#f2f2f2] hover:shadow-[0_14px_36px_rgba(0,0,0,0.55),0_0_24px_rgba(255,255,255,0.12)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#bfff3c] focus-visible:ring-offset-2 focus-visible:ring-offset-black active:scale-[0.99] disabled:opacity-70"
+                className="tf-btn flex h-14 w-full items-center justify-center gap-3 rounded-2xl bg-white text-[16px] font-bold text-[#1f1f1f] shadow-[0_16px_40px_rgba(0,0,0,.55),inset_0_1px_0_rgba(255,255,255,.9)] transition duration-300 hover:bg-[#f4f6ff] hover:shadow-[0_20px_48px_rgba(0,0,0,.6),0_0_30px_rgba(255,255,255,.22)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 focus-visible:ring-offset-2 focus-visible:ring-offset-black active:scale-[0.99] disabled:opacity-70"
               >
                 <GoogleG />
                 {googleOpening || googleSignIn.isPending ? t.googleLoading : t.google}
@@ -792,7 +803,7 @@ function MainApp() {
                     }}
                   >
                     <div>
-                      <label htmlFor="google-client-id" className="mb-2 block text-sm font-medium text-[#e8e8ea]">
+                      <label htmlFor="google-client-id" className="mb-2 block text-sm font-bold text-zinc-100">
                         {t.googleClientId}
                       </label>
                       <input
@@ -826,7 +837,7 @@ function MainApp() {
                     <button
                       type="button"
                       onClick={() => switchMode("signup")}
-                      className="font-semibold text-white underline-offset-4 hover:underline"
+                      className="tf-name font-black underline-offset-4 hover:underline"
                     >
                       {t.createNew}
                     </button>
@@ -837,13 +848,23 @@ function MainApp() {
                     <button
                       type="button"
                       onClick={() => switchMode("login")}
-                      className="font-semibold text-white underline-offset-4 hover:underline"
+                      className="tf-name font-black underline-offset-4 hover:underline"
                     >
                       {t.backToLogin}
                     </button>
                   </>
                 )}
               </p>
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-2" aria-hidden="true">
+                {(lang === "ar"
+                  ? ["أوفرلايز أسطورية", "تنبيهات فورية", "مجاني بالكامل"]
+                  : ["Legendary overlays", "Instant alerts", "100% free"]
+                ).map((chip) => (
+                  <span key={chip} className="rounded-full border border-violet-300/25 bg-violet-400/10 px-3 py-1.5 text-[12px] font-bold text-violet-200 shadow-[inset_0_1px_0_rgba(255,255,255,.14)]">
+                    {chip}
+                  </span>
+                ))}
+              </div>
           </>
         </section>
       </main>
@@ -961,7 +982,7 @@ function SupportChat({
           type="button"
           onClick={onToggle}
           aria-label={t.support}
-          className="flex h-14 w-14 items-center justify-center rounded-full bg-[#1da1f2] text-white shadow-[0_12px_30px_rgba(29,161,242,0.45)] transition hover:bg-[#1a90d9] active:scale-95"
+          className="tf-btn flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-sky-400 via-blue-600 to-violet-600 text-white shadow-[0_16px_40px_rgba(37,99,235,.55),0_0_28px_rgba(56,189,248,.4),inset_0_1px_0_rgba(255,255,255,.4)] ring-2 ring-sky-300/50 transition hover:brightness-110 active:scale-95"
         >
           {open ? <XIcon /> : <ChatIcon />}
         </button>

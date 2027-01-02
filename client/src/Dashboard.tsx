@@ -184,7 +184,6 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
   const [previewHidden, setPreviewHidden] = useState(false);
   const [tab, setTab] = useState<"design" | "settings">("design");
   const [doctorOpen, setDoctorOpen] = useState(false);
-  const [quickOpen, setQuickOpen] = useState(true);
   const [conn, setConn] = useState<{ tiktok?: string; kick?: string; kickLive?: boolean }>({});
   const [connecting, setConnecting] = useState("");
   const [connError, setConnError] = useState("");
@@ -1437,34 +1436,6 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
           )}
         </div>
 
-        <div>
-          <button type="button" onClick={() => setQuickOpen((v) => !v)} aria-expanded={quickOpen}
-            className="tf-rowhead flex w-full items-center justify-between py-3 text-start text-[15px] font-black text-zinc-100">
-            <span className="flex items-center gap-3">
-              <span className="tf-icon" style={{ width: 36, height: 36, ["--h" as string]: 43 }} aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M13 2 4 14h6l-1 8 9-12h-6z" /></svg>
-              </span>
-              <span dir="ltr">Quick Actions</span>
-            </span>{chev(quickOpen)}
-          </button>
-          {quickOpen && (
-            <div className="card-in pb-3">
-              {([
-                [L("الأوفرلايز (Overlays)", "Overlays"), "widgets", "M3 5a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM9 20h6M12 16v4"],
-                [L("الإجراءات الذكية", "Smart actions"), "gift-video", "M13 2 4 14h6l-1 8 9-12h-6z"],
-                [L("أهداف البث", "Stream goals"), "goals", "M4 19 10 12l4 3 6-8M15 7h5v5"],
-              ] as [string, string, string][]).map(([label, id, path], qi) => (
-                <button key={id} type="button" onClick={() => go(id)}
-                  className="tf-quickrow flex w-full items-center gap-3 rounded-2xl px-2.5 py-2.5 text-start">
-                  {rowIcon(path, [199, 43, 160][qi])}
-                  <span className="flex-1 text-[14px] font-bold text-zinc-100">{label}</span>
-                  <span className="text-[16px] text-zinc-500" aria-hidden="true">{ar ? "‹" : "›"}</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
         <div className="grid grid-cols-2 gap-3">
           <section className="rounded-[24px] border border-white/10 bg-[#0d1622]/90 p-4" aria-label={L("الشبكة وسيرفر الربط", "Network and link server")}>
             <div className="flex items-center gap-2.5">
@@ -1514,32 +1485,6 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
             </div>
           </section>
         </div>
-
-        <section className="rounded-[24px] border border-white/10 bg-[#0d1622]/90 p-5" aria-label={L("إعداد الاتصال", "Connection setup")}>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h2 className="text-[17px] font-black">{L("إعداد الاتصال", "Connection setup")}</h2>
-            <span className="rounded-full border border-white/15 bg-white/[0.05] px-3 py-1 text-[10.5px] font-black tracking-wider text-zinc-300" dir="ltr">TIKTOK LIVE API</span>
-            <span className="ms-auto rounded-full border border-white/15 px-3 py-1.5 text-[11px] font-black text-zinc-200">{L("جاهز للربط", "Ready to link")}</span>
-          </div>
-          <div className="mt-4 flex items-center gap-3 rounded-[20px] border border-white/[0.08] bg-white/[0.03] p-3.5">
-            <div className="flex shrink-0" dir="ltr">
-              {([["T", "tiktok", L("ربط TikTok", "Link TikTok")], ["K", "kick", L("ربط Kick", "Link Kick")], ["@", "bio", L("صفحة البايو", "Bio page")]] as [string, string, string][]).map(([ch, id, label], i) => (
-                <button key={ch} type="button" aria-label={label}
-                  onClick={() => {
-                    if (id === "bio") { go("bio"); return; }
-                    const el = document.getElementById(`conn-input-${id}`);
-                    el?.scrollIntoView({ behavior: "smooth", block: "center" });
-                    window.setTimeout(() => el?.focus(), 450);
-                  }}
-                  className={`flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#0d1622] text-[14px] font-black shadow-[0_8px_22px_rgba(0,0,0,.45)] ${i === 2 ? "bg-gradient-to-br from-violet-400 to-purple-700 text-white" : i === 1 ? "bg-gradient-to-br from-emerald-300 to-green-600 text-white" : "bg-gradient-to-br from-zinc-50 to-zinc-300 text-zinc-800"} ${i > 0 ? "-ms-3" : ""}`}>{ch}</button>
-              ))}
-            </div>
-            <button type="button" onClick={() => go("desktop")}
-              className="tf-btn ms-auto h-11 shrink-0 rounded-full bg-gradient-to-l from-violet-600 via-purple-600 to-fuchsia-600 px-5 text-[13.5px] font-black text-white shadow-[0_12px_30px_rgba(124,58,237,.5),inset_0_1px_0_rgba(255,255,255,.35)]">
-              {L("حمّل تطبيق الكمبيوتر", "Download desktop app")}
-            </button>
-          </div>
-        </section>
 
         <section className="overflow-hidden rounded-[24px] border border-sky-400/20 p-5"
           style={{ background: "linear-gradient(160deg, #12283d 0%, #0a1626 55%, #070d18 100%)" }}
