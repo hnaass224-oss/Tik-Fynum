@@ -1325,6 +1325,43 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
   const [viewerFilter, setViewerFilter] = useState("all");
   const [viewerPlatform, setViewerPlatform] = useState("all");
   const [viewerEntryPlatform, setViewerEntryPlatform] = useState("kick");
+  const [roomTab, setRoomTab] = useState("all");
+  const [chatSearch, setChatSearch] = useState("");
+  const [chatDraft, setChatDraft] = useState("");
+  const [chatPlatform, setChatPlatform] = useState("kick");
+  const [noteDraft, setNoteDraft] = useState("");
+  const [notePriority, setNotePriority] = useState("normal");
+  const [testCoins, setTestCoins] = useState(0);
+  const [testTaps, setTestTaps] = useState(0);
+  const [heartBurst, setHeartBurst] = useState(0);
+  const [cameraOn, setCameraOn] = useState(false);
+  const [cameraError, setCameraError] = useState("");
+  const [roomStartedAt, setRoomStartedAt] = useState(0);
+  const [roomNow, setRoomNow] = useState(0);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const roomStartRef = useRef(0);
+  useEffect(() => {
+    if (page !== "live-room") {
+      streamRef.current?.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+      setCameraOn(false);
+      return;
+    }
+    if (!roomStartRef.current) roomStartRef.current = Date.now();
+    setRoomStartedAt(roomStartRef.current);
+    setRoomNow(Date.now());
+    let raf = 0;
+    let last = Date.now();
+    const tick = () => {
+      const now = Date.now();
+      if (now - last >= 1000) { last = now; setRoomNow(now); }
+      raf = window.requestAnimationFrame(tick);
+    };
+    raf = window.requestAnimationFrame(tick);
+    const t = window.setInterval(() => setRoomNow(Date.now()), 1000);
+    return () => { window.cancelAnimationFrame(raf); window.clearInterval(t); };
+  }, [page]);
   const [viewerSort, setViewerSort] = useState("newest");
   const [viewerDraft, setViewerDraft] = useState("");
   const [viewerTag, setViewerTag] = useState("viewer");
@@ -1335,7 +1372,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
   }, [page, kickCheckedAt, conn.kickLive, conn.kickInfo?.viewers]);
   // Kick section: refresh real channel state every 60s while open.
   useEffect(() => {
-    if ((page !== "kick" && page !== "live-viewers") || !isLinked("kick") || !data.kickUsername.trim()) return;
+    if ((page !== "kick" && page !== "live-viewers" && page !== "live-room") || !isLinked("kick") || !data.kickUsername.trim()) return;
     void refreshKick();
     const t = window.setInterval(() => void refreshKick(), 60000);
     return () => window.clearInterval(t);
@@ -1407,6 +1444,295 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
         style={{ filter: `drop-shadow(0 0 8px ${cfg.color})` }}><path d={ev.path} /></svg>
     </div>
   );
+
+  const roomPage = () => {
+    const kickLinked = isLinked("kick");
+    const tiktokLinked = isLinked("tiktok");
+    const live = Boolean(conn.kickLive);
+    const viewersNow = live && typeof conn.kickInfo?.viewers === "number" ? conn.kickInfo.viewers : 0;
+    type ChatEntry = { name: string; text: string; kind: string; platform: string; at: number };
+    type NoteEntry = { text: string; priority: string; done: boolean; at: number };
+    const chatEntries: ChatEntry[] = listOf("room-chat")
+      .map((x) => { try { return JSON.parse(x) as ChatEntry; } catch { return null; } })
+      .filter((x): x is ChatEntry => !!x && typeof x.text === "string");
+    const noteEntries: NoteEntry[] = listOf("room-notes")
+      .map((x) => { try { return JSON.parse(x) as NoteEntry; } catch { return null; } })
+      .filter((x): x is NoteEntry => !!x && typeof x.text === "string");
+    let aspect = "16:9";
+    try { aspect = (JSON.parse(listOf("room-settings")[0] ?? "{}") as { aspect?: string }).aspect === "9:16" ? "9:16" : "16:9"; } catch { /* default */ }
+    const elapsed = roomStartedAt ? Math.max(0, Math.floor((roomNow - roomStartedAt) / 1000)) : 0;
+    const timerText = `${String(Math.floor(elapsed / 3600)).padStart(2, "0")}:${String(Math.floor((elapsed % 3600) / 60)).padStart(2, "0")}:${String(elapsed % 60).padStart(2, "0")}`;
+    const chatSpeed = chatEntries.filter((e) => Date.now() - e.at < 60000).length;
+    const saveChat = (entries: ChatEntry[]) => setList("room-chat", entries.slice(0, 200).map((e) => JSON.stringify(e)));
+    const saveNotes = (entries: NoteEntry[]) => setList("room-notes", entries.slice(0, 100).map((e) => JSON.stringify(e)));
+    const sendChat = () => {
+      if (!chatDraft.trim()) return;
+      saveChat([{ name: session.name, text: chatDraft.trim().slice(0, 300), kind: chatDraft.includes("؟") || chatDraft.includes("?") ? "question" : "comment", platform: chatPlatform, at: Date.now() }, ...chatEntries]);
+      setChatDraft("");
+    };
+    const testGift = () => {
+      setTestCoins((c) => c + 100);
+      saveChat([{ name: L("مشاهد تجريبي", "Test viewer"), text: L("أرسل هدية ×100 عملة (تجريبي)", "Sent a gift ×100 coins (test)"), kind: "gift", platform: chatPlatform, at: Date.now() }, ...chatEntries]);
+    };
+    const testTap = () => { setTestTaps((t) => t + 10); setHeartBurst((b) => b + 1); };
+    const toggleCamera = async () => {
+      if (cameraOn) {
+        streamRef.current?.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+        setCameraOn(false);
+        return;
+      }
+      setCameraError("");
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        streamRef.current = stream;
+        setCameraOn(true);
+        window.setTimeout(() => { if (videoRef.current) videoRef.current.srcObject = stream; }, 60);
+      } catch {
+        setCameraError(L("المتصفح رفض إذن الكاميرا أو لا توجد كاميرا. فعّل الإذن من إعدادات المتصفح وحاول مجدداً.", "Camera permission was denied or no camera found. Allow it in browser settings and retry."));
+      }
+    };
+    const filteredChat = chatEntries.filter((e) => {
+      if (roomTab === "comments" && e.kind !== "comment") return false;
+      if ((roomTab === "gifts" || roomTab === "supporters") && e.kind !== "gift") return false;
+      if (roomTab === "questions" && e.kind !== "question") return false;
+      if (chatSearch.trim() && !`${e.name} ${e.text}`.toLowerCase().includes(chatSearch.trim().toLowerCase())) return false;
+      return true;
+    });
+    const checks = [
+      { label: L("قناة Kick مربوطة", "Kick channel linked"), ok: kickLinked, hint: kickLinked ? `@${data.kickUsername}` : L("اربطها من بطاقة الاتصال", "Link it from the connection card") },
+      { label: L("قناة TikTok مربوطة", "TikTok channel linked"), ok: tiktokLinked, hint: tiktokLinked ? `@${data.tiktokUsername}` : L("اربطها من بطاقة الاتصال", "Link it from the connection card") },
+      { label: L("حالة بث Kick", "Kick stream status"), ok: live, hint: live ? L("مباشر الآن", "Live now") : L("غير مباشر حالياً", "Offline right now") },
+      { label: L("الكاميرا المحلية", "Local camera"), ok: cameraOn, hint: cameraOn ? L("تعمل في المعاينة", "Running in preview") : L("شغّلها من إعدادات العرض", "Start it from display settings") },
+      { label: L("ملاحظات الجلسة جاهزة", "Session notes ready"), ok: noteEntries.length > 0, hint: noteEntries.length ? `${noteEntries.length}` : L("أضف خطة البث", "Add your stream plan") },
+      { label: L("عنوان بث Kick", "Kick stream title"), ok: Boolean(conn.kickInfo?.title), hint: conn.kickInfo?.title || L("يظهر عند البث", "Shows when live") },
+    ];
+    const score = Math.round((checks.filter((c) => c.ok).length / checks.length) * 100);
+    const counters = [
+      { label: L("عملات (تجريبي)", "Coins (test)"), value: testCoins, hue: 42, path: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 4v10M15 8.5c-.6-1-1.7-1.5-3-1.5-1.7 0-3 .9-3 2.2 0 3 6 1.8 6 4.6 0 1.3-1.3 2.2-3 2.2-1.3 0-2.4-.5-3-1.5" },
+      { label: L("تكبيس (تجريبي)", "Taps (test)"), value: testTaps, hue: 335, path: "M12 20.5S4 15.5 4 9.8A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8 2.8c0 5.7-8 10.7-8 10.7Z" },
+      { label: L("مشاهدون Kick", "Kick viewers"), value: viewersNow, hue: 110, path: "M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7Zm9.5 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" },
+      { label: L("سرعة الشات/دقيقة", "Chat speed/min"), value: chatSpeed, hue: 200, path: "M4 5h16v11H9l-5 4V5Zm4 4h8M8 12h5" },
+    ];
+    return (
+      <main className="tf-stagger space-y-4 pt-1">
+        <section className="tf-room-hero rounded-[28px] border border-rose-400/35 p-6" aria-label={L("غرفة المباشر", "Live room")}>
+          <div className="flex flex-wrap items-center gap-4">
+            <span className="tf-icon" style={{ width: 68, height: 68, ["--h" as string]: 345 }} aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="6" width="13" height="12" rx="3" /><path d="m16 10.5 5-3v9l-5-3" /></svg>
+            </span>
+            <div className="min-w-[220px] flex-1">
+              <h1 className="text-[30px] font-black italic tracking-tight sm:text-[36px]">{L("غرفة المباشر", "Live room")}</h1>
+              <p className="mt-1 text-[14px] leading-relaxed text-zinc-300">
+                {L("غرفة تحكم واحدة للمنصتين TikTok وKick — معاينة وكاميرا وشات وملاحظات وطبيب بث، كلها مجاناً.",
+                  "One control room for TikTok and Kick — preview, camera, chat, notes and stream doctor, all free.")}
+              </p>
+            </div>
+            <div className="text-center">
+              <p className="text-[11px] font-black text-zinc-400">{L("مؤقت الجلسة", "Session timer")}</p>
+              <p dir="ltr" className="tf-room-num text-[34px] font-black leading-none tabular-nums">{timerText}</p>
+              <span className="mt-2 inline-block rounded-full bg-rose-400 px-3.5 py-1.5 text-[11.5px] font-black text-black shadow-[0_0_26px_rgba(251,113,133,.55)]">{L("مجاني بالكامل", "Fully free")}</span>
+            </div>
+          </div>
+          <div className="mt-4 flex flex-wrap items-center gap-2 text-[12px] font-black">
+            <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 ${tiktokLinked ? "border-pink-400/50 bg-pink-500/15 text-pink-200" : "border-white/20 bg-white/[0.06] text-zinc-300"}`}>
+              <span className={`h-2 w-2 rounded-full ${tiktokLinked ? "bg-pink-400 tf-pulse-dot" : "bg-zinc-500"}`} aria-hidden="true" />
+              TikTok {tiktokLinked ? `@${data.tiktokUsername} ${L("مربوط", "linked")}` : L("غير مربوط", "not linked")}
+            </span>
+            <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 ${live ? "border-[#53FC18]/50 bg-[#53FC18]/15 text-[#a7f97e]" : kickLinked ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-300" : "border-white/20 bg-white/[0.06] text-zinc-300"}`}>
+              <span className={`h-2 w-2 rounded-full ${live ? "bg-red-400 tf-pulse-dot" : kickLinked ? "bg-emerald-400" : "bg-zinc-500"}`} aria-hidden="true" />
+              Kick {live ? L("مباشر الآن", "live now") : kickLinked ? `@${data.kickUsername} ${L("مربوط", "linked")}` : L("غير مربوط", "not linked")}
+            </span>
+            <button type="button" onClick={() => void checkConn("both")} className="rounded-full bg-white/10 px-3 py-1.5 text-zinc-100">{L("تحديث الحالة", "Refresh status")}</button>
+          </div>
+          <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {counters.map((c) => (
+              <div key={c.label} className="rounded-[22px] border border-white/10 bg-black/30 px-3 py-4 text-center">
+                <span className="tf-icon mx-auto" style={{ width: 40, height: 40, ["--h" as string]: c.hue }} aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={c.path} /></svg>
+                </span>
+                <p className="mt-2 text-[30px] font-black leading-none tabular-nums" dir="ltr">{c.value.toLocaleString("en-US")}</p>
+                <p className="mt-1.5 text-[12px] font-black text-zinc-300">{c.label}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <div className="grid gap-4 xl:grid-cols-[300px_1fr_340px]">
+          <section className="order-2 rounded-[26px] border border-white/10 bg-white/[0.03] p-5 xl:order-1" aria-label={L("إعدادات العرض والكاميرا", "Display and camera settings")}>
+            <h2 className="text-[18px] font-black">{L("إعدادات العرض والكاميرا", "Display & camera")}</h2>
+            <p className="mt-1 text-[12px] text-zinc-400">{L("إعدادات محفوظة في حسابك ومفتوحة مجاناً.", "Saved to your account, free.")}</p>
+            <p className="mt-4 text-[13px] font-black">{L("أبعاد المعاينة", "Preview aspect")}</p>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              {["16:9", "9:16"].map((a) => (
+                <button key={a} type="button" dir="ltr" aria-pressed={aspect === a}
+                  onClick={() => setList("room-settings", [JSON.stringify({ aspect: a })])}
+                  className={`rounded-2xl border px-3 py-3 font-black ${aspect === a ? "border-rose-400/70 bg-rose-500/15 text-rose-100" : "border-white/10 bg-black/25 text-zinc-300"}`}>{a}</button>
+              ))}
+            </div>
+            <button type="button" onClick={() => void toggleCamera()}
+              className={`tf-btn mt-4 w-full rounded-2xl px-4 py-3 font-black text-white ${cameraOn ? "bg-gradient-to-l from-rose-600 to-red-500" : "bg-gradient-to-l from-violet-600 to-sky-500"}`}>
+              {cameraOn ? L("إيقاف الكاميرا", "Stop camera") : L("تشغيل الكاميرا محلياً", "Start local camera")}
+            </button>
+            <p className="mt-2 text-[12px] leading-relaxed text-zinc-400">{L("الكاميرا تعمل محلياً في متصفحك بإذنك فقط، ولا تُرسل لأي مكان.", "The camera runs locally in your browser with your permission only; it is never sent anywhere.")}</p>
+            {cameraError && <p role="alert" className="mt-2 rounded-xl bg-red-500/15 px-3 py-2 text-[12px] font-bold text-red-200">{cameraError}</p>}
+            <div className="mt-5 space-y-2">
+              <button type="button" onClick={testGift} className="w-full rounded-2xl border border-amber-300/40 bg-amber-500/10 px-4 py-3 font-black text-amber-100">{L("تجربة هدية +100 عملة", "Test gift +100 coins")}</button>
+              <button type="button" onClick={testTap} className="w-full rounded-2xl border border-pink-300/40 bg-pink-500/10 px-4 py-3 font-black text-pink-100">{L("تجربة تكبيس +10", "Test taps +10")}</button>
+              <button type="button" onClick={() => { setTestCoins(0); setTestTaps(0); }} className="w-full rounded-2xl bg-white/10 px-4 py-2.5 text-[13px] font-bold text-zinc-200">{L("تصفير العدادات التجريبية", "Reset test counters")}</button>
+            </div>
+            <p className="mt-3 text-[12px] leading-relaxed text-zinc-400">{L("الهدايا والتكبيس الحقيقي من TikTok بانتظار الربط الرسمي؛ التجربة هنا موسومة تجريبية.", "Real TikTok gifts and taps await official linking; tests here are labeled as test.")}</p>
+          </section>
+
+          <section className="order-1 rounded-[26px] border border-white/10 bg-white/[0.03] p-4 xl:order-2" aria-label={L("المعاينة", "Preview")}>
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h2 className="text-[18px] font-black">{L("المعاينة", "Preview")}</h2>
+              <span className={`rounded-full px-3 py-1 text-[12px] font-black ${live ? "bg-red-500 text-white" : "bg-white/10 text-zinc-300"}`}>{live ? L("● مباشر على Kick", "● Live on Kick") : L("بانتظار البث", "Waiting to go live")}</span>
+            </div>
+            <div className={`relative mx-auto overflow-hidden rounded-[24px] border border-white/10 bg-black ${aspect === "9:16" ? "aspect-[9/16]" : "aspect-video w-full"}`}
+              style={aspect === "9:16" ? { width: "min(320px, 100%)" } : undefined}>
+              {cameraOn ? (
+                <video ref={videoRef} autoPlay playsInline muted className="h-full w-full object-cover" />
+              ) : (
+                <img src={coverImg} alt={L("غلاف المعاينة", "Preview cover")} className="h-full w-full object-cover opacity-90" />
+              )}
+              <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 bg-gradient-to-b from-black/70 to-transparent p-3">
+                <div className="min-w-0">
+                  <p className="truncate font-black text-white drop-shadow">{session.name}</p>
+                  <p className="truncate text-[12px] text-zinc-200">{conn.kickInfo?.title || L("عنوان البث يظهر هنا عند البث على Kick", "Stream title appears here when live on Kick")}</p>
+                </div>
+                <span dir="ltr" className="shrink-0 rounded-full bg-black/60 px-2.5 py-1 text-[12px] font-black tabular-nums text-white">{timerText}</span>
+              </div>
+              <div className="absolute inset-x-0 bottom-0 flex flex-wrap gap-1.5 bg-gradient-to-t from-black/75 to-transparent p-3 text-[11px] font-black text-white">
+                <span className="rounded-full bg-black/55 px-2.5 py-1">{L("مشاهدون Kick", "Kick viewers")} {viewersNow.toLocaleString("en-US")}</span>
+                <span className="rounded-full bg-black/55 px-2.5 py-1">{L("عملات", "Coins")} {testCoins.toLocaleString("en-US")}</span>
+                <span className="rounded-full bg-black/55 px-2.5 py-1">{L("تكبيس", "Taps")} {testTaps.toLocaleString("en-US")}</span>
+              </div>
+              {heartBurst > 0 && (
+                <div key={heartBurst} className="pointer-events-none absolute bottom-14 end-4 flex gap-1" aria-hidden="true">
+                  {[0, 1, 2, 3, 4].map((i) => (
+                    <svg key={i} className="tf-heart-float" style={{ animationDelay: `${i * 0.09}s` }} width="22" height="22" viewBox="0 0 24 24" fill="#f472b6"><path d="M12 20.5S4 15.5 4 9.8A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8 2.8c0 5.7-8 10.7-8 10.7Z" /></svg>
+                  ))}
+                </div>
+              )}
+            </div>
+            <p className="mt-3 text-center text-[12px] text-zinc-400">{cameraOn ? L("الكاميرا المحلية تعمل في المعاينة.", "Local camera is running in the preview.") : L("شغّل الكاميرا من إعدادات العرض لترى نفسك هنا، أو ابقَ على الغلاف.", "Start the camera from display settings to see yourself here, or stay on the cover.")}</p>
+          </section>
+
+          <section className="order-3 flex min-h-[480px] flex-col rounded-[26px] border border-white/10 bg-white/[0.03] p-5" aria-label={L("الشات المباشر", "Live chat")}>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-[18px] font-black">{L("الشات المباشر", "Live chat")}</h2>
+              <span className="rounded-full bg-white/10 px-2.5 py-1 text-[12px] font-black">{chatEntries.length} {L("رسالة", "messages")}</span>
+            </div>
+            <div className="mt-3 grid grid-cols-3 gap-2 text-center text-[11px] font-bold text-zinc-400">
+              <div className="rounded-xl bg-black/25 px-2 py-2"><p className="text-[16px] font-black text-white">{chatEntries.filter((e) => e.kind === "comment").length}</p>{L("تعليقات", "Comments")}</div>
+              <div className="rounded-xl bg-black/25 px-2 py-2"><p className="text-[16px] font-black text-white">{chatEntries.filter((e) => e.kind === "gift").length}</p>{L("هدايا", "Gifts")}</div>
+              <div className="rounded-xl bg-black/25 px-2 py-2"><p className="text-[16px] font-black text-white">{chatEntries.filter((e) => e.kind === "question").length}</p>{L("أسئلة", "Questions")}</div>
+            </div>
+            <input value={chatSearch} onChange={(e) => setChatSearch(e.target.value)} placeholder={L("ابحث في الشات…", "Search chat…")} aria-label={L("بحث في الشات", "Search chat")}
+              className="mt-3 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2.5 text-[14px] outline-none" />
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {[{ id: "all", label: L("الكل", "All") }, { id: "comments", label: L("تعليقات", "Comments") }, { id: "gifts", label: L("هدايا", "Gifts") }, { id: "supporters", label: L("داعمون", "Supporters") }, { id: "questions", label: L("أسئلة", "Questions") }].map((t) => (
+                <button key={t.id} type="button" onClick={() => setRoomTab(t.id)} aria-pressed={roomTab === t.id}
+                  className={`rounded-full px-3 py-1.5 text-[12px] font-black ${roomTab === t.id ? "bg-gradient-to-l from-rose-500 to-violet-500 text-white" : "bg-white/10 text-zinc-300"}`}>{t.label}</button>
+              ))}
+            </div>
+            <div className="mt-3 flex-1 space-y-2 overflow-y-auto pe-1" style={{ maxHeight: 380 }}>
+              {filteredChat.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-white/15 bg-black/20 p-5 text-center">
+                  <p className="font-black">{L("لا رسائل هنا بعد", "No messages here yet")}</p>
+                  <p className="mt-1 text-[12px] leading-relaxed text-zinc-400">{L("رسائل المنصتين الحقيقية تصل بعد الربط الرسمي. جرّب الإرسال المحلي أو تجربة الهدية لترى الشكل.", "Real messages from both platforms arrive after official linking. Try local sending or the test gift to see the shape.")}</p>
+                </div>
+              ) : filteredChat.map((e, i) => (
+                <div key={`${e.at}-${i}`} className="rounded-2xl border border-white/10 bg-black/25 p-3">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-sky-500 text-[12px] font-black text-white">{e.name.slice(0, 1)}</span>
+                    <p className="min-w-0 flex-1 truncate text-[14px] font-black">{e.name}</p>
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-black ${e.platform === "kick" ? "bg-emerald-500/20 text-emerald-200" : "bg-pink-500/20 text-pink-200"}`}>{e.platform === "kick" ? "Kick" : "TikTok"}</span>
+                    {e.kind === "gift" && <span className="shrink-0 rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-black text-amber-200">{L("هدية", "Gift")}</span>}
+                    {e.kind === "question" && <span className="shrink-0 rounded-full bg-sky-500/20 px-2 py-0.5 text-[10px] font-black text-sky-200">{L("سؤال", "Question")}</span>}
+                  </div>
+                  <p className="mt-1.5 text-[14px] leading-relaxed text-zinc-200">{e.text}</p>
+                </div>
+              ))}
+            </div>
+            <div className="mt-3 flex gap-1.5">
+              {[{ id: "kick", label: "Kick" }, { id: "tiktok", label: "TikTok" }].map((p) => (
+                <button key={p.id} type="button" onClick={() => setChatPlatform(p.id)} aria-pressed={chatPlatform === p.id}
+                  className={`rounded-full px-3 py-1 text-[11px] font-black ${chatPlatform === p.id ? (p.id === "kick" ? "bg-emerald-500 text-black" : "bg-pink-500 text-white") : "bg-white/10 text-zinc-300"}`}>{p.label}</button>
+              ))}
+            </div>
+            <form className="mt-2 flex gap-2" onSubmit={(e) => { e.preventDefault(); sendChat(); }}>
+              <input value={chatDraft} onChange={(e) => setChatDraft(e.target.value)} placeholder={L("اكتب رسالة محلية…", "Write a local message…")} aria-label={L("رسالة الشات", "Chat message")}
+                className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/30 px-3 py-2.5 text-[14px] outline-none" />
+              <button type="submit" className="shrink-0 rounded-xl bg-gradient-to-l from-rose-500 to-violet-500 px-4 py-2.5 font-black text-white">{L("إرسال", "Send")}</button>
+            </form>
+          </section>
+        </div>
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          <section className="rounded-[26px] border border-white/10 bg-white/[0.03] p-5" aria-label={L("ملاحظات وتذكيرات الجلسة", "Session notes and reminders")}>
+            <h2 className="text-[18px] font-black">{L("ملاحظات وتذكيرات الجلسة", "Session notes & reminders")}</h2>
+            <p className="mt-1 text-[12px] text-zinc-400">{L("محفوظة في حسابك مع أولوية لكل ملاحظة.", "Saved to your account with a priority per note.")}</p>
+            <form className="mt-3 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (!noteDraft.trim()) return; saveNotes([{ text: noteDraft.trim().slice(0, 200), priority: notePriority, done: false, at: Date.now() }, ...noteEntries]); setNoteDraft(""); }}>
+              <input value={noteDraft} onChange={(e) => setNoteDraft(e.target.value)} placeholder={L("مثال: رحّب بالداعمين كل 10 دقائق", "e.g. Greet supporters every 10 minutes")} aria-label={L("ملاحظة جديدة", "New note")}
+                className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/30 px-3 py-2.5 text-[14px] outline-none" />
+              <select value={notePriority} onChange={(e) => setNotePriority(e.target.value)} aria-label={L("الأولوية", "Priority")}
+                className="rounded-xl border border-white/10 bg-black/30 px-3 py-2.5 text-[14px] font-bold">
+                <option value="high">{L("أولوية عالية", "High priority")}</option>
+                <option value="normal">{L("عادية", "Normal")}</option>
+                <option value="low">{L("منخفضة", "Low")}</option>
+              </select>
+              <button type="submit" className="rounded-xl bg-gradient-to-l from-amber-500 to-rose-500 px-4 py-2.5 font-black text-white">{L("أضف", "Add")}</button>
+            </form>
+            <div className="mt-3 space-y-2">
+              {noteEntries.length === 0 ? (
+                <p className="rounded-2xl border border-dashed border-white/15 bg-black/20 p-4 text-center text-[14px] text-zinc-400">{L("لا ملاحظات بعد — اكتب خطة بثك هنا.", "No notes yet — write your stream plan here.")}</p>
+              ) : noteEntries.map((n, i) => (
+                <div key={`${n.at}-${i}`} className="flex items-center gap-2 rounded-2xl border border-white/10 bg-black/25 p-3">
+                  <button type="button" aria-label={n.done ? L("إلغاء الإنجاز", "Mark not done") : L("إنجاز الملاحظة", "Mark note done")}
+                    onClick={() => saveNotes(noteEntries.map((x, xi) => xi === i ? { ...x, done: !x.done } : x))}
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border font-black ${n.done ? "border-emerald-400 bg-emerald-500/25 text-emerald-200" : "border-white/25 text-transparent"}`}>✓</button>
+                  <p className={`min-w-0 flex-1 text-[14px] font-bold ${n.done ? "text-zinc-500 line-through" : ""}`}>{n.text}</p>
+                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-black ${n.priority === "high" ? "bg-red-500/25 text-red-200" : n.priority === "low" ? "bg-sky-500/20 text-sky-200" : "bg-amber-500/20 text-amber-200"}`}>
+                    {n.priority === "high" ? L("عالية", "High") : n.priority === "low" ? L("منخفضة", "Low") : L("عادية", "Normal")}
+                  </span>
+                  <button type="button" aria-label={L("حذف الملاحظة", "Delete note")} onClick={() => saveNotes(noteEntries.filter((_, xi) => xi !== i))}
+                    className="shrink-0 rounded-full bg-white/10 px-2.5 py-1 text-[12px] font-bold text-zinc-300">{L("حذف", "Delete")}</button>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="rounded-[26px] border border-white/10 bg-white/[0.03] p-5" aria-label={L("طبيب البث", "Stream doctor")}>
+            <div className="flex items-center gap-4">
+              <div className="relative h-24 w-24 shrink-0">
+                <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90" aria-hidden="true">
+                  <circle cx="50" cy="50" r="42" fill="none" stroke="rgba(255,255,255,.1)" strokeWidth="10" />
+                  <circle cx="50" cy="50" r="42" fill="none" stroke="url(#tfRoomGrad)" strokeWidth="10" strokeLinecap="round" strokeDasharray={`${(score / 100) * 264} 264`} />
+                  <defs><linearGradient id="tfRoomGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#fb7185" /><stop offset="100%" stopColor="#a78bfa" /></linearGradient></defs>
+                </svg>
+                <p className="absolute inset-0 flex items-center justify-center text-[22px] font-black">{score}٪</p>
+              </div>
+              <div>
+                <h2 className="text-[18px] font-black">{L("طبيب البث", "Stream doctor")}</h2>
+                <p className="mt-1 text-[13px] leading-relaxed text-zinc-400">{L("نتيجة جاهزية حقيقية من إعداداتك الحالية — كل فحص محسوب من حالة فعلية.", "A real readiness score from your current setup — every check is computed from actual state.")}</p>
+              </div>
+            </div>
+            <div className="mt-4 space-y-2">
+              {checks.map((c) => (
+                <div key={c.label} className="flex items-center gap-3 rounded-2xl border border-white/10 bg-black/25 px-3 py-2.5">
+                  <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-black ${c.ok ? "bg-emerald-500/25 text-emerald-200" : "bg-amber-500/20 text-amber-200"}`} aria-hidden="true">{c.ok ? "✓" : "!"}</span>
+                  <p className="min-w-0 flex-1 text-[14px] font-bold">{c.label}</p>
+                  <p className="max-w-[45%] shrink-0 truncate text-[12px] text-zinc-400">{c.hint}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+      </main>
+    );
+  };
 
   const kickPage = () => {
     const cfg = kickCfgOf();
@@ -2648,7 +2974,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
               <span className="flex h-10 w-10 items-center justify-center rounded-full bg-sky-400/20 text-[15px] font-black text-sky-300" title={session.email}>{session.name.slice(0, 1)}</span>
             </div>
           </div>
-          {page === "home" ? homePage() : page === "kick" ? kickPage() : page === "live-viewers" ? viewersPage() : page === "goals" ? goalsPage() : page === "leaderboards" ? leaderboardsPage() : page === "games" || page === "games-store" ? gamesPage(current) : toolPage(current)}
+          {page === "home" ? homePage() : page === "live-room" ? roomPage() : page === "kick" ? kickPage() : page === "live-viewers" ? viewersPage() : page === "goals" ? goalsPage() : page === "leaderboards" ? leaderboardsPage() : page === "games" || page === "games-store" ? gamesPage(current) : toolPage(current)}
           
         </div>
       </div>
