@@ -1347,6 +1347,15 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
   const [smartDraft, setSmartDraft] = useState("");
   const [smartEvery, setSmartEvery] = useState(15);
   const [smartPlatform, setSmartPlatform] = useState("kick");
+  const [songQuery, setSongQuery] = useState("");
+  const [songBy, setSongBy] = useState("");
+  const [songPlatform, setSongPlatform] = useState("tiktok");
+  const [songMsg, setSongMsg] = useState("");
+  const [songPlaying, setSongPlaying] = useState(true);
+  const [songBlockDraft, setSongBlockDraft] = useState("");
+  const ytRef = useRef<HTMLIFrameElement | null>(null);
+  const [songResults, setSongResults] = useState<{ videoId: string; title: string }[]>([]);
+  const [songRole, setSongRole] = useState("everyone");
   const prevKickLiveRef = useRef<boolean | null>(null);
   const smartFiredRef = useRef<Record<number, number>>({});
   const [summaryResetArm, setSummaryResetArm] = useState(false);
@@ -1554,6 +1563,29 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conn.kickLive]);
 
+  // Song requests: auto-advance when the YouTube video ends.
+  useEffect(() => {
+    if (page !== "song-requests") return;
+    const onMsg = (e: MessageEvent) => {
+      if (e.origin !== "https://www.youtube.com") return;
+      if (e.source !== ytRef.current?.contentWindow) return;
+      if (typeof e.data !== "string") return;
+      try {
+        const d = JSON.parse(e.data) as { event?: string; info?: number };
+        if (d.event === "onStateChange" && d.info === 0) {
+          const q = listOf("song-queue");
+          if (q.length > 0) setList("song-queue", q.slice(1));
+        }
+      } catch { /* ignore */ }
+    };
+    window.addEventListener("message", onMsg);
+    const t = window.setInterval(() => {
+      ytRef.current?.contentWindow?.postMessage(JSON.stringify({ event: "listening" }), "*");
+    }, 2000);
+    return () => { window.removeEventListener("message", onMsg); window.clearInterval(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, data.toolTexts]);
+
   // ===== Kick section (rebuilt) =====
   type KickCfg = { chat: boolean; follows: boolean; subs: boolean; gifts: boolean; minKicks: number;
     giftAction: string; viewersWidget: boolean; showTitle: boolean; sound: boolean; volume: number;
@@ -1619,6 +1651,330 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
         style={{ filter: `drop-shadow(0 0 8px ${cfg.color})` }}><path d={ev.path} /></svg>
     </div>
   );
+
+  const songPage = () => {
+    type SongCfg = { volume: number; design: number; color: string; perUser: number; skipVotes: number;
+      permEveryone: boolean; permFollowers: boolean; permSubs: boolean; permMods: boolean;
+      cmdSr: boolean; cmdSkip: boolean; cmdQueue: boolean; cmdSong: boolean };
+    const cfg0: SongCfg = { volume: 70, design: 0, color: "#A78BFA", perUser: 3, skipVotes: 3,
+      permEveryone: true, permFollowers: true, permSubs: true, permMods: true,
+      cmdSr: true, cmdSkip: true, cmdQueue: true, cmdSong: true };
+    let cfg = cfg0;
+    try { cfg = { ...cfg0, ...JSON.parse(listOf("song-settings")[0] ?? "{}") }; } catch { /* defaults */ }
+    const setCfg = (part: Partial<SongCfg>) =>
+      setList("song-settings", [JSON.stringify({ ...cfg, ...part })]);
+    type SongEntry = { id: number; videoId: string; title: string; by: string; platform: string; votes: number };
+    const queue: SongEntry[] = listOf("song-queue")
+      .map((x) => { try { return JSON.parse(x) as SongEntry; } catch { return null; } })
+      .filter((x): x is SongEntry => !!x && typeof x.title === "string");
+    const saveQueue = (entries: SongEntry[]) =>
+      setList("song-queue", entries.slice(0, 30).map((e) => JSON.stringify(e)));
+    const blocklist = listOf("song-block");
+    const current = queue[0];
+    const ytCmd = (func: string, args: unknown[] = []) => {
+      ytRef.current?.contentWindow?.postMessage(
+        JSON.stringify({ event: "command", func, args }), "*");
+    };
+    const extractId = (input: string): string | null => {
+      const t = input.trim();
+      const m = t.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{6,20})/);
+      if (m?.[1]) return m[1];
+      if (/^[A-Za-z0-9_-]{11}$/.test(t)) return t;
+      return null;
+    };
+    const roleAllowed = songRole === "everyone" ? cfg.permEveryone
+      : songRole === "follower" ? cfg.permFollowers
+      : songRole === "sub" ? cfg.permSubs : cfg.permMods;
+    const addEntry = (videoId: string, title: string): boolean => {
+      const by = songBy.trim() || session.name;
+      if (!cfg.cmdSr && songRole !== "mod") {
+        setSongMsg(L("أمر طلب الأغاني !sr معطّل حالياً.", "The !sr request command is currently disabled.")); return false;
+      }
+      if (!roleAllowed) {
+        setSongMsg(L("صلاحيات الطلب لا تسمح لهذه الفئة حالياً.", "Request permissions do not allow this group right now.")); return false;
+      }
+      if (blocklist.some((b) => b.toLowerCase() === by.toLowerCase())) {
+        setSongMsg(L("هذا المستخدم في قائمة الحظر.", "This user is on the blocklist.")); return false;
+      }
+      const mine = queue.filter((q) => q.by.toLowerCase() === by.toLowerCase()).length;
+      if (mine >= cfg.perUser) {
+        setSongMsg(L(`وصل ${by} لحد ${cfg.perUser} طلبات في القائمة.`, `${by} reached the limit of ${cfg.perUser} queued requests.`)); return false;
+      }
+      saveQueue([...queue, { id: Date.now(), videoId, title: title.slice(0, 140), by: by.slice(0, 60), platform: songPlatform, votes: 0 }]);
+      setSongMsg(L("انضاف الطلب للقائمة ✓", "Request added to the queue ✓"));
+      return true;
+    };
+    const searchSongs = async () => {
+      const q = songQuery.trim();
+      if (!q) return;
+      const id = extractId(q);
+      if (id) { void addSong(); return; }
+      setSongMsg(L("عم نبحث على YouTube…", "Searching YouTube…"));
+      try {
+        const r = await api.youtubeSearch({ sessionToken: session.token, query: q });
+        setSongResults(r.results);
+        setSongMsg(r.results.length ? L("اختر أغنية من النتائج:", "Pick a song from the results:")
+          : L("ما لقينا نتائج، جرّب كلمات ثانية.", "No results, try different words."));
+      } catch {
+        setSongMsg(L("صار خطأ بالبحث، جرّب مرة ثانية.", "Search error, try again."));
+      }
+    };
+    const addSong = async () => {
+      const by = songBy.trim() || session.name;
+      if (blocklist.some((b) => b.toLowerCase() === by.toLowerCase())) {
+        setSongMsg(L("هذا المستخدم في قائمة الحظر.", "This user is on the blocklist.")); return;
+      }
+      const mine = queue.filter((q) => q.by.toLowerCase() === by.toLowerCase()).length;
+      if (mine >= cfg.perUser) {
+        setSongMsg(L(`وصل ${by} لحد ${cfg.perUser} طلبات في القائمة.`, `${by} reached the limit of ${cfg.perUser} queued requests.`)); return;
+      }
+      const videoId = extractId(songQuery);
+      if (!videoId) {
+        setSongMsg(L("الصق رابط YouTube أو معرّف الفيديو، أو ابحث ثم الصق الرابط.", "Paste a YouTube link or video id, or search then paste the link.")); return;
+      }
+      setSongMsg(L("عم نتحقق من الفيديو…", "Checking the video…"));
+      try {
+        const info = await api.youtubeInfo({ sessionToken: session.token, videoId });
+        if (info.error || !info.title) {
+          setSongMsg(L("ما لقينا هالفيديو على YouTube.", "We could not find that video on YouTube.")); return;
+        }
+        if (addEntry(videoId, info.title)) setSongQuery("");
+      } catch {
+        setSongMsg(L("صار خطأ بالاتصال، جرّب مرة ثانية.", "Connection error, try again."));
+      }
+    };
+    const skipCurrent = () => { saveQueue(queue.slice(1)); setSongPlaying(true); };
+    const voteSkip = () => {
+      if (!current) return;
+      const votes = current.votes + 1;
+      if (votes >= cfg.skipVotes) { skipCurrent(); return; }
+      saveQueue(queue.map((q, i) => i === 0 ? { ...q, votes } : q));
+    };
+    const toggle = (label: string, on: boolean, flip: () => void) => (
+      <button type="button" onClick={flip} aria-pressed={on}
+        className="flex w-full items-center justify-between gap-3 rounded-2xl border border-white/10 bg-black/25 px-4 py-3 text-start">
+        <span className="text-[14px] font-bold">{label}</span>
+        <span className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${on ? "bg-gradient-to-l from-violet-500 to-fuchsia-500" : "bg-white/15"}`} aria-hidden="true">
+          <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${on ? "start-6" : "start-1"}`} />
+        </span>
+      </button>
+    );
+    const commands: [string, string, string, boolean, () => void][] = [
+      ["!sr <رابط>", "طلب أغنية", "Request a song", cfg.cmdSr, () => setCfg({ cmdSr: !cfg.cmdSr })],
+      ["!skip", "تصويت لتخطي الأغنية الحالية", "Vote to skip the current song", cfg.cmdSkip, () => setCfg({ cmdSkip: !cfg.cmdSkip })],
+      ["!queue", "عرض قائمة الانتظار", "Show the queue", cfg.cmdQueue, () => setCfg({ cmdQueue: !cfg.cmdQueue })],
+      ["!song", "الأغنية الحالية", "Current song", cfg.cmdSong, () => setCfg({ cmdSong: !cfg.cmdSong })],
+    ];
+    return (
+      <main className="tf-stagger space-y-4 pt-1">
+        <section className="tf-song-hero rounded-[28px] border border-violet-300/35 p-6" aria-label={L("طلبات أغاني", "Song requests")}>
+          <div className="flex flex-wrap items-center gap-4">
+            <span className="tf-icon" style={{ width: 68, height: 68, ["--h" as string]: 265 }} aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18V5l10-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM19 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" /></svg>
+            </span>
+            <div className="min-w-[220px] flex-1">
+              <h1 className="text-[30px] font-black italic tracking-tight sm:text-[36px]">{L("طلبات أغاني", "Song requests")}</h1>
+              <p className="mt-1 text-[14px] leading-relaxed text-zinc-300">
+                {L("مشغل YouTube حقيقي وقائمة انتظار لطلبات جمهور TikTok وKick، مع تصويت تخطٍّ وصلاحيات وأوامر شات — كل شي مجاني ومحفوظ.",
+                  "A real YouTube player and queue for your TikTok and Kick audience requests, with skip voting, permissions and chat commands — all free and saved.")}
+              </p>
+            </div>
+            <span className="rounded-full bg-violet-400 px-3.5 py-1.5 text-[11.5px] font-black text-black shadow-[0_0_26px_rgba(167,139,250,.55)]">{L("مجاني بالكامل", "Fully free")}</span>
+          </div>
+        </section>
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          <section className="rounded-[26px] border border-white/10 bg-white/[0.03] p-5" aria-label={L("المشغل الحالي", "Now playing")}>
+            <h2 className="text-[19px] font-black">{L("التشغيل الحالي", "Now playing")}</h2>
+            {current ? (
+              <>
+                <div className="mt-3 overflow-hidden rounded-[20px] border border-violet-300/30 bg-black shadow-[0_20px_50px_rgba(0,0,0,.5),0_0_36px_rgba(167,139,250,.25)]">
+                  <iframe ref={ytRef} key={current.videoId} title={current.title}
+                    onLoad={() => { ytCmd("setVolume", [cfg.volume]); window.setTimeout(() => ytCmd("setVolume", [cfg.volume]), 1200); }}
+                    src={`https://www.youtube.com/embed/${current.videoId}?enablejsapi=1&autoplay=1&rel=0`}
+                    className="aspect-video w-full" allow="autoplay; encrypted-media" allowFullScreen />
+                </div>
+                <p className="mt-3 text-[16px] font-black leading-relaxed">{current.title}</p>
+                <p className="mt-1 text-[12px] font-bold text-zinc-400">
+                  {L("طلبها", "Requested by")} {current.by} • {current.platform === "kick" ? "Kick" : "TikTok"} • {L("أصوات التخطي", "Skip votes")} {current.votes}/{cfg.skipVotes}
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button type="button" onClick={() => { ytCmd(songPlaying ? "pauseVideo" : "playVideo"); setSongPlaying(!songPlaying); }}
+                    className="tf-btn rounded-2xl bg-gradient-to-l from-violet-500 to-fuchsia-500 px-5 py-3 font-black text-white">
+                    {songPlaying ? L("إيقاف مؤقت", "Pause") : L("تشغيل", "Play")}
+                  </button>
+                  <button type="button" onClick={skipCurrent} className="rounded-2xl bg-white/10 px-5 py-3 font-black text-zinc-100">{L("تخطي", "Skip")}</button>
+                  <button type="button" onClick={voteSkip} disabled={!cfg.cmdSkip} className="rounded-2xl bg-white/10 px-5 py-3 font-black text-zinc-100 disabled:opacity-40">{L("تصويت تخطٍّ", "Vote skip")} ({current.votes}/{cfg.skipVotes})</button>
+                </div>
+              </>
+            ) : (
+              <p className="mt-3 rounded-2xl border border-dashed border-white/15 bg-black/20 p-5 text-center text-[14px] text-zinc-400">
+                {L("لا أغنية تعمل الآن — أضف أول طلب من الأسفل وسيبدأ التشغيل فوراً.", "Nothing playing — add the first request below and playback starts instantly.")}
+              </p>
+            )}
+            <label className="mt-4 block text-[13px] font-bold">
+              {L("الصوت", "Volume")}: {cfg.volume}
+              <input type="range" min={0} max={100} value={cfg.volume} aria-label={L("صوت المشغل", "Player volume")}
+                onChange={(e) => { const v = Number(e.target.value); setCfg({ volume: v }); ytCmd("setVolume", [v]); }}
+                className="mt-1 w-full accent-violet-400" />
+            </label>
+            <form className="mt-4 space-y-2" onSubmit={(e) => { e.preventDefault(); void searchSongs(); }}>
+              <div className="flex gap-2">
+                <input maxLength={120} value={songQuery} onChange={(e) => setSongQuery(e.target.value)}
+                  placeholder={L("ابحث أو الصق رابط YouTube…", "Search or paste a YouTube link…")} aria-label={L("بحث YouTube أو رابط", "YouTube search or link")}
+                  className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/30 px-3 py-2.5 text-[14px] outline-none" />
+                <button type="submit" className="shrink-0 rounded-xl bg-white/10 px-4 py-2.5 font-black text-zinc-100">{L("بحث YouTube", "Search YouTube")}</button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <input value={songBy} onChange={(e) => setSongBy(e.target.value)} placeholder={L("اسم الطالب", "Requester name")} aria-label={L("اسم الطالب", "Requester name")}
+                  className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/30 px-3 py-2.5 text-[14px] outline-none" />
+                <select value={songPlatform} onChange={(e) => setSongPlatform(e.target.value)} aria-label={L("المنصة", "Platform")}
+                  className="rounded-xl border border-white/10 bg-black/30 px-3 py-2.5 text-[14px] font-bold">
+                  <option value="tiktok">TikTok</option>
+                  <option value="kick">Kick</option>
+                </select>
+                <select value={songRole} onChange={(e) => setSongRole(e.target.value)} aria-label={L("فئة الطالب", "Requester group")}
+                  className="rounded-xl border border-white/10 bg-black/30 px-3 py-2.5 text-[14px] font-bold">
+                  <option value="everyone">{L("مشاهد", "Viewer")}</option>
+                  <option value="follower">{L("متابع", "Follower")}</option>
+                  <option value="sub">{L("مشترك", "Subscriber")}</option>
+                  <option value="mod">{L("مشرف", "Moderator")}</option>
+                </select>
+                <button type="button" onClick={() => void addSong()} className="rounded-xl bg-gradient-to-l from-violet-500 to-fuchsia-500 px-4 py-2.5 font-black text-white">{L("إضافة طلب", "Add request")}</button>
+              </div>
+              {songMsg && <p role="status" className="text-[13px] font-bold text-violet-200">{songMsg}</p>}
+              {songResults.length > 0 && (
+                <div className="space-y-1.5">
+                  {songResults.map((r) => (
+                    <div key={r.videoId} className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2">
+                      <p className="min-w-0 flex-1 truncate text-[13px] font-bold">{r.title}</p>
+                      <button type="button" aria-label={`${L("إضافة", "Add")} ${r.title}`}
+                        onClick={() => { if (addEntry(r.videoId, r.title)) setSongResults([]); }}
+                        className="shrink-0 rounded-full bg-violet-500/25 px-3 py-1.5 text-[11px] font-black text-violet-100">{L("إضافة", "Add")}</button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </form>
+          </section>
+
+          <section className="rounded-[26px] border border-white/10 bg-white/[0.03] p-5" aria-label={L("قائمة الانتظار", "Queue")}>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-[19px] font-black">{L("قائمة الانتظار", "Queue")} ({queue.length})</h2>
+              {queue.length > 0 && (
+                <button type="button" onClick={() => saveQueue([])} className="rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-black text-zinc-300">{L("مسح القائمة", "Clear queue")}</button>
+              )}
+            </div>
+            <div className="mt-3 space-y-2 overflow-y-auto pe-1" style={{ maxHeight: 460 }}>
+              {queue.length === 0 ? (
+                <p className="rounded-2xl border border-dashed border-white/15 bg-black/20 p-4 text-center text-[13px] text-zinc-400">{L("القائمة فارغة — طلبات الجمهور تظهر هنا.", "Queue is empty — audience requests appear here.")}</p>
+              ) : queue.map((q, i) => (
+                <div key={q.id} className={`flex items-center gap-3 rounded-2xl border p-3 ${i === 0 ? "border-violet-300/50 bg-violet-500/12" : "border-white/10 bg-black/25"}`}>
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 text-[14px] font-black text-white" aria-hidden="true">{i + 1}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[14px] font-bold">{q.title}</p>
+                    <p className="text-[11px] font-bold text-zinc-400">{q.by} • {q.platform === "kick" ? "Kick" : "TikTok"}{i === 0 ? ` • ${L("تعمل الآن", "Now playing")}` : ""}</p>
+                  </div>
+                  <button type="button" aria-label={`${L("حذف", "Remove")} ${q.title}`}
+                    onClick={() => saveQueue(queue.filter((x) => x.id !== q.id))}
+                    className="shrink-0 rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-black text-zinc-300">{L("حذف", "Remove")}</button>
+                </div>
+              ))}
+            </div>
+            <h3 className="mt-5 text-[16px] font-black">{L("ودجت المشغل الشفاف", "Transparent player widget")}</h3>
+            {linkRow("song-player")}
+            <p className="mt-3 text-[13px] font-bold text-zinc-300">{L("مكتبة التصاميم", "Design library")}</p>
+            <div className="mt-1.5 grid grid-cols-4 gap-2">
+              {[0, 1, 2, 3].map((d) => (
+                <button key={d} type="button" aria-pressed={cfg.design === d} aria-label={`${L("تصميم", "Design")} ${d + 1}`}
+                  onClick={() => setCfg({ design: d })}
+                  className="flex h-14 items-center justify-center border-2 px-2 text-[11px] font-black text-white"
+                  style={{ borderRadius: [16, 999, 6, 26][d], borderColor: cfg.design === d ? "#fff" : cfg.color,
+                    background: d === 1 ? `linear-gradient(135deg, ${cfg.color}55, rgba(0,0,0,.6))` : d === 3 ? `linear-gradient(160deg, rgba(255,255,255,.16), ${cfg.color}33)` : "rgba(0,0,0,.45)" }}>
+                  {L("الآن يعزف", "Now playing")}
+                </button>
+              ))}
+            </div>
+            <label className="mt-3 flex items-center gap-2 text-[13px] font-bold">
+              {L("لون الودجت", "Widget color")}
+              <input type="color" value={cfg.color} aria-label={L("لون ودجت المشغل", "Player widget color")}
+                onChange={(e) => setCfg({ color: e.target.value })} className="h-10 w-14 cursor-pointer rounded-xl bg-transparent" />
+            </label>
+          </section>
+        </div>
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          <section className="rounded-[26px] border border-white/10 bg-white/[0.03] p-5" aria-label={L("الحدود والصلاحيات والحظر", "Limits, permissions and blocklist")}>
+            <h2 className="text-[19px] font-black">{L("الحدود والصلاحيات", "Limits & permissions")}</h2>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <label className="text-[13px] font-bold">
+                {L("حد الطلبات لكل مستخدم", "Requests per user")}
+                <input type="number" min={1} max={10} value={cfg.perUser} aria-label={L("حد الطلبات لكل مستخدم", "Requests per user")}
+                  onChange={(e) => setCfg({ perUser: Math.max(1, Math.min(10, Number(e.target.value) || 1)) })}
+                  className="mt-1 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2.5 text-center text-[15px] outline-none" />
+              </label>
+              <label className="text-[13px] font-bold">
+                {L("أصوات التخطي المطلوبة", "Skip votes needed")}
+                <input type="number" min={1} max={20} value={cfg.skipVotes} aria-label={L("أصوات التخطي المطلوبة", "Skip votes needed")}
+                  onChange={(e) => setCfg({ skipVotes: Math.max(1, Math.min(20, Number(e.target.value) || 1)) })}
+                  className="mt-1 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2.5 text-center text-[15px] outline-none" />
+              </label>
+            </div>
+            <div className="mt-3 space-y-2">
+              {toggle(L("الكل يطلب أغاني", "Everyone can request"), cfg.permEveryone, () => setCfg({ permEveryone: !cfg.permEveryone }))}
+              {toggle(L("المتابعون يطلبون", "Followers can request"), cfg.permFollowers, () => setCfg({ permFollowers: !cfg.permFollowers }))}
+              {toggle(L("المشتركون يطلبون", "Subscribers can request"), cfg.permSubs, () => setCfg({ permSubs: !cfg.permSubs }))}
+              {toggle(L("المشرفون يطلبون ويتخطون", "Moderators can request & skip"), cfg.permMods, () => setCfg({ permMods: !cfg.permMods }))}
+            </div>
+            <h3 className="mt-5 text-[16px] font-black">{L("قائمة الحظر", "Blocklist")}</h3>
+            <form className="mt-2 flex gap-2" onSubmit={(e) => {
+              e.preventDefault();
+              const name = songBlockDraft.trim().slice(0, 60);
+              if (!name || blocklist.some((b) => b.toLowerCase() === name.toLowerCase())) return;
+              setList("song-block", [name, ...blocklist].slice(0, 30));
+              setSongBlockDraft("");
+            }}>
+              <input value={songBlockDraft} onChange={(e) => setSongBlockDraft(e.target.value)} placeholder={L("اسم مستخدم للحظر", "Username to block")} aria-label={L("اسم مستخدم للحظر", "Username to block")}
+                className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/30 px-3 py-2.5 text-[14px] outline-none" />
+              <button type="submit" className="rounded-xl bg-rose-500/85 px-4 py-2.5 font-black text-white">{L("حظر", "Block")}</button>
+            </form>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {blocklist.length === 0
+                ? <p className="text-[12px] text-zinc-500">{L("لا محظورين بعد.", "Nobody blocked yet.")}</p>
+                : blocklist.map((b) => (
+                  <span key={b} className="flex items-center gap-1.5 rounded-full bg-rose-500/15 px-3 py-1.5 text-[12px] font-black text-rose-200">
+                    {b}
+                    <button type="button" aria-label={`${L("إلغاء حظر", "Unblock")} ${b}`}
+                      onClick={() => setList("song-block", blocklist.filter((x) => x !== b))}
+                      className="text-rose-300">×</button>
+                  </span>
+                ))}
+            </div>
+          </section>
+
+          <section className="rounded-[26px] border border-white/10 bg-white/[0.03] p-5" aria-label={L("أوامر الشات", "Chat commands")}>
+            <h2 className="text-[19px] font-black">{L("أوامر تعليقات الشات", "Chat comment commands")}</h2>
+            <p className="mt-1 text-[12px] leading-relaxed text-zinc-400">{L("فعّل أو عطّل كل أمر؛ الأوامر تعمل مع ربط الشات الرسمي، وتُدار الطلبات من هنا الآن.", "Enable or disable each command; commands activate with official chat linking, and requests are managed here now.")}</p>
+            <div className="mt-3 space-y-2">
+              {commands.map(([cmd, ar, en, on, flip]) => (
+                <div key={cmd} className="flex items-center gap-3 rounded-2xl border border-white/10 bg-black/25 px-4 py-3">
+                  <code dir="ltr" className="shrink-0 rounded-lg bg-violet-500/18 px-2.5 py-1 text-[13px] font-black text-violet-200">{cmd}</code>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[14px] font-bold">{ar}</p>
+                    <p className="text-[11.5px] font-bold text-zinc-500" dir="ltr">{en}</p>
+                  </div>
+                  <button type="button" aria-pressed={on} aria-label={`${L("تفعيل أمر", "Toggle command")} ${cmd}`} onClick={flip}
+                    className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-black ${on ? "bg-emerald-500/25 text-emerald-200" : "bg-white/10 text-zinc-400"}`}>
+                    {on ? L("مسموح", "Allowed") : L("معطّل", "Off")}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+      </main>
+    );
+  };
 
   const startAlertsPage = () => {
     const kickLinked = isLinked("kick");
@@ -3835,7 +4191,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
               <p className="mt-1 text-[17px] font-black">{alertToast}</p>
             </div>
           )}
-          {page === "home" ? homePage() : page === "live-start-alerts" ? startAlertsPage() : page === "live-summaries" ? summariesPage() : page === "live-room" ? roomPage() : page === "kick" ? kickPage() : page === "live-viewers" ? viewersPage() : page === "goals" ? goalsPage() : page === "leaderboards" ? leaderboardsPage() : page === "games" || page === "games-store" ? gamesPage(current) : toolPage(current)}
+          {page === "home" ? homePage() : page === "song-requests" ? songPage() : page === "live-start-alerts" ? startAlertsPage() : page === "live-summaries" ? summariesPage() : page === "live-room" ? roomPage() : page === "kick" ? kickPage() : page === "live-viewers" ? viewersPage() : page === "goals" ? goalsPage() : page === "leaderboards" ? leaderboardsPage() : page === "games" || page === "games-store" ? gamesPage(current) : toolPage(current)}
           
         </div>
       </div>
@@ -3857,6 +4213,35 @@ export function OverlayPage({ token, tool }: { token: string; tool: string }) {
     document.documentElement.style.background = "transparent";
     document.body.style.background = "transparent";
   }, []);
+  if (tool === "song-player") {
+    const st = q.data?.state;
+    const parseList = (k: string): string[] => { try { const v = JSON.parse(st?.sectionSettings?.[k] ?? "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
+    let scfg = { design: 0, color: "#A78BFA" };
+    try { scfg = { ...scfg, ...JSON.parse(parseList("sec:ov-song-settings-list")[0] ?? "{}") }; } catch { /* defaults */ }
+    const songs = parseList("sec:ov-song-queue-list")
+      .map((x) => { try { return JSON.parse(x); } catch { return null; } })
+      .filter((x) => x && typeof x.title === "string");
+    const now = songs[0];
+    const next = songs[1];
+    return (
+      <div dir="rtl" className="flex min-h-dvh items-center justify-center bg-transparent p-6">
+        <div className="tf-song-widget w-full max-w-[400px] border px-5 py-4"
+          style={{ borderColor: scfg.color, borderRadius: [24, 999, 10, 32][scfg.design % 4],
+            background: scfg.design % 4 === 1 ? `linear-gradient(135deg, ${scfg.color}44, rgba(8,6,16,.92))`
+              : scfg.design % 4 === 3 ? `linear-gradient(160deg, rgba(255,255,255,.16), ${scfg.color}33)`
+              : "rgba(8,6,16,.92)",
+            boxShadow: `0 0 40px ${scfg.color}66, inset 0 1px 0 rgba(255,255,255,.25)` }}>
+          <p className="flex items-center gap-2 text-[12px] font-black" style={{ color: scfg.color }}>
+            <span className={`tf-pulse-dot h-2.5 w-2.5 rounded-full ${now ? "bg-violet-400 text-violet-400" : "bg-zinc-500 text-zinc-500"}`} aria-hidden="true" />
+            {now ? "الآن يعزف" : "طلبات الأغاني"}
+          </p>
+          <p className="mt-1.5 text-[18px] font-black leading-snug text-white">{now ? now.title : "لا أغنية الآن — اطلب أغنيتك"}</p>
+          {now && <p className="mt-1 text-[12px] font-bold text-zinc-300">طلبها {now.by} • {now.platform === "kick" ? "Kick" : "TikTok"}</p>}
+          {next && <p className="mt-2 truncate text-[12px] font-bold text-zinc-400">التالي: {next.title}</p>}
+        </div>
+      </div>
+    );
+  }
   if (tool === "start-alert" || tool === "scene") {
     const st = q.data?.state;
     const parseList = (k: string): string[] => { try { const v = JSON.parse(st?.sectionSettings?.[k] ?? "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };

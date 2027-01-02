@@ -571,3 +571,30 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .tf-alerts-hero::before, .tf-alert-toast { animation: none; }
 }
+
+/* ===== Legendary song requests ===== */
+.tf-song-hero {
+  position: relative; isolation: isolate; overflow: hidden;
+  background:
+    radial-gradient(46% 90% at 92% 0%, rgba(167,139,250,.34), transparent 70%),
+    radial-gradient(40% 80% at 4% 110%, rgba(232,121,249,.26), transparent 70%),
+    linear-gradient(155deg, rgba(167,139,250,.10), rgba(255,255,255,.02) 48%, rgba(46,16,101,.45));
+  box-shadow: 0 30px 70px rgba(0,0,0,.55), 0 0 54px rgba(167,139,250,.24), inset 0 1px 0 rgba(255,255,255,.14);
+  backdrop-filter: blur(14px);
+}
+.tf-song-hero::before {
+  content: ""; position: absolute; inset: -2px; z-index: -1; border-radius: 30px; padding: 2px;
+  background: conic-gradient(from var(--tf-a, 0deg), #a78bfa, #e879f9, #38bdf8, #f472b6, #a78bfa);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+  animation: tf-border-spin 8s linear infinite;
+  filter: drop-shadow(0 0 20px rgba(167,139,250,.5));
+}
+@keyframes tf-song-in {
+  0% { opacity: 0; transform: translateY(16px) scale(.97); }
+  100% { opacity: 1; transform: none; }
+}
+.tf-song-widget { animation: tf-song-in .7s cubic-bezier(.22,1,.36,1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .tf-song-hero::before, .tf-song-widget { animation: none; }
+}

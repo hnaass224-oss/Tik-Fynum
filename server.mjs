@@ -363,6 +363,50 @@ const actions = {
     }
     return { error: null, kick, tiktok };
   },
+  async youtubeInfo({ sessionToken, videoId }) {
+    const email = await resolveSession(sessionToken);
+    if (!email) return { error: "unauthorized", title: null, author: null };
+    if (!/^[A-Za-z0-9_-]{6,20}$/.test(String(videoId ?? ""))) return { error: "invalid", title: null, author: null };
+    try {
+      const res = await fetch(
+        `https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}&format=json`,
+        { headers: { "user-agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(10000) },
+      );
+      if (!res.ok) return { error: "not_found", title: null, author: null };
+      const d = await res.json();
+      return { error: null, title: d.title ?? null, author: d.author_name ?? null };
+    } catch {
+      return { error: "fetch_failed", title: null, author: null };
+    }
+  },
+  async youtubeSearch({ sessionToken, query }) {
+    const email = await resolveSession(sessionToken);
+    if (!email) return { error: "unauthorized", results: [] };
+    const q = String(query ?? "").trim().slice(0, 120);
+    if (!q) return { error: "invalid", results: [] };
+    try {
+      const res = await fetch(
+        `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`,
+        { headers: { "user-agent": "Mozilla/5.0", "accept-language": "ar,en" }, signal: AbortSignal.timeout(12000) },
+      );
+      if (!res.ok) return { error: "fetch_failed", results: [] };
+      const html = await res.text();
+      const seen = new Set();
+      const results = [];
+      const re = /"videoRenderer":\{"videoId":"([A-Za-z0-9_-]{11})"[\s\S]{0,1200}?"title":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"/g;
+      let m;
+      while ((m = re.exec(html)) !== null && results.length < 8) {
+        if (seen.has(m[1])) continue;
+        seen.add(m[1]);
+        let title = m[2];
+        try { title = JSON.parse(`"${title}"`); } catch { /* keep raw */ }
+        results.push({ videoId: m[1], title: title.slice(0, 140) });
+      }
+      return { error: results.length ? null : "no_results", results };
+    } catch {
+      return { error: "fetch_failed", results: [] };
+    }
+  },
   async getOverlayToken({ sessionToken }) {
     const email = await resolveSession(sessionToken);
     if (!email) return { token: null, error: "unauthorized" };
