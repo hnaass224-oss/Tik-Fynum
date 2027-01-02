@@ -662,3 +662,17 @@ body {
   .tf-song-row { transition: none; }
 }
 .tf-song-row-live { border-color: rgba(240,171,252,.65); box-shadow: inset 0 1px 0 rgba(255,255,255,.2), 0 18px 44px rgba(0,0,0,.5), 0 0 40px rgba(232,121,249,.35); }
+
+/* ===== Leaderboard rank bars ===== */
+.tf-lb-bar {
+  border-radius: 999px; padding-inline: 16px;
+  position: relative; overflow: hidden;
+}
+.tf-lb-bar::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,.35) 50%, transparent 65%);
+  background-size: 260% 100%; background-position: 130% 0;
+  animation: tf-lb-shine 3.6s ease-in-out infinite;
+}
+@keyframes tf-lb-shine { 0%,55% { background-position: 130% 0; } 90%,100% { background-position: -130% 0; } }
+@media (prefers-reduced-motion: reduce) { .tf-lb-bar::after { animation: none; } }
