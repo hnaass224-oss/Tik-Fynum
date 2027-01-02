@@ -5,6 +5,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { api } from "./api";
 import type { Actions } from "../../server/src/actions";
 
+const FIELDS = actionFields<typeof Actions>();
 function TfSelect({ value, onChange, options, ariaLabel, className }: {
   value: string; onChange: (v: string) => void;
   options: [string, string][]; ariaLabel: string; className?: string;
@@ -1010,7 +1011,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
   const lbPodium = (card: typeof LB_CARDS[number], d: LbDesign, demo = true) => {
     const names = demo ? ["Test User", "Test User", "Test User"] : ["—", "—", "—"];
     const scores = [6250, 5000, 3750];
-    const order = [0, 1, 2];
+    const order = [1, 0, 2];
     const frameStyles = Array.from({ length: 36 }, (_, i) => ({
       borderRadius: [999, 18, 6, 999, 24, 999, 30, 12, 999, 20, 8, 999][i % 12],
       border: `${3 + (i % 3)}px ${i % 4 === 2 ? "double" : i % 4 === 3 ? "dashed" : "solid"} ${d.color}`,
@@ -1055,7 +1056,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
       const medal = rank === 0 ? "linear-gradient(145deg,#FDE68A,#F59E0B)" : rank === 1 ? "linear-gradient(145deg,#F1F5F9,#94A3B8)" : "linear-gradient(145deg,#FDBA74,#B45309)";
       const frame = d.frame >= 36 ? (() => {
         const uf = USER_FRAMES[(d.frame - 36) % USER_FRAMES.length]!;
-        const w = big ? "min(132px, 34vw)" : "min(96px, 26vw)";
+        const w = big ? "min(157px, 27vw)" : "min(132px, 22.5vw)";
         return (
           <span className="relative block shrink-0" style={{ width: w, aspectRatio: String(uf.ratio), filter: `drop-shadow(0 0 ${d.glow / 2.2}px ${d.color}88)` }}>
             <span className="absolute flex items-center justify-center rounded-full bg-gradient-to-br from-white/25 to-white/8 font-black text-white"
@@ -1064,27 +1065,28 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
             </span>
             <img src={uf.src} alt={L(uf.ar, uf.en)} className="absolute inset-0 h-full w-full object-contain" draggable={false} />
             {d.showRank && <span className="absolute -bottom-1 left-1/2 z-10 flex -translate-x-1/2 items-center justify-center rounded-full font-black text-black ring-2 ring-black/50"
-              style={{ width: big ? 34 : 28, height: big ? 34 : 28, fontSize: big ? 16 : 13, background: medal, boxShadow: "0 8px 20px rgba(0,0,0,.5)" }}>{rank + 1}</span>}
+              style={{ width: 27, height: 27, fontSize: 13, background: medal, boxShadow: "0 8px 20px rgba(0,0,0,.5)" }}>{rank + 1}</span>}
           </span>
         );
       })() : (
         <span className="relative flex shrink-0 items-center justify-center bg-white/12 font-black text-white"
-          style={{ width: big ? "min(96px, 26vw)" : "min(72px, 20vw)", height: big ? "min(96px, 26vw)" : "min(72px, 20vw)", fontSize: big ? 30 : 22, boxShadow: `0 0 ${d.glow / 1.4}px ${d.color}99, inset 0 0 18px ${d.color}44`, ...frameStyles[d.frame % frameStyles.length] }}>
+          style={{ width: big ? "min(157px, 27vw)" : "min(132px, 22.5vw)", height: big ? "min(157px, 27vw)" : "min(132px, 22.5vw)", fontSize: big ? 34 : 28, boxShadow: `0 0 ${d.glow / 1.4}px ${d.color}99, inset 0 0 18px ${d.color}44`, ...frameStyles[d.frame % frameStyles.length] }}>
           {ornament(big)}
           <span style={d.frame % 6 === 4 ? { transform: "rotate(-45deg)" } : undefined}>T</span>
           {d.showRank && <span className="absolute -bottom-2 z-10 flex items-center justify-center rounded-full font-black text-black ring-2 ring-black/50"
-            style={{ width: big ? 34 : 28, height: big ? 34 : 28, fontSize: big ? 16 : 13, background: medal, boxShadow: "0 8px 20px rgba(0,0,0,.5)" }}>{rank + 1}</span>}
+            style={{ width: 27, height: 27, fontSize: 13, background: medal, boxShadow: "0 8px 20px rgba(0,0,0,.5)" }}>{rank + 1}</span>}
         </span>
       );
       return (
-        <div key={rank} className={`flex w-full items-center gap-3 ${animCls}`} style={{ animationDelay: `${rank * (0.35 - d.speed / 400)}s`, fontFamily: d.font }}>
+        <div key={rank} className={`flex flex-col items-center ${animCls}`} style={{ animationDelay: `${rank * (0.35 - d.speed / 400)}s`, fontFamily: d.font }}>
           {frame}
-          <div className="tf-lb-bar flex min-w-0 flex-1 items-center gap-2"
-            style={{ minHeight: big ? 62 : 50, background: `linear-gradient(90deg, ${d.color}, ${d.color}99 55%, rgba(0,0,0,.55))`,
+          <div className="tf-lb-bar mt-3 flex flex-col items-center justify-center gap-0.5"
+            style={{ width: big ? "min(146px, 25vw)" : "min(138px, 23.6vw)", aspectRatio: "2.1", borderRadius: 18,
+              background: `linear-gradient(180deg, ${d.color}, ${d.color}99 55%, rgba(0,0,0,.55))`,
               border: `1px solid ${d.color}`, boxShadow: `0 16px 38px rgba(0,0,0,.5), 0 0 ${d.glow / 1.6}px ${d.color}77, inset 0 1px 0 rgba(255,255,255,.45)` }}>
-            <span className="min-w-0 flex-1 truncate font-black text-white" style={{ fontSize: big ? 16.5 : 15, textShadow: "0 2px 10px rgba(0,0,0,.55)" }}>{names[rank]}</span>
-            <span className="flex shrink-0 items-center gap-1.5 font-black text-white" dir="ltr" style={{ fontSize: big ? 16 : 14, textShadow: "0 2px 10px rgba(0,0,0,.55)" }}>
-              <svg viewBox="0 0 24 24" width={big ? 22 : 18} height={big ? 22 : 18} aria-hidden="true" style={{ filter: "drop-shadow(0 2px 6px rgba(0,0,0,.5))" }}>
+            <span className="max-w-full truncate font-black text-white" style={{ fontSize: big ? 15 : 14, textShadow: "0 2px 10px rgba(0,0,0,.55)" }}>{names[rank]}</span>
+            <span className="flex shrink-0 items-center gap-1.5 font-black text-white" dir="ltr" style={{ fontSize: big ? 14 : 13, textShadow: "0 2px 10px rgba(0,0,0,.55)" }}>
+              <svg viewBox="0 0 24 24" width={big ? 16 : 14} height={big ? 16 : 14} aria-hidden="true" style={{ filter: "drop-shadow(0 2px 6px rgba(0,0,0,.5))" }}>
                 <path d="M12 21C6 16.5 2.5 13 2.5 8.8 2.5 5.6 5 3.5 7.7 3.5c1.7 0 3.3.9 4.3 2.3 1-1.4 2.6-2.3 4.3-2.3 2.7 0 5.2 2.1 5.2 5.3C21.5 13 18 16.5 12 21Z" fill="#fff" />
               </svg>
               {scores[rank]?.toLocaleString("en-US")}
@@ -1095,7 +1097,7 @@ export function Dashboard({ session, lang, onSwitchLang, onLogout, onSupport }: 
     };
     return (
       <div dir={d.dir === "rtl" ? "rtl" : "ltr"}>
-        <div className="flex flex-col gap-4 px-1 pt-2">
+        <div dir="ltr" className="flex items-end justify-center gap-[13px] px-2 pt-8">
           {order.map(person)}
         </div>
         {d.places > 3 && (
@@ -4909,8 +4911,8 @@ export function OverlayPage({ token, tool }: { token: string; tool: string }) {
                   <span className={`flex items-center justify-center bg-white/15 font-black ${n === 1 ? "h-11 w-11 text-[16px]" : "h-8 w-8 text-[13px]"}`}
                     style={{ borderRadius: [999, 18, 6, 999, 24, 999, 30, 12, 999, 20, 8, 999][(d.frame || 0) % 12], border: `2px solid ${d.color}` }}>T</span>
                   )}
-                  <div className="tf-lb-bar flex min-w-0 flex-1 items-center gap-2"
-                    style={{ minHeight: n === 1 ? 54 : 42, background: `linear-gradient(90deg, ${d.color}, ${d.color}99 55%, rgba(0,0,0,.55))`,
+                  <div className="tf-lb-bar flex shrink-0 items-center justify-center gap-2"
+                    style={{ width: n === 1 ? 146 : 138, aspectRatio: "2.1", borderRadius: 18, background: `linear-gradient(180deg, ${d.color}, ${d.color}99 55%, rgba(0,0,0,.55))`,
                       border: `1px solid ${d.color}`, boxShadow: `0 14px 34px rgba(0,0,0,.5), 0 0 ${(d.glow || 50) / 1.6}px ${d.color}77, inset 0 1px 0 rgba(255,255,255,.45)` }}>
                     {d.showRank && <span className="flex shrink-0 items-center justify-center rounded-full font-black text-black ring-2 ring-black/50"
                       style={{ width: n === 1 ? 30 : 24, height: n === 1 ? 30 : 24, fontSize: n === 1 ? 15 : 12,
